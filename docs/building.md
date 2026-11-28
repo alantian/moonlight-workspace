@@ -66,3 +66,8 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 - The qt build emits a few FFmpeg deprecation warnings (`hwcontext_vulkan` lock_queue/unlock_queue) with FFmpeg 8; harmless.
 - The container binary links against the container's libraries (Qt 6, FFmpeg 8); to run it on
   the host you need matching libs, or run it from the container / package it (AppImage/Flatpak) separately.
+
+## Submodules
+Both build scripts now always run `git submodule update --init --recursive` so the build
+matches the recorded submodule commits (including common-c's nested `enet`/`nanors`).
+Set `KEEP_SUBMODULES=1` to build an uncommitted submodule checkout (prints a warning).

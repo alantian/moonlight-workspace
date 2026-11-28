@@ -56,7 +56,18 @@ fi
 # AGP picks the build-tools it wants and downloads it itself if licenses are accepted.
 
 # ---- Submodules ------------------------------------------------------------
-if [[ ! -f "$SRC/app/src/main/jni/moonlight-core/moonlight-common-c/CMakeLists.txt" ]]; then
+# Sync submodules (recursively) to the commits recorded in the checkout, so we build what
+# would be pushed. KEEP_SUBMODULES=1 skips this (e.g. testing an uncommitted submodule checkout).
+if [[ -z "${KEEP_SUBMODULES:-}" ]]; then
+    if git -C "$SRC" submodule status --recursive | grep -q '^[+-]'; then
+        echo ">> syncing submodules in $SRC to recorded commits"
+    fi
+    git -C "$SRC" submodule update --init --recursive -q
+elif git -C "$SRC" submodule status --recursive | grep -q '^+'; then
+    echo ">> WARNING: KEEP_SUBMODULES set and submodules differ from recorded commits:"
+    git -C "$SRC" submodule status --recursive | grep '^+'
+fi
+if false; then
     echo ">> initializing submodules in $SRC"
     git -C "$SRC" submodule update --init --recursive
 fi
