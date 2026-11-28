@@ -1,5 +1,7 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
+Last reviewed: master 95254e272, canary 55001b69a
+
 Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
 client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)
 can use, and how to use each one **without breaking stock Sunshine or GFE hosts**.
@@ -582,3 +584,244 @@ would be misparsed. **P2.**
    * Steam Controller (from jlobue10)
    * PyroWave last (Vulkan path)
 6. **Canary-gated:** capture timing, once it lands on Vibeshine master.
+
+---
+
+## 25. Upcoming in canary (as of 55001b69a)
+
+Range: `git log origin/master..origin/canary` in `ref-repos/servers/vibeshine` (188
+non-merge commits; merge-base `9c02f262a`). Most of it is host-only: the macOS host port,
+Windows display engine v2 by default, WGC/VHF/RTSS fixes, Linux greeter/HDR fixes,
+Steam Big Picture opt-in, release tooling. File:line references below are at
+`origin/canary`.
+
+**Bottom line: nothing in canary breaks current alantian clients.**
+* The PyroWave bitstream is unchanged. `third-party/pyrowave` is the same tree
+  (`50622ce`, vendored pyrowave `186f0393`, Granite `b6cffd5`) on master and canary.
+  `BITSTREAM_ID`, `FEATURE_RECORD_FRAMING=0x1` and `EXTRA_FLAG_RECORD_START=0x80` are
+  unchanged.
+* Record framing and length-prefixed framing are unchanged, except that the short frame
+  header grows by 8 bytes when capture timing is negotiated (§25.1).
+* The common-c pin is unchanged (`4ea115e8`).
+* One thing to know: **our common-c negotiates capture timing by default.** As soon as
+  the host runs canary, every Qt and Android session gets the 16-byte header (§25.1). The
+  code handles it, but nobody has run it against a live host yet.
+* One conditional risk, inherited from stock Sunshine: the host-side `packetsize` limit
+  (§25.5).
+
+### 25.1 Capture-timing metadata reaches canary (`55001b69a`)
+
+**What:** the §17 feature is now on the canary tip, and it also covers PyroWave.
+* DESCRIBE: `a=x-ss-video.captureTiming:1` is sent unconditionally.
+* ANNOUNCE: the client opts in with `x-ml-video.captureTiming=1`.
+* Frames: every frame's 8-byte short header is followed by a u64 LE host-monotonic
+  capture-start time in µs (0 = unavailable). The extra bytes count toward
+  `lastPayloadLen`, shard math, FEC and encryption.
+* Clock sync: unsequenced control message `0x5510` (client time) is answered by `0x5511`
+  (echo, host receive time, host send time). The reply is encrypted when
+  `controlProtocolType==13`.
+* PyroWave: record alignment, the critical-packet count, the record-start shard flags and
+  the budget all use `header_bytes = 16`. The record layout is otherwise unchanged.
+* Spec: `docs/pyrowave-protocol.md` §Capture timing.
+
+**Host:**
+* `src/rtsp.cpp:1819` (DESCRIBE), `:2029` (ANNOUNCE), `:2209` (PyroWave header bytes)
+* `src/stream.cpp:151-152,1731` (clock handler), `:2480` (frame header)
+* `src/pyrowave_policy.{h,cpp}`: `header_bytes` parameters
+
+**Opt-in / detection:** the DESCRIBE attribute. Stock Sunshine and Vibeshine master never
+send it.
+
+**Client state:** our common-c (Nonary `e33c4d0`, `0577df8`) turns it on by default when
+the host advertises it, `IS_SUNSHINE()` holds and the app version is at least 7.1.431.
+Opt out per process with `MOONLIGHT_CAPTURE_TIMING=0`
+(`src/CaptureClock.h`, `src/RtspConnection.c:989-1012,1242`, `src/SdpGenerator.c:272`).
+* `src/VideoDepacketizer.c:1082` strips the 16 bytes only when the header byte is `0x01`.
+* Qt and Android build PyroWave record offsets from buffer-list lengths, not from absolute
+  shard math, so the longer header is transparent to them. One exception: Android's
+  `vulkan/tests/pyrowave_partial_test.cpp` hard-codes an 8-byte header, but that is test
+  code only.
+* Qt `integration` already uses `captureStartHostUs` in the VRR pacer telemetry
+  (`pacer.cpp:567-653`). Android does not use it.
+
+**Client work:**
+* Live-test against a canary host: H.264/HEVC/AV1 and PyroWave record framing, with and
+  without packet loss.
+* Add a capture-to-display latency line to the Android performance overlay.
+* Optionally add a Qt setting that sets the opt-out.
+
+**Priority:** P1 to verify once the host moves to canary; P2 for the Android stats line.
+**Breaks current clients? no.** It is negotiated, and our common-c parses it. If you ever
+see a misparse, `MOONLIGHT_CAPTURE_TIMING=0` is the escape hatch.
+
+### 25.2 PyroWave changes (`61e775f0e`, `019f6add4`, `55001b69a`)
+
+**What:**
+* No bitstream or framing change (see the bottom line above).
+* The host now honours runtime bitrate changes for PyroWave above the launch rate, up to
+  the routed link or the client's `pyrowaveLinkMbps` (`pyrowave_link_bitrate_limit_kbps`).
+  The link cap is now applied on every platform, including the macOS host.
+* `minimum_fps_target` now defaults to 20. On a static screen the host re-encodes the last
+  image every 50 ms instead of once per frame interval (`docs/pyrowave-protocol.md`, last
+  paragraph of rate control).
+
+**Host:** `src/rtsp.cpp:2270-2295`; `src/pyrowave_host.h`; `src/stream.cpp` pacing.
+
+**Opt-in / detection:** none.
+
+**Client work:** none required.
+* The Qt and Android PyroWave paths and the VRR pacer must tolerate sub-frame-rate repeats
+  on idle screens. They already tolerate dropped frames.
+* See §25.3 for the bitrate ceiling.
+
+**Priority:** informational. **Breaks current clients? no.**
+
+### 25.3 Runtime bitrate above the old 500 Mbps cap (`019f6add4`, `61e775f0e`)
+
+**What:** `GET /bitrate?bitrate=` no longer clamps at 500 000 kbps.
+* H.264/HEVC/AV1 are limited only by u32 rate-control fields and pacing;
+  `MAX_ENCODER_BITRATE_KBPS = UINT32_MAX/1000`.
+* PyroWave is clamped to the session's link limit.
+* `root.bitrate` reports the **applied** wire rate.
+* New failure: HTTP-level status 400 "Requested bitrate cannot fit the configured video
+  pacing ceiling…" (see §25.4). The value parser is now strict: `from_chars` with no
+  trailing junk.
+
+**Host:** `src/nvhttp.cpp:6507-6560`, `src/video_policy.h:15`, `src/stream.cpp`
+`set_bitrate_for_sessions`.
+
+**Opt-in / detection:** none.
+* Master clamps to 500 Mbps and also reports the applied value, so a higher client cap is
+  safe on both.
+
+**Client work:**
+* Raise our client-side cap: Qt `app/streaming/hostruntimecontrol.cpp:25`
+  `MAX_RUNTIME_BITRATE_KBPS 500000`, Android `HostRuntimeControl.java:43`. This matters
+  for PyroWave at 4K, where about 290 Mbps is the default and up to roughly 1 Gbps is
+  useful.
+* Always show `root.bitrate`, not the requested value.
+* Show a 400 `status_message` as a toast instead of a generic failure.
+
+**Priority:** P3 (P2 for PyroWave users). **Breaks current clients? no.**
+
+### 25.4 Host pacing ceiling and admission (`7f767e0fe`, `7f937fe43`, `d2d2f544c` AP1)
+
+**What:** new host option `pacing_max_bitrate_kbps` (default 0 = legacy pacing). The
+ceiling counts RTP, FEC and encryption overhead.
+* If the nominal demand does not fit, ANNOUNCE fails with **RTSP 400 "BAD REQUEST"**
+  (`START_PACING_REJECTED`).
+* A runtime `/bitrate` that does not fit gets a 400 (§25.3).
+
+**Host:** `src/rtsp.cpp:2436-2460`, `src/stream_protocol.{h,cpp}`
+(`video_pacing_reservation`), `src/stream.cpp` `pacing_admits_locked`.
+
+**Opt-in / detection:** host operator only. No serverinfo marker.
+
+**Client work:**
+* Map an ANNOUNCE 400 on a non-PyroWave launch, or on PyroWave when the host is not
+  "Amaterasu", to a hint such as "the host's pacing limit is below this bitrate plus FEC;
+  lower the bitrate".
+* Do not treat it as a PyroWave probe failure: Nonary CC `6f05ee8` does that only for
+  Amaterasu hosts.
+
+**Priority:** P3. **Breaks current clients? no.** The stream refuses to start with a
+generic RTSP error, and only when the operator set an infeasible ceiling.
+
+### 25.5 Host `packetsize` limit (`d2d2f544c` SP1 = upstream Sunshine `3a69acef`)
+
+**What:** the host option `packetsize` (default 0 = off, 200..65535) silently lowers the
+video packet size below the client's ANNOUNCE `x-nv-video[0].packetSize`. Nothing tells
+the client.
+
+**Host:** `src/rtsp.cpp:2050-2064`, `src/config.h` `PACKETSIZE_*`.
+
+**Opt-in / detection:** host operator only. No marker.
+
+**Risk (suspected, unverified):**
+* common-c sizes FEC recovery from `StreamConfig.packetSize`: `RtpVideoQueue.c:317`,
+  `:413`, and `:483` queues recovered packets as `StreamConfig.packetSize + dataOffset`.
+  It also asserts that non-EOF packets equal that size (`:1001`).
+* With a smaller host packet size, a **FEC-recovered non-final shard** would carry
+  trailing zero padding inside the frame.
+  * H.264/HEVC/AV1: the bitstream would be corrupted.
+  * PyroWave: record offsets would shift. Partial-frame recovery limits the damage to
+    detail, but critical shards could still be corrupted.
+* Stock Sunshine has had this option since 2026-05, so it is not Vibeshine-specific.
+
+**Client work:**
+* CC: learn the actual shard size per frame from the first non-EOF data packet's length
+  and use it for RS recovery and the recovered length.
+* Alternatively, expose a client packet-size setting so users can match the host.
+* First write a `FEC_VALIDATION_MODE` repro.
+
+**Priority:** P3. **Breaks current clients? conditional:** only when the operator sets
+`packetsize` below the client's value, and only on frames that need FEC recovery.
+
+### 25.6 Multiple Remote Monitor screens per pairing (`51d06a012`, `9b844b9c4`, `3897378f2`)
+
+**What:** launching the synthetic **Remote Monitor** app again from a *second* Moonlight
+window with the same pairing adds another virtual screen to extend the desktop.
+* Slots are keyed by the client cert plus a fingerprint of `rikey`.
+* Retained screens are reused.
+* Concurrent monitor streams require `ML_FF_SESSION_ID_V1`. Without it the host returns
+  RTSP 500 "Running multiple Remote Monitor screens requires a client with session ID
+  support", or `/launch` 409 "The running Remote Monitor client does not support multiple
+  screens".
+* `/launch` also gains 409/403 `status_message`s for stale or revoked monitor launches.
+
+**Host:**
+* `src/nvhttp.cpp:4975-5030` (slot selection, `can_start_remote_monitor`)
+* `src/rtsp.cpp:2436-2445`
+* `remote_monitor_display_uuid()`
+
+**Opt-in / detection:** the synthetic Remote Monitor UUID prefix (§7). Our common-c
+already sends `ML_FF_SESSION_ID_V1`.
+
+**Client work (optional):**
+* Qt: an "Add another screen" action that starts a second stream window, for example a
+  second process via `moonlight stream <host> "Remote Monitor"`. The Qt UI runs one
+  session per process.
+* Show `/launch` 409 `status_message` text verbatim. qt- and and-remote-session-ux
+  currently special-case 410 only.
+* Android: not applicable (one stream).
+
+**Priority:** P3. **Breaks current clients? no.**
+
+### 25.7 Smaller items (no or trivial client work)
+
+* **`clientWarningMessage`** (`683bb8e17`, `43cf27252`; `src/nvhttp.cpp:3261-3280`) is
+  canary-only. The text is sanitized to XML 1.0 and omitted above 512 UTF-8 bytes; the
+  code is always sent.
+  * Already handled by qt-launch-params and and-launch-params.
+  * Breaks: no.
+* **DualSense speaker PCM on Linux hosts** (`317f6139b`): the host forwards speaker
+  channels separately from the actuator waveform and keeps short bursts. The wire is
+  unchanged (session feature `0x08`, ctrl `0x5602`).
+  * No client work; worth a test with qt-dualsense-haptics against a Linux host.
+  * Breaks: no.
+* **macOS host** (`d2743a45f`, `ed21fd9f4`, `9b00de255`, `737005eca`, …):
+  * Remote Monitor, and a per-client virtual display created automatically. Serverinfo
+    still reports `VirtualDisplayCapable=false` on macOS, so our clients correctly do not
+    send `virtualDisplay`.
+  * HDR (HEVC Main10 with the standard HDR metadata messages).
+  * Pen/touch through the stock `SS_FF_PEN_TOUCH_EVENTS`.
+  * GPU utilization in stats.
+  * No client work.
+* **RTP timestamp monotonicity after capture stalls** (`5a79ac93c`) and **Windows UDP
+  batch fallback** (`f23171d20`): fewer backwards PTS values and fewer stalls. This helps
+  the Android PTS latch (`34ee560b`). No work.
+* **`fec_percentage=0` disables FEC** (`c49ebf6ea`, upstream). common-c already handles
+  FEC-less frames. No work.
+* **`SUNSHINE_CLIENT_NAME`** env var for app commands (`c51500fcb`). It is filled from
+  the resolved client name, so our `clientName` launch parameter (qt- and
+  and-launch-params) now also reaches host scripts. No work.
+* **Host-only**:
+  * Steam Big Picture on stream (`c6190e049`)
+  * Windows display engine v2 default (`dec8ec75b`)
+  * Linux KWin wide colour gamut and VA-API LUT (`32a6672b1`, `0d5c634a4`)
+  * NVENC temporal AQ
+  * Apollo low-latency thread priorities
+  * Lossless Scaling profiles, VHF mouse/gamepad, RTSS, state recovery
+  * `control_hdr_mode_t` / `SS_HDR_METADATA` are unchanged.
+* **No new** serverinfo keys, applist fields, endpoints, ANNOUNCE codec attributes, input
+  packet types or audio-codec changes, beyond what is listed above.
