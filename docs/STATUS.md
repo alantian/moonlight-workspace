@@ -37,7 +37,7 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 
 ## In flight / next
 - Qt VRR pacer (Nonary, 249 picks) — MERGED (off by default; Windows/macOS paths reviewed by reading only).
-- Qt Video Super Resolution / HDR10+ (qiin2333) — in progress.
+- Qt Video Super Resolution (qiin2333) — MERGED, default off. HDR10+ skipped (needs Foundation Sunshine dynamic metadata).
 - Capture timing — waits for Vibeshine to ship it on master (currently canary only).
 
 ## Needs the owner
