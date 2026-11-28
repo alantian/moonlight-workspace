@@ -121,3 +121,49 @@ Suggested order (on a branch off upstream master `b618ef2`):
 4. Watch karsyboy's `PYROWAVE_DIALECT`/legacy-bit design and Nonary's `latency` and `bitrate-stats` branches. If Vibeshine moves its SCM bits off 0x00800000 (likely, given the upstream MPEG-2 conflict), karsyboy's layout is the template.
 
 Expected maintenance cost: the `Limelight.h` bit tables and `RtspConnection.c` negotiation will conflict on every upstream codec change. Keep the PyroWave negotiation in its own helper (e.g. `src/PyroWaveNegotiation.c`) so that future merges touch only a few lines.
+
+## 6. Wire-value mapping (alantian/moonlight-common-c `integration`, since `e8068da`)
+
+Landed as backlog `cc-nonary-base`: a real merge of Nonary/master `0577df8` (`898201c`) plus
+two `Adapt(Nonary/moonlight-common-c)` commits (`02b7e5b` renumbering, `e8068da` DESCRIBE gating).
+
+| Item | Upstream | Nonary/master | alantian (ours) | Wire? |
+|---|---|---|---|---|
+| `VIDEO_FORMAT_MPEG2` / `_H263P` | 0x10000 / 0x40000 | (absent) | 0x10000 / 0x40000 (upstream) | no |
+| `VIDEO_FORMAT_PYROWAVE` | — | 0x010000 | **0x01000000** | no |
+| `VIDEO_FORMAT_PYROWAVE_444` | — | 0x020000 | **0x02000000** | no |
+| `VIDEO_FORMAT_PYROWAVE_HDR10` (alias `_10BIT`) | — | 0x040000 | **0x04000000** | no |
+| `VIDEO_FORMAT_PYROWAVE_HDR10_444` (alias `_10BIT_444`) | — | 0x080000 | **0x08000000** | no |
+| `VIDEO_FORMAT_MASK_PYROWAVE` | — | 0x0F0000 | **0x0F000000** | no |
+| `VIDEO_FORMAT_MASK_10BIT` / `_YUV444` | 0xAA00 / 0xCC04 | include PyroWave | upstream value + PyroWave HDR / 4:4:4 bits | no |
+| `SCM_PYROWAVE` / `_444` / `_HDR10` / `_HDR10_444` | 0x00800000 = `SCM_MPEG2`, 0x02000000 = `SCM_H263P` | 0x00800000 / 0x01000000 / 0x02000000 / 0x04000000 | unchanged (Vibeshine values) | yes |
+| `SCM_MASK_10BIT` / `SCM_MASK_YUV444` | no PyroWave | include PyroWave | **upstream** (no PyroWave; 0x02000000 could be H.263+) | — |
+| `SCM_MASK_PYROWAVE_UNAMBIGUOUS` | — | — | 0x05000000 (pre-launch hint only) | — |
+| `x-nv-vqos[0].bitStreamFormat` | 3 = MPEG-2 | 3 = PyroWave | 3 for both; the meaning follows the negotiated codec | yes |
+| `BUFFER_TYPE_LOST` (alias `BUFFER_TYPE_MISSING`) / `_RECORD_START` | — | 4 / 5 | 4 / 5 (LOST data is zero-filled, not NULL as in MoreOrLess) | no |
+
+Negotiation rule (`src/VideoFormats.c`): PyroWave is chosen only if the client set a
+`VIDEO_FORMAT_PYROWAVE*` bit, the host set `SCM_PYROWAVE`, **and** the DESCRIBE has
+`PYROWAVE/90000` or `a=x-ss-pyrowave.bitstream:`. Without the markers, 0x00800000 is
+upstream MPEG-2, which still needs an `MPV/90000` rtpmap. Amaterasu's launch-scoped
+offer and fallback are kept. `LiIsHostPyroWaveCapable()` reports the result after
+the handshake. `LiGetHostFeatureFlags()` is unchanged: it still returns only the host's
+`x-ss-general.featureFlags`, with no PyroWave bit.
+
+Porting notes for clients:
+* Nonary/moonlight-qt: use the macro names (unchanged). For pre-launch UI gating, do not
+  rely on `serverCodecModeSupport & SCM_PYROWAVE` alone. Use `SCM_MASK_PYROWAVE_UNAMBIGUOUS`
+  or a serverinfo `PyroWave*` key.
+* MoreOrLessSoftware/moonlight-android: `MoonBridge.java` hardcodes VIDEO_FORMAT literals
+  (0x10000/0x20000/0x30000), which must change to the values above. The SCM literals stay.
+  Replace `LiSetPartialFrameDeadline()` with `LiSetVideoReassemblyDeadlineCallback()`
+  (a different model). `DECODE_UNIT.partialFrame`/`partialRecords` and
+  `CAPABILITY_PARTIAL_FRAMES` do not exist here. `LiGetHostPyroWaveBitstreamId()` exists.
+* Leave `STREAM_CONFIGURATION.pyrowaveCompression` at 0 for Vibeshine: it returns 400 for a
+  nonzero `pyrowaveCompression`.
+* Other Nonary extensions are app opt-in. Haptics PCM needs the `controllerHaptics` callback.
+  Speaker PCM and Steam need `LiStartConnectionWith{SpeakerPcm,SteamController}`. Steam
+  attributes need an explicit `LiSendSteamControllerAttributesEvent`. Capture timing needs
+  the host's `x-ss-video.captureTiming:1` and Sunshine ≥ 7.1.431. Stock clients therefore
+  send nothing new. Foundation Sunshine reuses `ML_FF` 0x04/0x08 and 0x5504/0x5505/0x5510,
+  so do not enable those callbacks against Foundation hosts.
