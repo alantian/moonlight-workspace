@@ -35,6 +35,7 @@ tools/sync-refs.sh                       # what's new everywhere -> docs/sync-lo
 cd mine/moonlight-qt && git checkout integration && git merge upstream/master
 tools/build-qt.sh mine/moonlight-qt      # must pass before pushing
 tools/build-android.sh mine/moonlight-android
+tools/merge-feature.sh <qt|android|common-c> feat/<id> <backlog-id> "msg"   # merge reviewed branch, build, push
 ```
 
 ## Bookkeeping that makes the loop incremental
