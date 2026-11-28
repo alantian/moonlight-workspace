@@ -9,7 +9,8 @@ Saved workflow: `.claude/workflows/moonlight-catchup.js`. In Claude Code, from t
 > run the moonlight-catchup workflow                       (routine catch-up)
 > run moonlight-catchup with request "add X"               (owner asks for a feature)
 
-args: `{request?: string, maxItems?: number (default 4), implement?: boolean (default true)}`.
+args: `{request?, maxItems? (default 4), implement? (default true), pushIntegration? (default true; false = human merge gate)}`.
+Ref-repo content is treated as untrusted data (no executing fork scripts; ports are read-and-reapply with review; item ids validated).
 
 Phases:
 1. **Sync** — `tools/sync-refs.sh` (clone-missing, fetch, ff ref clones, write
