@@ -36,8 +36,8 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 - HDR-capable display mode selection on Android 14+ (V+).
 
 ## In flight / next
-- Qt VRR pacer (Nonary, 249 picks) — in review (two reviewers).
-- Qt Video Super Resolution / HDR10+ (qiin2333) — after VRR lands.
+- Qt VRR pacer (Nonary, 249 picks) — MERGED (off by default; Windows/macOS paths reviewed by reading only).
+- Qt Video Super Resolution / HDR10+ (qiin2333) — in progress.
 - Capture timing — waits for Vibeshine to ship it on master (currently canary only).
 
 ## Needs the owner
