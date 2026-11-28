@@ -52,8 +52,21 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `feat/<topic>` — one per feature / port; merged into `integration` after it builds.
 - Upstream catch-up: `git merge upstream/master` into `integration` (merge, don't rebase —
   integration is published).
-- Every port commit message records its origin: `Port: <owner>/<repo>@<sha> — <subject>`
-  or `Vibeshine: <feature>` so future syncs know what's already in.
+- **Porting policy — preserve the original commits, adapt on top (don't rewrite):**
+  1. Want (nearly) a whole fork branch → `git merge` it (e.g. Nonary/moonlight-common-c).
+  2. Want a feature subset → `git cherry-pick -x <orig shas>` in original order, keeping the
+     original author. Resolve conflicts minimally inside the pick (note them in the message).
+  3. Then add **our own separate commits** for integration/adaptation, subject prefixed
+     `Adapt(<owner>/<repo>): …` — renames, wire-value fixes, compat gating, rearranged UI.
+  4. Only if the original can't be applied at all (e.g. Qt→Android translation), write a
+     new commit `Port: <owner>/<repo>@<sha> — <subject>` with a
+     `Co-authored-by: <orig author>` trailer.
+  5. Our own new features: `Vibeshine: <feature>` or `Feat: <feature>`.
+  This keeps upstream-fork history traceable (`git log --grep 'cherry picked from'`,
+  `git cherry`), and makes re-syncing with the fork easier later.
+- Nonary/moonlight-qt is the main Qt reference but is Vibeshine-author-centric; we take its
+  additions, rearrange/extend them our way, and add more. Android has no Nonary equivalent —
+  Android features are ported from Moonlight X / Artemis / Delos or re-implemented from Qt.
 
 ## Key docs
 - `docs/WORKFLOW.md` — the repeatable catch-up / feature-port loop (read this before working).
