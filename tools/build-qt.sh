@@ -37,10 +37,6 @@ elif git -C "$SRC" submodule status --recursive | grep -q '^+'; then
     echo ">> WARNING: KEEP_SUBMODULES set and submodules differ from recorded commits:"
     git -C "$SRC" submodule status --recursive | grep '^+'
 fi
-if false; then
-    echo ">> initializing submodules in $SRC"
-    git -C "$SRC" submodule update --init --recursive
-fi
 
 # 3. Mounts: source + build dir at identical paths; for worktrees also the git common dir.
 [[ -n "${CLEAN:-}" ]] && rm -rf "$BUILD_DIR"

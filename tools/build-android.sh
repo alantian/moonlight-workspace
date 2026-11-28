@@ -67,10 +67,6 @@ elif git -C "$SRC" submodule status --recursive | grep -q '^+'; then
     echo ">> WARNING: KEEP_SUBMODULES set and submodules differ from recorded commits:"
     git -C "$SRC" submodule status --recursive | grep '^+'
 fi
-if false; then
-    echo ">> initializing submodules in $SRC"
-    git -C "$SRC" submodule update --init --recursive
-fi
 
 # local.properties tells AGP where the SDK is (gitignored upstream)
 [[ -f "$SRC/local.properties" ]] || echo "sdk.dir=$ANDROID_HOME" > "$SRC/local.properties"
