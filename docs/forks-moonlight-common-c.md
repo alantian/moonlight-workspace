@@ -167,3 +167,19 @@ Porting notes for clients:
   the host's `x-ss-video.captureTiming:1` and Sunshine ≥ 7.1.431. Stock clients therefore
   send nothing new. Foundation Sunshine reuses `ML_FF` 0x04/0x08 and 0x5504/0x5505/0x5510,
   so do not enable those callbacks against Foundation hosts.
+
+## 7. Known test failures (checked 2026-11-29)
+
+`tests/run-regressions.sh` reports **3 failing `input_motion` checks** ("controller -1 / -16 / -32768
+is rejected"). This is **pre-existing on pure Nonary master (`0577df8`)**, not caused by our merge:
+`src/InputStream.c` on `integration` (`e8068da`) is byte-identical to Nonary's, and Nonary master
+fails the same 3 checks. Pure upstream has no `tests/` directory.
+
+Cause: the checks come from Nonary `3f9c009` (2026-10-24), written when `LiSendMultiControllerEvent()`
+took a signed `short controllerNumber`. Upstream `a1aa0a1` (2026-11-12, "Change LiSendMultiControllerEvent
+number/mask arguments to unsigned") changed it to `uint8_t`, which Nonary then merged. Negative test
+values now wrap to 255 / 240 / 0, and the `% MAX_GAMEPADS` reduction turns those into valid controller
+slots, so the call queues the event and returns 0. A negative controller number can no longer reach
+the library, so the guard these checks test is obsolete. No code change made. The checks should be
+dropped or rewritten upstream in Nonary. All other regression checks and all 7 ctest ABI tests
+(`-DBUILD_ABI_REGRESSION_TESTS=ON`) pass on `integration`.
