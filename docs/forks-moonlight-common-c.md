@@ -183,3 +183,6 @@ slots, so the call queues the event and returns 0. A negative controller number 
 the library, so the guard these checks test is obsolete. No code change made. The checks should be
 dropped or rewritten upstream in Nonary. All other regression checks and all 7 ctest ABI tests
 (`-DBUILD_ABI_REGRESSION_TESTS=ON`) pass on `integration`.
+
+> **Update (882dea7):** the 3 obsolete `input_motion` checks were replaced by wrap-around checks
+> (mod 4 for GFE, mod 16 for Sunshine-family hosts); `run-regressions.sh` is now fully green.

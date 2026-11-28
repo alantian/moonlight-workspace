@@ -654,6 +654,18 @@ Opt out per process with `MOONLIGHT_CAPTURE_TIMING=0`
 **Breaks current clients? no.** It is negotiated, and our common-c parses it. If you ever
 see a misparse, `MOONLIGHT_CAPTURE_TIMING=0` is the escape hatch.
 
+**Opt-out:** set the environment variable `MOONLIGHT_CAPTURE_TIMING=0` (exactly `0`) in
+the client process before it connects. common-c reads it at every DESCRIBE, so the
+ANNOUNCE then omits `x-ml-video.captureTiming` and frames keep the 8-byte header.
+Documented in `Limelight.h` (`LiIsCaptureTimingEnabled()`).
+
+**Unit-verified (branch `feat/cc-canary-hardening`):** common-c
+`tests/test_canary_video_packets.c` packetizes frames exactly as canary `src/stream.cpp`
+does and feeds them through the production RTP queue and depacketizer. It covers H.264,
+AV1 and PyroWave records, multi-FEC-block frames, recovered and unrecoverable loss, and
+PyroWave holes. The 16-byte header is stripped exactly once, and payloads, sizes and
+`captureStartHostUs` are correct. It is still not tested against a live host.
+
 ### 25.2 PyroWave changes (`61e775f0e`, `019f6add4`, `55001b69a`)
 
 **What:**
@@ -756,6 +768,14 @@ the client.
 
 **Priority:** P3. **Breaks current clients? conditional:** only when the operator sets
 `packetsize` below the client's value, and only on frames that need FEC recovery.
+
+**Status: confirmed and fixed in common-c** (`feat/cc-canary-hardening`, `71ae514`).
+* The unit test reproduced it: recovered shards carried the extra zeros, and PyroWave
+  lost-packet stand-ins had the wrong length.
+* RtpVideoQueue now takes the shard size from the longest packet received in each FEC
+  block (every Sunshine shard, parity included, has the same length). The host announces
+  nothing.
+* It logs once when the host's packets are smaller than requested.
 
 ### 25.6 Multiple Remote Monitor screens per pairing (`51d06a012`, `9b844b9c4`, `3897378f2`)
 

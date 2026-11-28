@@ -1,4 +1,4 @@
-# Status (updated 2026-11-29 ~03:30 JST)
+# Status (updated 2026-11-29 ~04:05 JST)
 
 All three `alantian/*` forks have a pushed `integration` branch. Every merged feature was
 reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
@@ -12,6 +12,8 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
   values, and PyroWave is negotiated only when the host's RTSP DESCRIBE carries the PyroWave
   markers (see docs/forks-moonlight-common-c.md §6).
 - Opt-in AC-3/E-AC-3 audio negotiation (`supportedAudioCodecs`, `LiGetNegotiatedAudioCodec`).
+- Canary hardening: capture-timing tests built from Vibeshine canary's packetizer; FEC recovery
+  fixed for hosts that cap packet size (`packetsize`); `MOONLIGHT_CAPTURE_TIMING=0` opt-out.
 
 ### moonlight-qt
 - Vibeshine launch params: clientName, VRR request, virtual display/scale (gated), psmap,
@@ -21,6 +23,9 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 - Host actions: sleep host, runtime bitrate hotkeys (Ctrl+Alt+Shift+Up/Down), host hardware
   metrics in the perf overlay, frame-limiter info.
 - Remote Monitor / Remote Input tile UX.
+- Nonary VRR frame pacer (off by default) and Video Super Resolution (qiin2333; D3D11 RTX/VPE,
+  Linux Lanczos; off by default).
+- Canary: runtime bitrate above 500 Mbps when the host allows, RTSP-400 pacing hint, extra-monitor tile.
 - Auto-reconnect (qiin2333) with fresh input-encryption keys per attempt; `moonlight://stream`
   deep links (paired hosts only, with confirmation; no pair/quit links).
 
@@ -34,11 +39,14 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 - Remote Monitor / Remote Input tile UX.
 - Vendor low-latency decoder keys + AAudio output (both opt-in).
 - HDR-capable display mode selection on Android 14+ (V+).
+- Canary: runtime bitrate above 500 Mbps, RTSP-400 pacing hint, host-control messages.
 
 ## In flight / next
-- Qt VRR pacer (Nonary, 249 picks) — MERGED (off by default; Windows/macOS paths reviewed by reading only).
-- Qt Video Super Resolution (qiin2333) — MERGED, default off. HDR10+ skipped (needs Foundation Sunshine dynamic metadata).
-- Capture timing — waits for Vibeshine to ship it on master (currently canary only).
+- Queue empty. Open (low priority): capture-timing client-side use (stats/pacing) once
+  Vibeshine ships it on master; exposing which RTSP request failed (common-c) for a precise
+  pacing-limit message. See docs/backlog.md.
+- Vibeshine canary reviewed up to 55001b69a: nothing breaks our clients (docs §25). Note: our
+  common-c auto-enables capture timing on canary hosts — covered by tests, untested live.
 
 ## Needs the owner
 1. **Enable GitHub Actions on `alantian/moonlight-qt`** (Actions tab → "I understand my workflows,
@@ -48,6 +56,9 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 2. Live testing against your Vibeshine host: PyroWave (Qt Linux Vulkan path; Android Vulkan
    renderer), virtual display, haptics, Dolby passthrough (Android).
 3. Decide whether `integration` should become the default branch on the GitHub forks.
+4. Small doc decisions from the integration audit: Android `jni/pyrowave/VENDOR.txt` mentions
+   scripts not in the repo; `docs/STEAM_CONTROLLER.md` names a wrong settings section; Qt
+   "Reconnect automatically" lives under UI Settings (could move to Advanced).
 
 ## How to continue
 See docs/WORKFLOW.md — run the `moonlight-catchup` workflow for routine catch-up, or with
