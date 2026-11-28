@@ -1,0 +1,584 @@
+# Vibeshine features a Moonlight client can use: a client-side spec
+
+Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
+client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)
+can use, and how to use each one **without breaking stock Sunshine or GFE hosts**.
+
+Source snapshot used for this analysis:
+
+| Repo | Ref |
+|---|---|
+| Vibeshine `master` | `95254e272` (2.18.9 stable + CI) |
+| Vibeshine `origin/canary` | 195 commits ahead of master; tip `55001b69a` (2026-11-27) |
+| Sunshine (SunshineStream/Sunshine) | `738edb64` |
+| Merge-base Vibeshine/Sunshine | `2db7176f7` (2026-05-19). That gives 2316 Vibeshine commits; `src/` alone is +182k/-6.6k lines |
+| Vibeshine's common-c submodule pin | `Nonary/moonlight-common-c@4ea115e8` (2026-09-19). Nonary master `0577df8` is 102 commits ahead |
+| Upstream moonlight-common-c | `b618ef2` (2026-11-27) |
+| PyroWave vendored by Vibeshine | `186f0393` (ref-repos/libs/pyrowave is at `a32b05e`, 48 commits later) |
+
+All file:line references are in `ref-repos/servers/vibeshine` at master unless marked
+*canary*. The `sunshine` remote was added to the Vibeshine clone, so you can run
+`git diff 2db7176f7 HEAD`.
+
+---
+
+## 0. Read this first: wire-value collisions with upstream Sunshine
+
+**Upstream Sunshine and upstream common-c have now assigned the same wire values that
+Vibeshine uses for PyroWave.**
+
+| Wire item | Vibeshine meaning | Upstream Sunshine meaning (since `5f7d08e8`, 2026-11-22) / upstream common-c (`b4ee1ce`, 2026-11-22) |
+|---|---|---|
+| `ServerCodecModeSupport` bit `0x00800000` | `SCM_PYROWAVE` | `SCM_MPEG2` |
+| `ServerCodecModeSupport` bit `0x02000000` | `SCM_PYROWAVE_HDR10` | `SCM_H263P` |
+| `x-nv-vqos[0].bitStreamFormat=3` | PyroWave | MPEG-2 (`format_mpeg2`, sunshine `src/video.h:42`); `4` = H.263+ |
+| client-local `VIDEO_FORMAT_0x10000` | `VIDEO_FORMAT_PYROWAVE` | `VIDEO_FORMAT_MPEG2` |
+| client-local `VIDEO_FORMAT_0x40000` | `VIDEO_FORMAT_PYROWAVE_HDR10` | `VIDEO_FORMAT_H263P` |
+
+Consequences:
+* Nonary's common-c (`src/RtspConnection.c:1161-1163`) decides that PyroWave is offered
+  from `serverCodecModeSupport & SCM_PYROWAVE` alone. It only uses the bitstream ID as an
+  extra check for "Amaterasu" hosts. Take a stock Sunshine host with `mpeg2_mode=2` and a
+  client user who picks PyroWave: the client sends `bitStreamFormat=3` and receives MPEG-2.
+  Upstream defaults `mpeg2_mode`/`h263p_mode` to 0, so the risk is latent, not yet common.
+* Merging upstream common-c into a PyroWave-carrying fork gives a **hard `#define`
+  collision** in `Limelight.h`. Nonary's merge `064a4af` predates `b4ee1ce`, so it has not
+  hit this yet.
+
+**Required client rule (all PyroWave paths):** treat PyroWave as available only when
+**both** of these hold:
+1. `/serverinfo` (paired HTTPS) has `PyroWaveWireBudgetVersion` (or any `PyroWave*` key),
+   or SCM bits `0x01000000|0x04000000`. Upstream does not use those two bits yet, and
+   Vibeshine always sets all four PyroWave bits together (`SCM_MASK_PYROWAVE`,
+   `src/nvhttp.cpp:4121-4125`).
+2. RTSP DESCRIBE has `a=rtpmap:99 PYROWAVE/90000` **and** `a=x-ss-pyrowave.bitstream:<id>`
+   (`src/rtsp.cpp:1842-1846`). A stock host sends `a=rtpmap:98 MPV/90000` for MPEG-2 instead.
+
+When you merge upstream common-c, renumber the *client-local* `VIDEO_FORMAT_PYROWAVE*`
+values, which never go on the wire, to a free range. Disambiguate the shared wire values
+(SCM bits and bitStreamFormat 3) with the rule above. Decide early whether to support
+MPEG-2/H.263+ as well.
+
+A smaller overlap: control type `0x5502` is "Set RGB LED" host to client and
+`SS_FRAME_FEC_STATUS` client to host. That is already the case upstream and is harmless.
+Speaker capability `0x4000` is `LI_CCAP_STEAM_ATTRIBUTES` for `LI_CTYPE_STEAM` and
+`LI_CCAP_PS_SPEAKER_PCM` for `LI_CTYPE_PS`, so always check it **per controller type**.
+
+---
+
+## 1. Summary table
+
+Effort is where the client work lands. CC = common-c, Qt = moonlight-qt, And = moonlight-android.
+
+| # | Feature | Opt-in | Detect on host | Work | Priority |
+|---|---|---|---|---|---|
+| 2 | PyroWave codec | ANNOUNCE `bitStreamFormat=3` + `pyrowaveFeatures=1` | §0 rule | CC + Qt (Vulkan decoder) + And (Vulkan, later) | **P1** (Qt) / P2 (And) |
+| 3 | PyroWave UDP link calibration | `GET /pyrowave-udp-probe` | `PyroWaveUdpProbeVersion=1` | Qt/And | P2 |
+| 4 | VRR capture request | `/launch ... &clientVrrRequested=1` | none (ignored by stock) | Qt/And (+ client VRR pacing) | **P1** |
+| 5 | Virtual display / scale / client name | `/launch &virtualDisplay= &scaleFactor= &clientName=` | `VirtualDisplayCapable`, `VirtualDisplayDriverReady`, `VirtualDisplayHDRCapable` | Qt/And | **P1** |
+| 6 | Client warnings | read `clientWarning`(+`clientWarningMessage` canary) in launch/resume XML | field present | Qt/And | P1 (small) |
+| 7 | Remote Monitor / Remote Input / multi-client | launch synthetic apps | synthetic UUID prefix | none required; optional UX | P2 |
+| 8 | Runtime bitrate + ABR | `GET /bitrate?bitrate=kbps`, `GET /api/abr/capabilities` | ABR JSON / 404 on stock | Qt/And (+ optional ABR loop) | P2 |
+| 9 | Host frame limiter info | read-only serverinfo | `FrameLimiterSupported` | Qt/And UI | P3 |
+| 10 | Host sleep | `/power-actions/v1` + POST `/sleep?token=` | `PowerActionVersion=1 & SleepSupported & SleepAllowed` | Qt/And | P2 |
+| 11 | Hardware metrics | `GET /api/hardware-metrics` (JSON) | `HardwareMetricsVersion=1` (HTTPS) | Qt/And overlay | P2 |
+| 12 | DualSense waveform haptics (actuator PCM) | `ML_FF_HAPTICS_PCM` + `LI_CCAP_HAPTICS_PCM`, ctrl `0x5601` | none needed (stock never sends) | CC + Qt (+And) | **P1** if you use DualSense |
+| 13 | DualSense speaker PCM | `ML_FF_CONTROLLER_SPEAKER_PCM` + `LI_CCAP_PS_SPEAKER_PCM` + owner binding `0x55000009`, ctrl `0x5602` | same | CC + Qt | P3 |
+| 14 | PlayStation launch hint | `/launch &psmap=<mask>` | none | Qt/And (1 line) | P2 (trivial) |
+| 15 | Steam Controller 2026 | `LI_CTYPE_STEAM`, caps `0x200..0x4000`, ctrl `0x5504/0x5505`, input `0x55000008` | none needed | CC + And (jlobue10) / Qt | P3 |
+| 16 | Dolby AC-3/E-AC-3 audio | ANNOUNCE `x-ss-audio-codec-accept` echoing DESCRIBE `x-ss-audio-codec-offer` | DESCRIBE attribute | CC + Qt/And decoder/passthrough | P2 (And passthrough) / P3 |
+| 17 | Capture-timing metadata (*canary*) | ANNOUNCE `x-ml-video.captureTiming=1`; ctrl `0x5510/0x5511` | DESCRIBE `x-ss-video.captureTiming:1` | CC (+Qt stats/pacing) | P2 |
+| 18 | Host adaptive pacing via FEC status | stock `ML_FF_FEC_STATUS` | n/a | **none** (stock common-c already sends) | done |
+| 19 | `gcpersist` (keep controllers attached) | stock launch param | n/a | none (already in official clients) | done |
+| 20 | App list extras | `UUID`, `ArtVersion`; `/launch` and `/appasset` accept `appuuid` | field present | Qt/And (cache key) | P3 |
+| 21 | Input geometry versioning | host-internal | n/a | **none** | n/a |
+| — | Not present | clipboard, client-to-host microphone, new pairing modes / OTP, HDR metadata format changes | — | — | — |
+
+---
+
+## 2. PyroWave codec
+
+**What:** Themaister's intra-only GPU wavelet codec (Vulkan compute, CDF 9/7, 64x64 blocks,
+exact rate control). Every frame is independent: no IDR or RFI, and a loss blurs detail
+rather than corrupting later frames. It is meant for wired LAN at about 200+ Mbps.
+Profiles: 8-bit 4:2:0, 8-bit 4:4:4, 10-bit 4:2:0 (HDR10), 10-bit 4:4:4.
+
+**Spec:** `docs/pyrowave-protocol.md`. It is shared verbatim with Nonary/moonlight-qt as
+`docs/pyrowave-protocol.md`; its §Compatibility explains framing and §Partial frames
+explains recovery.
+
+**Host code:**
+* Wire constants: `src/pyrowave_protocol.h` (SCM bits, `BITSTREAM_FORMAT=3`, `BITSTREAM_ID="186f0393"`, `FEATURE_RECORD_FRAMING=0x1`, `EXTRA_FLAG_RECORD_START=0x80`)
+* serverinfo: `src/nvhttp.cpp:4119-4143`
+* DESCRIBE: `src/rtsp.cpp:1842-1846`
+* ANNOUNCE parse: `src/rtsp.cpp:2165-2207` (`pyrowaveFeatures`, `pyrowaveAdaptiveFec`, `pyrowaveLinkMbps`, `pyrowavePaceMbps`; nonzero `pyrowaveHybrid`/`pyrowaveCompression` gets 400)
+* 10-bit / HDR selection: `src/rtsp.cpp:2209-2235`
+* Encoder and policy: `src/pyrowave_*.{h,cpp}`, `src/platform/windows/pyrowave_encode.cpp`, `src/video.cpp`
+* Introduced in `10b48f95e` (2026-09-24, "add the wire protocol, frame framing and rate budget")
+
+**Negotiation:**
+1. serverinfo `ServerCodecModeSupport` |= `0x00800000|0x01000000|0x02000000|0x04000000`.
+   Paired HTTPS also sends `PyroWaveHostLinkMbps`, `PyroWaveBandwidthProbeBytes=33554432`,
+   `PyroWaveWireBudgetVersion=1`, `PyroWaveUdpProbeVersion=1`, `PyroWaveUdpHandshakeVersion=1`,
+   `PyroWaveUdpProbeBurstVersion=1`, `PyroWaveCriticalFecPercentage`, `PyroWaveMinParityShards=2`.
+2. DESCRIBE: `a=rtpmap:99 PYROWAVE/90000` (marker only) + `a=x-ss-pyrowave.bitstream:186f0393`.
+3. ANNOUNCE (client): `x-nv-vqos[0].bitStreamFormat=3`, stock `chromaSamplingType`
+   (1 = 4:4:4) and `dynamicRangeMode` (1 = 10-bit), `x-ss-video[0].pyrowaveFeatures=1`
+   (record framing). Optional: `pyrowaveLinkMbps` (client wired link speed) and
+   `pyrowavePaceMbps` (calibrated pace). Aurora's `pyrowaveAdaptiveFec=0` /
+   `pyrowaveAdaptiveBitrate=0` also select record framing.
+4. Transport: normal RTP + `NV_VIDEO_PACKET` + up to 4 FEC blocks + optional AES-GCM.
+   Changes from stock:
+   * The 8-byte short frame header's last 2 bytes hold the critical-packet count (LE).
+   * `extraFlags & 0x80` marks shards that start with a record.
+   * frameType is always 2.
+   * Record framing: an 8-byte sequence header, then block records in any order, then
+     padding records `0xFFFFFFFF, N, N*0`.
+   * Length-prefixed framing is the fallback when no feature or attribute is sent.
+5. The host ignores IDR and RFI requests for PyroWave. It sends the usual HDR-mode control
+   messages, and `encoderCscMode` behaves as for other codecs.
+
+**Client changes:**
+* **CC:**
+  * Add the constants. Renumber the client-local `VIDEO_FORMAT_*` values (§0).
+  * Codec selection must require the DESCRIBE markers (§0).
+  * Emit the ANNOUNCE attributes, but only when `IS_SUNSHINE()` and PyroWave was negotiated.
+  * Depacketizer:
+    * Never wait for an IDR.
+    * Pass `extraFlags 0x80` up as `BUFFER_TYPE_RECORD_START (0x05)`.
+    * Deliver frames with lost shards as `BUFFER_TYPE_LOST (0x04)`, zero-filled, rather
+      than dropping them.
+    * Expose `DECODE_UNIT.pyrowaveCriticalPackets`.
+    * Add the deadline callback `LiSetVideoReassemblyDeadlineCallback()`.
+    * Disable RFI and IDR requests.
+  * Nonary/moonlight-common-c master already implements all of this (`src/Limelight.h`,
+    `src/RtspConnection.c:1153-1210`, `src/VideoDepacketizer.c`, `src/RtpVideoQueue.c`).
+    Cherry-pick from there rather than re-deriving it.
+* **Qt:**
+  * Vulkan decoder backend: vendor pyrowave at **exactly** the host's bitstream commit.
+    Warn on an `x-ss-pyrowave.bitstream` mismatch: the bitstream has no version field.
+    Upstream froze bitstream v1 on 2026-10-03. Between `186f0393` and `a32b05e` only enum
+    names and a `PWV1Header` file container changed, but keep the IDs equal anyway.
+  * Record parser with partial-frame recovery.
+  * Three R8/R16 planes go into the renderer (placebo/Vulkan renderer is the natural fit).
+  * Codec UI: explicit opt-in only, never Auto. Default bitrate around 220 Mbps at
+    1080p60, about 290 Mbps at 1440p/4K60.
+  * Reference implementation: Nonary/moonlight-qt (the "VRR Moonlight Client fork").
+* **Android:** feasible but larger. PyroWave needs Vulkan 1.1 plus extensions
+  (`572bfad`), and `setup_android_build.sh` exists in the lib. You would need a Vulkan
+  render path instead of MediaCodec/SurfaceView. No Android client implementation is
+  referenced in the Vibeshine docs. Aurora / "Moonlight PyroWave for Xbox" (azafrob,
+  andygrundman, dimizago) use length-prefixed framing.
+
+**Graceful degradation:** with the §0 rule unmet, never offer PyroWave and use
+H.264/HEVC/AV1 as before. If the host returns 400 to ANNOUNCE with format 3, the PyroWave
+probe failed on that launch: re-negotiate with a standard codec. Nonary CC does this for
+"Amaterasu" hosts (`6f05ee8`).
+
+## 3. PyroWave bandwidth calibration
+
+**Host:**
+* `GET /pyrowave-udp-probe` (`src/nvhttp.cpp:6694`, handler around `:6290-6365`; `c1a9f5dfb`)
+* Legacy `GET /pyrowave-bandwidth-probe` (32 MiB HTTPS download, `:6262`)
+* Spec: `docs/pyrowave-protocol.md` §FEC-inclusive recommendations
+
+**Request:** `kbps` (5000-3000000), `port`, `packetsize` (256-1392), `token` (32 lowercase
+hex), optional `handshake=1`, optional `fps`/`pacekbps` (burst mode).
+
+**Behaviour:**
+* With `handshake=1`, the host flushes the `X-PyroWave-Udp-Port` header early and waits for
+  the client's token from the receiving socket.
+* UDP payload: `packetsize+48` bytes = 32-byte token + BE32 sequence + filler.
+* Reply XML: `expected`, `sent`, `elapsedMs`, `sendRetries`, `lastSendError`.
+* The host refuses a probe while a stream is active.
+
+**Detect:** `PyroWaveUdpProbeVersion=1` (plus `PyroWaveUdpHandshakeVersion=1` and
+`PyroWaveUdpProbeBurstVersion=1`).
+
+**Client:** Qt/And settings tool. The pass/fail thresholds and bisection are in the doc.
+Feed the result into `/launch` bitrate and ANNOUNCE `x-ss-video[0].pyrowavePaceMbps`.
+**P2.** Useful, but not needed to stream PyroWave.
+
+## 4. VRR capture request
+
+**What:** the client says it will present with VRR pacing. The Windows virtual display then
+switches to a fixed 1000 Hz mode. The OS caps that on older Windows: about 463 Hz at 4K
+under the 1 MHz horizontal-scan limit. On Linux the virtual display uses presentation-driven
+capture. Host queues drop to minimum depth (WGC buffer size, AMD input queue), so newly
+presented frames are captured with minimal delay without raising the stream FPS.
+
+**Host:**
+* `/launch|/resume` query `clientVrrRequested` (`src/nvhttp.cpp:3409`) goes to
+  `config.monitor.vrr_low_latency` (`src/rtsp.cpp:2065`)
+* Then `src/stream.cpp:4105`, `src/platform/windows/display_vram.cpp:2309-2314` and
+  `wgc_capture_policy.h:327`
+* First added in `d5860a6eb` (2026-08-02)
+* Host config `frame_limiter`/`virtual_display` mode `vrr` (`docs/configuration.md:3692`)
+
+**Detect:** none. The parameter is ignored by stock Sunshine and GFE, so it is safe to send
+unconditionally when the user enables VRR pacing. It only has an effect with a virtual
+display.
+
+**Client:**
+* **Qt:** append `&clientVrrRequested=1`. The real value comes from a client-side
+  VRR/G-Sync/FreeSync presentation path: present each frame on arrival instead of on a
+  fixed vsync. Nonary/moonlight-qt is the reference ("VRR pacing").
+* **Android:** append it when the display supports adaptive refresh
+  (`Surface.setFrameRate` / ARR on Android 15+).
+
+**P1** for Qt.
+
+## 5. Virtual display, resolution scale and client name
+
+**Host:** `src/nvhttp.cpp:3128-3131` (`clientName` becomes the device name for the session /
+virtual display identity) and `:3283-3330` (`virtualDisplay`, `scaleFactor`).
+
+**Launch query params:**
+* `virtualDisplay=0|1`
+  * `1` forces a per-client virtual display.
+  * `0` explicitly disables it, which triggers the warning in §6.
+  * Absent means inherit the host and per-client policy.
+* `scaleFactor=<percent>`: the host creates or sets the display at `mode*scale/100`, rounded
+  to even, while the stream stays at the negotiated size. This is a launch-resolution
+  override (`f9a4f45f9`).
+* `clientName=<string>`
+
+These are Artemis/Apollo-compatible names, so the same client code also works against
+Apollo.
+
+**Detect (serverinfo, both HTTP and HTTPS):**
+* `VirtualDisplayCapable`
+* `VirtualDisplayDriverReady` (false means the driver is present but broken, so the client
+  can offer recovery)
+* `VirtualDisplayHDRCapable`
+
+Source: `src/nvhttp.cpp:4040-4062`. Stock Sunshine has none of these.
+
+**Client:**
+* **Qt/And:** a per-host setting with three states: "Use virtual display: Auto / Always /
+  Never".
+  * Send `virtualDisplay` only when not Auto **and** `VirtualDisplayCapable` is present.
+  * Optional "render scale" setting, sent as `scaleFactor`.
+  * Always send `clientName` (a safe no-op on stock).
+* Show `VirtualDisplayDriverReady=0` as a host problem.
+
+Every other per-client host setting is host-side and needs no client change: display mode
+override, "advertise only this client's resolution", HDR profile, prefer-10-bit-SDR, output
+override.
+
+**P1.**
+
+## 6. Client warnings on launch/resume
+
+**Host:**
+* `clientWarning=virtual_display_disabled_by_client` (`src/nvhttp.cpp:3034-3046`,
+  `e261a0599`; architecture.md §"Nonblocking client display warning")
+* *canary* `683bb8e17` / `43cf27252` add the generic `add_client_warning()` with
+  `clientWarningMessage` (plain text, XML-safe)
+* A warning never changes success status
+
+**Client (Qt/And):**
+* After a successful launch or resume, if `clientWarning` is present, show a transient
+  in-stream toast.
+* Use your own translation for known codes; otherwise show `clientWarningMessage`;
+  otherwise show nothing.
+
+**Detect:** field presence. **P1 (tiny).**
+
+## 7. Remote Monitor, Remote Input and multi-client sessions
+
+**What:**
+* **Remote Monitor:** an extra client gets its own independent virtual display, streamed
+  alongside the primary session.
+* **Remote Input:** a client attaches input only, with no video.
+* Extra tiles: Resume, Disconnect Monitor, Disconnect Input, Terminate, and a duplicate of
+  the running game.
+
+**Host:** `src/remote_session.{h,cpp}`, `src/nvhttp.cpp:4314-4395` (applist projection) and
+`:4480-4890` (launch dispatch).
+* Synthetic UUIDs are `9a1c5a25-58fe-40e0-b9aa-7d3f0000000N`, with N =
+  1 resume, 2 disconnect_monitor, 3 disconnect_input, 4 terminate, 5 monitor, 6 input,
+  7 running_game (`src/remote_session.cpp:139-153`).
+* For non-owners, serverinfo reports `state=SUNSHINE_SERVER_FREE` / `currentgame=0` so
+  stock Moonlight does not show "quit running app". Launching the running game's tile is
+  routed to Resume.
+
+**Client:** works with unmodified clients. Optional UX:
+* Recognise the UUID prefix to show icons.
+* Skip the "this will quit X" confirm.
+* For the input-only role, tolerate a session with no video. Check whether common-c's
+  first-frame timeout trips for Remote Input; the host side suggests it sends video, so
+  verify.
+
+**P2.**
+
+## 8. Runtime bitrate and ABR
+
+**Host:**
+* `GET /bitrate?bitrate=<kbps>` (paired HTTPS; `src/nvhttp.cpp:6187-6229`). It clamps to
+  host max and 500 Mbps. Reply XML `bitrate`; 404 if the client has no active session.
+* `GET /api/abr/capabilities` returns
+  `{"supported":false,"version":1,"features":["runtime_bitrate"]}` (`:6231`).
+* `e8a04db1e` (2026-07-01). NVENC reconfigures live; other encoders rebuild.
+
+**Detect:** the ABR endpoint returns JSON. On stock Sunshine it is 404 or not found, so
+hide the feature.
+
+**Client:** Qt/And in-stream bitrate control, plus an optional client-side ABR driven by the
+loss stats common-c already has. Compatible with "Moonlight V+" style clients.
+
+**P2.**
+
+## 9. Frame-limiter integration (informational)
+
+Source: serverinfo `FrameLimiterSupported`, `FrameLimiterEnabled`,
+`VirtualDisplayFrameLimiterEnabled`, `FrameLimiterFpsLimitMilliHz`
+(`src/nvhttp.cpp:4014-4038`, `2d8a7aebd`).
+
+Only useful for a settings or status hint ("host caps the game at N fps"). **P3.**
+
+## 10. Host sleep (power action v1)
+
+**Spec:** `docs/power-actions.md`. **Host:** `src/nvhttp.cpp:4005-4011`, `:2864-2905`,
+`:6687-6692` (`9bf0802af`).
+
+**Detect:** paired HTTPS serverinfo `PowerActionVersion=1 && SleepSupported=1 && SleepAllowed=1`.
+`SleepAllowed` needs per-device admin opt-in on the host.
+
+**Flow:**
+1. The user confirms.
+2. `GET /power-actions/v1` returns XML with `SleepAvailable` and `SleepToken`; the token is
+   single use and lasts 30 s.
+3. `POST /power-actions/v1/sleep?token=…` with an empty body.
+4. `202` with `SleepAccepted=1` means accepted.
+
+Never retry automatically.
+
+**Client:** a synthetic "Sleep PC" tile or menu item in Qt/And (do not inject it into the
+applist). Pairs naturally with the existing Wake-on-LAN. **P2.**
+
+## 11. Hardware metrics
+
+**Spec:** `docs/hardware-metrics.md`. **Host:** `GET /api/hardware-metrics` on the HTTPS
+port (`src/nvhttp.cpp:2790`, `:6567`, `5745ca5c3`).
+
+**Detect:** HTTPS serverinfo `HardwareMetricsVersion=1`. It is disabled by default on the
+host.
+
+**Response:** JSON `{version, sampled_at_unix_ms, interval_ms, cpu:{cpu_usage_percent?}, gpus:[{id,name,metrics:{gpu_usage_percent, gpu_encoder_percent, gpu_temperature_c, gpu_vram_used_mb, gpu_vram_usage_percent}}]}`.
+
+**Polling rules:**
+* Only while you own a running video stream.
+* At most one request in flight, no faster than `interval_ms`.
+* Stop on 403/409; back off on 503.
+
+**Client:** add these to the Qt performance overlay and the Android perf HUD. **P2.**
+
+## 12. DualSense waveform haptics (actuator PCM)
+
+**What:** native DualSense voice-coil haptics. Games write 4-channel 48 kHz audio to a
+virtual USB DualSense. The host forwards actuator channels 3 and 4 to the client, which
+renders them on the physical pad.
+* On Windows this uses the optional usbip-win2 composite device.
+* On Linux it goes through Inputtino.
+
+**Host:**
+* Docs: `docs/windows-dualsense-haptics.md`, `docs/linux/playstation-controllers.md:78-108`
+* Code: `src/stream.cpp:1320-1335`, `:1983`; commit `0d4824386` (2026-09-19)
+
+**Wire:**
+* Session `x-ml-general.featureFlags |= ML_FF_HAPTICS_PCM (0x04)`.
+* Controller arrival caps `|= LI_CCAP_HAPTICS_PCM (0x8000)`.
+* Host-to-client control `0x5601` on unreliable ENet channel `0x08`. Encrypted control
+  protocol is required.
+* Payload: versioned, 240 stereo S16LE frames (5 ms). Layout in Nonary CC
+  `src/ControllerHaptics.h`.
+* Clients that negotiate this poll control every 5 ms or faster.
+
+**Detect:** none needed. Stock hosts never send `0x5601`, and the flags are ignored.
+
+**Client:**
+* **CC:** copy `ControllerHaptics.h` and the receive path from Nonary CC (it is in
+  Vibeshine's pinned commit `4ea115e8`, "negotiate and receive controller haptic PCM").
+* **Qt:** the renderer. Nonary's covers Linux Bluetooth DualSense/Edge through hidraw with
+  the MPL-2.0 SAxense packet format; USB DualSense would use the pad's USB audio endpoint.
+* **Android:** possible for USB-connected pads via USB audio; Bluetooth needs raw HID
+  output reports.
+
+**P1** if you play with DualSense, otherwise P3.
+
+## 13. DualSense speaker PCM
+
+**Spec:** `docs/controller_speaker_pcm.md`. **Host:** `src/controller_speaker_pcm.h`
+(`packet_type=0x5602`, `binding_magic=0x55000009`), `src/input.cpp:2045`; commits
+`6523e1d18` / `397d9a9d5`; *canary* `317f6139b` (Linux producer).
+
+**Opt-in, all three required:**
+* `ML_FF_CONTROLLER_SPEAKER_PCM (0x08)`
+* `LI_CCAP_PS_SPEAKER_PCM (0x4000)` on `LI_CTYPE_PS` only
+* A 20-byte input owner binding (magic `0x55000009`, v1, nonzero 64-bit owner) queued
+  before the arrival
+
+**Payload:** `0x5602`, 992 bytes, v2, echoes the owner. Encrypted protocol 13 only.
+
+**Client:** CC `ControllerSpeakerPcm.h` (Nonary master; also branch
+`dot/issue-475-speaker-pcm-abi`), plus Qt output to the pad speaker. **P3.**
+
+## 14. PlayStation-controller launch hint
+
+Source: `/launch &psmap=<bitmask of gcmap slots that are PlayStation pads>`
+(`src/nvhttp.cpp:3402-3407`, `4af992b40`).
+
+On Linux/Proton the host waits up to 2 s for the virtual DualSense and its audio endpoint
+before starting the game. Ignored by stock.
+
+**Client:** compute it from the attached controllers' types. **P2 (one line).**
+
+## 15. Steam Controller (2026)
+
+**Spec:** `docs/steam_controller.md`. **Host:** `src/steam_controller_protocol.h`,
+`src/stream.cpp:1439-1460`, `src/input.cpp:551`; commit `dd91f2abf` (#629).
+
+**Wire:**
+* Arrival `type=LI_CTYPE_STEAM (0x04)`.
+* Caps:
+  * `GRIP_SENSE 0x200`
+  * `STICK_TOUCH 0x400`
+  * `STEAM_HAPTIC 0x800`
+  * `SC26_BUTTONS 0x1000`
+  * `STEAM_SETTINGS 0x2000`
+  * `STEAM_ATTRIBUTES 0x4000`
+  * plus stock `DUAL_TOUCHPAD 0x100`
+* Button bits `0x400000..0x20000000` in `buttonFlags2`.
+* Host to client: `0x5504` (haptic report, up to 12 bytes) and `0x5505` (settings triples,
+  up to 9).
+* Client to host: input `0x55000008` (84-byte firmware attributes).
+
+**Client:**
+* **CC:** Nonary `3f9c009`, which comes from jlobue10.
+* **Android:** jlobue10/moonlight-android is the reference.
+* **Qt:** would need SDL Steam Controller HID access.
+
+**Detect:** none. Stock hosts treat the device as a generic pad. **P3.**
+
+## 16. Dolby AC-3 / E-AC-3 audio
+
+**Host:** `src/rtsp.cpp:1795-1804` (DESCRIBE `a=x-ss-audio-codec-offer:AC3|EAC3`) and
+`:2123-2160` (ANNOUNCE `x-ss-audio-codec-accept`). Encoder in `src/audio.cpp:170-300`,
+`:503-540`; `a60d99958` (2026-10-24).
+
+**Rules:**
+* The offer happens only when the host admin set `audio_format=ac3|eac3` and FFmpeg has the
+  encoder.
+* The client must echo the exact codec. If it accepts but asks for an unsupported channel
+  count (only 2 and 6 are supported), the host returns 400.
+* Once accepted: `packetDuration` becomes 32 ms (1536 samples per frame), and the RTP audio
+  payload is a raw AC-3 or E-AC-3 access unit instead of Opus.
+
+**Client:**
+* **CC:** parse the offer and add the accept attribute only on request. A new audio decoder
+  callback path or codec field is needed, because common-c is built around Opus.
+* **Android:** passthrough to an AV receiver (`ENCODING_AC3`/`E_AC3`), which is the real
+  win. Otherwise decode with MediaCodec.
+* **Qt:** FFmpeg decode.
+
+**Detect:** the DESCRIBE attribute. Absent means Opus as usual. **P2 (Android) / P3.**
+
+## 17. Capture-timing metadata (*canary only*)
+
+**Host (canary `55001b69a`):**
+* DESCRIBE `a=x-ss-video.captureTiming:1`.
+* With ANNOUNCE `x-ml-video.captureTiming=1`, every video frame's short header grows by an
+  **8-byte LE host capture timestamp (µs, steady clock)**. `lastPayloadLen` and the shard
+  math include it.
+* Control `0x5510` (client to host, 8-byte client time) is answered by `0x5511`: 24 bytes =
+  echo, host receive time, host send time. Sent unsequenced, encrypted.
+
+**Client:**
+* **CC:** Nonary `e33c4d0`, `0577df8`, `3fa17b6`. It requests the feature only when the
+  host offers v1 **and** control encryption is in use, with a process opt-out.
+* **Qt:** end-to-end latency stats and VRR pacing.
+
+Requesting it from a host that did not offer it must never happen, because the frame header
+would be misparsed. **P2.**
+
+## 18-21. Already handled / nothing to do
+
+* **18. Host adaptive pacing**
+  * Host source: `07366c503`, `src/stream.cpp:1655`, `src/video_fec_status.h`.
+  * It consumes the stock `SS_FRAME_FEC_STATUS` (`0x5502`) that stock common-c already sends
+    under `ML_FF_FEC_STATUS`. No client change. Disabled for PyroWave.
+* **19. `gcpersist`**
+  * Already in official Qt/Android. Vibeshine implements it, stock Sunshine does not.
+  * It also keeps the DualSense USB audio endpoint alive across pause.
+* **20. App list**
+  * Vibeshine adds `UUID` and `ArtVersion` per `<App>` (`src/nvhttp.cpp:4376-4390`,
+    `82fd14fa5`). `/launch` and `/appasset` accept `appuuid`.
+  * Include `ArtVersion` in the box-art cache key so cover changes propagate. Optional.
+* **21. Input geometry (`INPUT_GEOMETRY_DESIGN.md`, #301)**
+  * Purely host-internal: versioned absolute-mapping snapshots for WGC bounds changes, and
+    touch/pen cancellation on remap.
+  * The input packets are unchanged ("Input packets do not carry a geometry generation").
+    No client work.
+* **HDR**
+  * The `control_hdr_mode_t` / `SS_HDR_METADATA` wire format is identical to stock.
+  * New HDR behaviour (RTX HDR synthesis, prefer-10-bit-SDR, HDR kept on when ANNOUNCE says
+    SDR but launch said `hdrMode=1`, `src/rtsp.cpp:2226-2232`) is host policy.
+* **WebRTC browser streaming** (`src/webrtc_stream.cpp`, architecture.md §5) exists but is
+  not a Moonlight surface.
+* **Not found:** clipboard sync, client-to-host microphone, new pairing modes (pairing is
+  stock PIN; only host-side fixes), a server-commands channel. Encryption and RTSP
+  encryption (`corever>=1`) are the same as stock.
+
+---
+
+## 22. Detection cheat-sheet (graceful degradation)
+
+* **Is the host Vibeshine?** Do not key on `appversion`; Vibeshine reports `2.x`. Key each
+  feature on its own marker:
+  * `PyroWave*` / `PowerActionVersion` / `HardwareMetricsVersion` / `FrameLimiterSupported`
+    in serverinfo
+  * `VirtualDisplayCapable` also appears on Apollo
+* **Unknown `/launch` query params** are ignored by Sunshine, Apollo and GFE: `clientVrrRequested`,
+  `virtualDisplay`, `scaleFactor`, `clientName`, `psmap`, `appuuid`. Safe to send, but send
+  `virtualDisplay` only when the user chose explicitly. With `appid` keep sending the
+  numeric id; `appuuid` is an addition.
+* **New ANNOUNCE attributes:** add them only when `IS_SUNSHINE()`, and only for the
+  negotiated feature: PyroWave, `captureTiming` when offered, `audio-codec-accept` when
+  offered.
+* **New `ML_FF_*` / `LI_CCAP_*` bits** are ignored by stock hosts. Stock hosts never send
+  `0x5504`, `0x5505`, `0x5510`, `0x5511`, `0x5601` or `0x5602`.
+* **New HTTPS endpoints** (`/bitrate`, `/api/abr/capabilities`, `/power-actions/v1*`,
+  `/api/hardware-metrics`, `/pyrowave-*`): call them only after the matching serverinfo
+  flag or capability probe, and treat 404 as unsupported.
+
+## 23. Existing client implementations referenced by Vibeshine
+
+| Client | What it has | Where referenced |
+|---|---|---|
+| **Nonary/moonlight-qt** ("VRR Moonlight Client fork") | PyroWave (record framing, partial frames, UDP calibration), VRR pacing / `clientVrrRequested`, DualSense waveform haptics (Linux BT, SAxense), `clientWarning` overlay, controller speaker PCM (PR #27), host sleep tile, capture timing | README, `docs/pyrowave-protocol.md`, release notes, `docs/controller_speaker_pcm.md`, architecture.md:336-338 |
+| **Nonary/moonlight-common-c** | Every common-c extension above (Vibeshine pins `4ea115e8`; master `0577df8` adds capture timing and the Amaterasu fallback); also branches `dualsense-haptics`, `mac-pyrowave`, `latency`, `bitrate-stats`, `dot/issue-475-speaker-pcm-abi` | `.gitmodules`; local copy `ref-repos/forks/Nonary__moonlight-common-c` |
+| **jlobue10/moonlight-android** (+ its common-c) | Steam Controller 2026 (`LI_CTYPE_STEAM`, haptics, settings, attributes) | `docs/steam_controller.md:4`, `src/steam_controller_protocol.h:4` |
+| Aurora / Solarflare ("Amaterasu" host) | PyroWave, record framing via `pyrowaveAdaptiveFec`, older WiVRn-derived decoder | `docs/pyrowave-protocol.md:386`, `src/pyrowave_protocol.h:6` |
+| azafrob / andygrundman / dimizago, "Moonlight PyroWave for Xbox" | PyroWave, length-prefixed framing | `docs/pyrowave-protocol.md:270` |
+| Artemis (Apollo client) | `virtualDisplay` / `VirtualDisplayCapable` conventions | `src/nvhttp.cpp:4043`, architecture.md:338 |
+| Moonlight V+ ("Foundation-compatible") | client-side ABR over `/bitrate` | `src/nvhttp.cpp:6235` |
+
+## 24. Suggested order for the alantian forks
+
+1. **CC base:** rebase onto Nonary/moonlight-common-c master. Then fix the §0 collision
+   before merging upstream `b4ee1ce`: renumber the client-local PyroWave `VIDEO_FORMAT_*`
+   and gate PyroWave on the DESCRIBE markers.
+2. **Qt, cheap wins:**
+   * `clientName`, `clientVrrRequested`, `virtualDisplay`/`scaleFactor` settings, `psmap`
+   * `clientWarning` toast, `ArtVersion` cache key
+3. **Qt, big features:**
+   * PyroWave decoder and renderer (port from Nonary/moonlight-qt), with VRR presentation
+   * DualSense actuator haptics
+4. **Both clients:** runtime bitrate, hardware-metrics overlay, sleep action.
+5. **Android:**
+   * Same cheap wins as Qt
+   * Dolby passthrough
+   * Steam Controller (from jlobue10)
+   * PyroWave last (Vulkan path)
+6. **Canary-gated:** capture timing, once it lands on Vibeshine master.

@@ -1,0 +1,289 @@
+# Third-party moonlight-qt forks worth knowing (survey 2026-11-29)
+
+## Method
+
+- Listed all forks of `moonlight-stream/moonlight-qt` with `gh api .../forks` (sort=stargazers and sort=newest; 1,462 returned, 1,607 claimed). That gave 622 unique forks pushed in 2026.
+- Ran `compare/master...OWNER:DEFAULT_BRANCH` on each one. 132 were ≥3 commits ahead. Read the commit subjects for every fork ≥5 ahead (102 forks). Checked the branch lists of the main candidates (andygrundman's PyroWave work is only on a non-default branch).
+- Searched outside the fork network (`gh search repos` for pyrowave, vibepollo, vibeshine moonlight, …). Found **FoggyBytes/StreamLight** (189★, a Moonlight-qt derivative with its own history) plus a few smaller ones, listed in the appendix.
+- Cloned the forks below with `--filter=blob:none` to `ref-repos/forks/<owner>__moonlight-qt`. Each clone has an extra remote, `upstream`, pointing to github moonlight-stream/moonlight-qt. Counts marked "non-merge ahead" come from `git rev-list --no-merges upstream/master..HEAD`. Upstream master was `a85f933e` (2026-11-27).
+- License: every fork is GPL-3.0, the same as upstream. Vendored PyroWave and Granite are MIT. Porting raises no license problem; keep the copyright headers and the MIT notices for the vendored codec.
+
+### PyroWave wire compatibility (important for a Vibeshine user)
+
+Vibeshine (`ref-repos/servers/vibeshine/src/pyrowave_protocol.h`, commit 95254e27) advertises these values:
+- `SCM_PYROWAVE=0x00800000`, `_444=0x01000000`, `_HDR10=0x02000000`, `_HDR10_444=0x04000000`
+- `bitStreamFormat=3`, `PYROWAVE_BITSTREAM_ID "186f0393"`, sent in the RTSP attribute `a=x-ss-pyrowave.bitstream:`
+
+How each fork's common-c `Limelight.h` compares:
+
+| Fork | PyroWave bits in its common-c | Works with Vibeshine? |
+|---|---|---|
+| Nonary | `VIDEO_FORMAT_PYROWAVE*=0x0F0000`, `PYROWAVE_BITSTREAM_ID "186f0393"`, plus record framing and LZ4 features | **Yes. This is the reference implementation, by the same author as Vibeshine.** |
+| FoggyBytes/StreamLight | Same as Nonary (it copies Nonary's code) | Yes |
+| MoreOrLessSoftware | SCM 0x00800000… ("as the Aurora, Solarflare and nonary (vibeshine) hosts define them") | Probably yes, from the SCM bits; the bitstream pin is not checked |
+| andygrundman | SCM 0x00800000…; commit 91fce2ea says "Supports Vibeshine host" | Probably yes |
+| Koloses/aurora | Same 0x0F0000 / SCM 0x00800000 bits, but the codec is the WiVRn PyroWave fork | Doubtful (different bitstream) |
+| karsyboy/Pyrolight | New SCM 0x10000000… plus `SCM_PYROWAVE_LEGACY 0x00800000`; targets Pyroshine | Partly (legacy bit only) |
+| MrOz59/Hestia | `VIDEO_FORMAT_PYROWAVE 0x01000000`, `SCM_PYROWAVE 0x40000000` (Hermes) | No |
+| qiin2333 | Its own `PyrowaveProtocol.h`: 64-byte wire header, XOR FEC, `CAPABILITY_PYROWAVE 0x100` | No (foundation-Sunshine protocol) |
+
+---
+
+## 1. Nonary/moonlight-qt — the Vibeshine author's client
+
+- URL: https://github.com/Nonary/moonlight-qt · branch `master` @ `41784d6c` · last push 2026-11-28 · 223★
+- Compared with upstream: 389 ahead (API, merges included) / 369 non-merge ahead / 148 behind. Merge-base `17d5b1a8`.
+- common-c: **forked**, `Nonary/moonlight-common-c` @ `0577df88`, 26 ahead / 2 behind upstream. Its additions:
+  - PyroWave negotiation, lost-packet delivery, critical packets and record starts, LZ4 detail compression
+  - controller haptics waveform protocol, DualSense speaker PCM callback, Steam Controller 2026 extensions
+  - capture-timing metadata
+- PyroWave is vendored as source in `pyrowave/` (pyrowave 186f0393 plus a Granite subset, with local patches; `pyrowave/VENDOR.txt`). It is not a submodule.
+- Features (representative commits):
+  - **PyroWave decode**, all in `app/streaming/video/pyrowave/*`, `d3d11pyrowave.cpp`, `app/backend/pyrowaveudpprobe.cpp`:
+    - D3D11 surfaces: `947a3daf`
+    - Decodes frames that lost packets: `8c3c0f48`, `5f9ce4a4`, `8c339704`
+    - Linux libplacebo surfaces: `e1de54db`
+    - Async compute: `5bb5902f`
+    - Bitrate calibration against host throughput: `f1cae23e`, `af6b966d`
+    - Windows NIC receive-ring fixer: `41312909`; Linux receive-buffer fixer: `6a7bfd90`
+    - LZ4 detail compression: `48999f16`
+    - Metal on macOS: `41d9df5c`
+    - HDR fallback: `89e93e10`
+  - **VRR frame-pacing engine** (~180 commits). New `app/streaming/video/ffmpeg-renderers/pacer/vrr/*` (vrrtimingcontroller.cpp is about 4.5k lines). Representative commits:
+    - `cd8f7446` GPU-ready adaptive pacing
+    - `eeff2646` self-calibrating playout delay
+    - `f6024a84`/`118eebd1` DXGI waitable pacing
+    - `fbbfd11f` goal solver
+    - `17cf90ed` Ultra Low Latency mode
+    - `89c48cc6`/`7d4940e5` Wayland and gamescope at 120 fps
+  - **Controllers**:
+    - DualSense haptics over Bluetooth and USB: `72b93617`, `3a756489`
+    - DualSense speaker audio: `b72d0c20`
+    - Steam Controller (2026) HID driver: `e6cd0ce7`
+    - Merged-gamepad fix: `9586f815`
+  - **Host integration**:
+    - Shows host display warnings: `3ae5f3b0`, `d54e6c04`
+    - Sleep a paired host: `696afb07`
+    - Host capture-to-display latency stat: `5c716ab4`
+    - Per-game video settings per host: `4aa59cf1`
+  - **UI and platform**:
+    - Controller-focused console UI: `17c572d7`
+    - KWin direct scanout guard: `af72edf4`
+    - SteamOS/Deck integration: `d1828172`
+    - PresentMon/ETW diagnostics: `7a4ed660`
+- About 35 branches. The VRR experiments are `vrr14`, `vrr17`, `vrr-goal-solver`, `legacy-vrr8`, … and the haptics/speaker work is `codex/dualsense-speaker-integration-20261122` and `dot/issue-475-speaker-pcm-abi`.
+- **Port rating: HIGH for PyroWave and haptics, MEDIUM for VRR.**
+  - PyroWave is the only implementation that is guaranteed to match the user's host (same author, same bitstream ID).
+  - The fork is very large (596 files, +147k lines outside `pyrowave/`). `d3d11va.cpp` (+2.9k), `plvk.cpp` (+2.3k), `ffmpeg.cpp` and `session.cpp` are heavily modified, so conflicts with upstream and with other ports are certain.
+  - Port PyroWave plus the common-c additions as one unit. Make the VRR pacer a separate, optional step.
+  - StreamLight and part of MoreOrLess already depend on this code.
+
+## 2. qiin2333/moonlight-qt — "Moonlight V+" (foundation Sunshine companion)
+
+- URL: https://github.com/qiin2333/moonlight-qt · branch `master` @ `1a79578e` · last push 2026-11-28 · **1,293★** (the most popular fork)
+- Compared with upstream: 364 ahead (API) / 320 non-merge / 102 behind.
+- Branch `codex/pyrowave-vulkan-surfaces` = master + `e4b7f234` (decode directly into Vulkan surfaces). About 60 other feature branches.
+- common-c: **forked**, `qiin2333/moonlight-common-c` @ `45c997fd`, 83 ahead / 69 behind. Its PyroWave protocol is incompatible with Vibeshine (see table).
+- It also adds submodules: AMF, usbipdcpp, libusb, asio, spdlog.
+- Features:
+  - Video Super Resolution on Windows (AMD/Intel/NVIDIA) and macOS: `9e8062eb`
+  - Custom remote resolution and frame rate, separate from the local display: `dbe5f86f`, `b5e21165`
+  - Microphone redirect: `ec298db1`
+  - 7.1.4 audio: `d4dcacef`
+  - **Bidirectional clipboard** over control packet 0x5508, including PNG and blob transfer: `a1b1bae2`, `9fadede5`, `f80b8a92`. Runs in a helper process: `18ba79c2`
+  - ABR client: `b1d3bbe1`
+  - Auto-reconnect: `4f4f8e41`
+  - HDR10+: `2ee82d5f`
+  - HDR brightness profile: `196b47ff`
+  - Host cursor-shape sync: `e2c1bd64`
+  - DualSense haptics on Windows, macOS and USB speaker: `61a21809`, `063b5ccd`, `f5f701a3`
+  - Reverse USB/IP forwarding: `7dfbb4ee`, `63af48df`
+  - Client FEC settings: `99e99e1f`
+  - Win11-style overlay menu: `01cadec1`
+  - Searchable settings: `31ba6f9a`
+  - Precision touchpad: `29985de2`
+  - Experimental PyroWave: `e476a93d`
+- Many commit messages are in Chinese. Several features need foundation-Sunshine host extensions (clipboard 0x5508, ABR, file mapping, USB).
+- **Port rating: MEDIUM.**
+  - Host-agnostic items are good picks: VSR, HDR10+, reconnect, cursor/precision touchpad, remote-resolution scaling.
+  - Clipboard, mic, ABR and PyroWave use qiin's own protocol, not Vibeshine/Apollo's.
+  - The UI is heavily rethemed (neo-brutalism, `21600932`), so QML conflicts will be large.
+
+## 3. FoggyBytes/StreamLight — not part of the fork network
+
+- URL: https://github.com/FoggyBytes/StreamLight · branch `main` @ `234c590a` · last push 2026-11-28 · 189★ · version 8.8.4
+- History is not related to upstream: 773 commits starting with "Initial commit" on 2026-03-13. Most commits are "Update X.Y.Z – see changelog.txt", so ahead/behind cannot be computed.
+- common-c and PyroWave are vendored in-tree. Its common-c `Limelight.h` carries Nonary's PyroWave definitions.
+- Windows-only. It works with the companion host tool **FoggyBytes/StreamTweak** through a signed command bridge.
+- Features, per README and changelog:
+  - Gamepad-first UI with rebindable combos, on-screen keyboard, navigation sounds, grid/search library, play time, pinned games
+  - Changing resolution, fps, bitrate or HDR **mid-stream** (with a reconnect)
+  - Fractional V-Sync
+  - "Remote Input / Remote Monitor" controls for Vibeshine/Vibepollo 2.0 hosts
+  - Nonary's VRR (from 6.0.0) and PyroWave (from 6.4.0), plus a PyroWave Test
+  - LG webOS TV control
+- **Port rating: LOW for code, useful for UX ideas.** The squashed history makes cherry-picking impractical, and its engine work is Nonary's anyway. Take UI ideas only (mid-stream settings panel, Vibeshine host controls).
+
+## 4. andygrundman/moonlight-qt — macOS Metal and PyroWave (non-default branch)
+
+- URL: https://github.com/andygrundman/moonlight-qt · **branch `andyg.macos-metal-frame-pacing-pyrowave2`** @ `0d5e3b54` (2026-10-11). `master` is 0 ahead. 84★.
+- Compared with upstream: 42 ahead / 86 behind.
+- Related branches: `andyg.macos-metal-frame-pacing` (21 ahead), `andyg.pyrowave-macos` (19), `andyg.macos-metal-frame-pacing-pyrowave` (38), plus older `coreaudio-spatial-mixer`, `macos-edr`, `nanors-qt`, `imgui`.
+- common-c: **forked**, `andygrundman/moonlight-common-c` @ `92c1cfae` (3 ahead / 62 behind). PyroWave is a **submodule** `andygrundman/pyrowave` @ `088e3b91`. Also adds imgui and implot submodules.
+- Features:
+  - New FrameQueue/FramePacer ported from Xbox, for vt_metal: `34050dcc`, `0a643bb5`, `f0ab310a`
+  - Native CoreAudio renderer with spatial audio: `b5f0735a`
+  - Metal EDR tone mapping: `31eb0e05`, `36170f37`
+  - **PyroWave via the upstream Metal decoder (Vibeshine host, HDR, 4:4:4)**: `91fce2ea`, `4f996000`; high-precision mode: `48b9123b`
+  - ImGui dev UI/stats: `02c3ce9b`
+  - MoltenVK Vulkan option: `cb2e8376`
+  - The app is renamed "Moonlight Metal.app": `37158068`
+- andygrundman has contributed to upstream before, and the code quality is high.
+- **Port rating: MEDIUM-HIGH if macOS matters, otherwise LOW.**
+  - It overlaps with Nonary's Metal PyroWave (`41d9df5c`). Choose one of the two.
+  - The rename and app-ID commits must be dropped.
+
+## 5. MoreOrLessSoftware/moonlight-qt — pacing, PyroWave on Windows, overlay menu
+
+- URL: https://github.com/MoreOrLessSoftware/moonlight-qt · **default branch `mlsoft-custom2`** @ `21308de4` · last push 2026-11-28
+- Compared with upstream: 130 ahead / 93 behind.
+- Other branches: `mlsoft-stream-process`, `sdl-raw-input`, `bitrate-button`. The same author maintains an Android fork, `ref-repos/forks/MoreOrLessSoftware__moonlight-android`.
+- common-c: **forked**, `MoreOrLessSoftware/moonlight-common-c` @ `70f1fe96` (15 ahead / 62 behind; the branch is shared with their Android client, `3ce6f141`). It uses Vibeshine-compatible SCM bits.
+- Features:
+  - **Host-cadence frame pacer** with per-frame tearing: `5dd4c135`, `a1938068` alpha-beta filter, `cbd5d89d` UI
+  - **PyroWave** on Windows D3D11:
+    - Adds the codec: `63e63b41`
+    - 4:4:4: `44e788a3`
+    - Deadline cut: `ddf73797`
+    - Record framing: `4728625f`, `c9ace1cc`
+    - Plane-direct draw: `de5f7c52`
+    - PyroWave 1.0.0: `c81fa360`
+  - AMF decode: `87111a5b`, `9185dda9`
+  - Capture-to-present latency using the host clock: `9ecd6a64`, `ef24bf2d`
+  - Video presets: `3bf0cb2a`
+  - FEC setting for Sunshine hosts: `8f76ba5c`
+  - **In-stream overlay menu** with custom commands, which **shows the host's client commands** (Apollo/Vibeshine-style server commands): `25191cfe`, `f64f7f26`, `6ddb6ba6`; `app/streaming/hostcommands.cpp`, `app/streaming/overlaymenu.cpp`
+  - GameInput Xbox path: `91c58b7e`
+  - Per-gamepad gyro filtering: `7ef57d25`
+  - Host LEDs and battery: `a1324a81`
+  - Tabbed settings: `d9ead11b`
+- **Port rating: HIGH for the overlay menu and host commands and the latency stats; MEDIUM for its PyroWave and pacer.**
+  - Its PyroWave and pacer overlap with Nonary's. Choose Nonary's for the Vibeshine bitstream guarantee.
+  - The overlay menu is well isolated in new files.
+
+## 6. karsyboy/Pyrolight — PyroWave for the Pyroshine host
+
+- URL: https://github.com/karsyboy/Pyrolight · branch `master` @ `21bee419` · last push 2026-11-24
+- Compared with upstream: 109 ahead (API) / 91 non-merge / **2 behind** (closely synced).
+- common-c: **forked**, `karsyboy/moonlight-common-c` @ `3264a53e` (21 ahead / 1 behind). Its PyroWave bits are new values plus a legacy bit (see table).
+- PyroWave is built from Pyroshine's vendored tree: `5208bdd9`, `412ffac1`.
+- Features:
+  - Vulkan PyroWave HDR and 4:4:4 decoder (Linux and Windows): `d8caa278`, `ece29288`, `7b2d3454`
+  - UDP bandwidth calibration: `ee7aca07`
+  - VRR: `95691afa`, `5e17d18a`
+  - Microphone "like Nightjar": `e791b8f4`
+  - Settings IPC/CLI and stream switching: `9b84c3eb`, `b437ab92`
+  - DualSense Edge identity: `bec057c0`
+  - Native Wayland preference: `449fc224`
+  - Packaging (.deb, .rpm, Arch): `14b24304`
+  - Unit tests for framing and bandwidth: `22acc1d6`
+- **Port rating: MEDIUM-LOW.**
+  - It tracks upstream cleanly and has tests.
+  - The PyroWave protocol targets Pyroshine, not Vibeshine, and it overlaps with Nonary's.
+  - The CLI/IPC settings API is the one feature that nobody else has.
+
+## 7. MrOz59/Hestia — client for Hermes (Apollo on Linux)
+
+- URL: https://github.com/MrOz59/Hestia · branch `master` @ `9d50e3b9` · last push 2026-11-16 · 19★
+- Compared with upstream: 57 ahead (API) / 50 non-merge / 136 behind.
+- common-c: **forked**, `MrOz59/moonlight-common-c` @ `0d1a78bc` (22 ahead / 69 behind). Its PyroWave bits are Hermes-specific.
+- Features:
+  - **Apollo/Hermes OTP (host-initiated) pairing**: `dc919c67`
+  - Clipboard sync and capability forward-compatibility: `b46ded6e`
+  - `hermes_kms` virtual-display backend: `c5c11cce`
+  - `hestia://` and `moonlight://` deeplinks: `fbfe1dab`
+  - Codec capability probe and quality presets: `a201f5d3`, `cd15a441`
+  - Pacing from the fractional refresh rate: `8b125b08`
+  - Hermes diagnostics: `ded34759`, `1220aa97`
+  - Open Host Web UI: `58dad63a`
+  - PyroWave (Linux): `5adca01e`, `9875be3e`
+- **Port rating: MEDIUM.**
+  - Apollo OTP pairing and the deeplink/fractional-refresh commits are small and host-agnostic. Check whether Vibeshine supports Apollo-style OTP before porting the pairing work.
+  - The diff is moderate (85 files).
+
+## 8. Koloses/aurora-qt — the earliest PyroWave client
+
+- URL: https://github.com/Koloses/aurora-qt · branch `master` @ `2c574a9e` · last push 2026-07-04 (stale)
+- Compared with upstream: 34 ahead / 195 behind.
+- common-c: **forked**, `Koloses/moonlight-common-c` @ `a5228fae` (8 ahead / 78 behind).
+- Features:
+  - Vendored WiVRn PyroWave fork: `1add6ce5`
+  - Vulkan swapchain decoder: `76813a1d`
+  - Keeps the previous picture on loss: `f64af52d`
+  - Phase-locks the host to the display with `VK_KHR_present_wait`: `9fab35c8`
+  - HDR10: `15e7a8b2`
+  - Catmull-Rom scaling with dither: `575424f2`
+  - Adaptive FEC and bitrate opt-ins: `7683c873`
+- **Port rating: LOW.** It is stale, uses a different PyroWave bitstream, and later forks have superseded it. The present_wait phase-lock idea is worth reading.
+
+## 9. vibesoftwarecoder/MoonlightVibe — mic, second stream, USB
+
+- URL: https://github.com/vibesoftwarecoder/MoonlightVibe · branch `master` @ `ae296b0b` · last push 2026-11-25 · 13★
+- Compared with upstream: 136 ahead (API) / 90 non-merge / 2 behind.
+- common-c: **forked**, `vibesoftwarecoder/moonlight-common-c-mic` @ `22767401`. That repo forks `logabell/moonlight-common-c-mic`, which is outside the moonlight-stream network.
+- Features:
+  - **Encrypted client microphone passthrough** with capture-clock pacing: `d4cf9b09`, `e30d1c13`, `0848f61e`
+  - MultiSeat seat discovery and per-seat settings: `71009e96`, `dd6221c2`
+  - **Second window, second video stream**: `c66d4304` … `1a76a479`
+  - USB forwarding (Windows): `21f22912`, `15c09dda`
+  - Lower buffering: `31e0ded9`
+- **Port rating: MEDIUM for mic.** Check that its mic protocol (logabell lineage, also used by xenstalker02/vibelight for Vibepollo) matches Vibeshine's mic receiver. The multiseat and second-stream work needs that host.
+
+## 10. anyosag/LuzLunar — macOS client for its own Apollo fork
+
+- URL: https://github.com/anyosag/LuzLunar · branch `master` @ `10bd8078` · last push 2026-11-22
+- Compared with upstream: 255 ahead (API) / 180 non-merge / 10 behind.
+- common-c: **upstream** @ `94c65fd3` (0 ahead / 2 behind). Security fixes are carried as patches: `611b0c12`.
+- Features:
+  - Apollo clipboard sync, including rich content and files: `0bf755e7`, `8c73586a`, `8a64cfdf`
+  - Per-app stream profiles: `c00ef3af`
+  - Mac modifier remapping: `61cf91f0`
+  - Trackpad passthrough as a Windows touchpad: `adb86215`
+  - Adaptive bitrate: `9f7f1e49`
+  - One stream per Mac display: `ee17c368`
+  - Mac mic and camera lent to the PC: `210265dc`, `beefeac1`
+  - Native Liquid Glass UI: `b22c845f`
+- **Port rating: LOW-MEDIUM.**
+  - It is macOS-specific, and many features need "LuzLunar's Apollo".
+  - Per-app profiles and the Apollo clipboard client (`apolloclient`) are portable ideas.
+  - The diff is very large (426 files, +84k lines).
+
+---
+
+## Appendix: also seen (not cloned)
+
+- **kmobs/moonlight-qt** (branch `nonary`): a mirror of Nonary's fork. Skip.
+- **xenstalker02/vibelight** (non-network, 15★): Steam Deck client with encrypted mic passthrough for Vibepollo. common-c is `xenstalker02/moonlight-common-c`.
+- **nyteghost/vibelight**: Vibepollo-themed. Adds auto-reconnect, clipboard sync with Apollo-style hosts (`0f052e43`), and a shortcuts menu.
+- **oaa20203-source/deckvoid** ("!ink", non-network): Deck client for Apollo/Vibepollo with vendored PyroWave and adaptive bitrate.
+- **zevro-ai/moonlight**: a minimal PyroWave decode (4 commits).
+- **simplysanatori/moonlight-xr-steam-frame** (30★): OpenXR client for the Steam Frame. A different product.
+- **Eckobrew**: CVDisplayLink vsync on macOS and clipboard opt-in.
+- **KotLikeCat**: macOS clipboard (MLCB bundle).
+- **silverpoetry**: native cursor and touchpad gestures.
+- **emog33k**: "LocalRDP" agent.
+- **Simiely**: connection-quality overlay.
+- **Kaynegiordano/KanePlay**: D3D11 frame doubler.
+- **laweirdo/bulan-qt**, **Djingerr/CocoOS**, **WonderwerksSoftware/perigee**, **BarMy49/perigee**: UI and console-shell reskins.
+
+## Recommended port order
+
+1. **Nonary — PyroWave plus its common-c additions.** Cherry-pick the `feat/fix(pyrowave)` series. The vendored `pyrowave/` must match Vibeshine's `BITSTREAM_ID 186f0393`. This is the only certain wire match for the user's host.
+2. **Nonary — DualSense haptics and speaker, and the host-warning, sleep and latency stats.** These depend on Nonary's common-c, which item 1 already brings in.
+3. **MoreOrLessSoftware — overlay menu with host client commands, and the capture-to-present latency stats.** Mostly new files, and it fits Vibeshine/Apollo server commands.
+4. **Nonary — VRR pacer** as an optional, separate effort. It is very large and touches d3d11va, plvk and ffmpeg.cpp heavily; compare it with MoreOrLess's lighter host-cadence pacer first.
+5. **qiin2333 — host-agnostic items:** VSR (`9e8062eb`), HDR10+ (`2ee82d5f`), auto-reconnect (`4f4f8e41`), precision touchpad and cursor sync. Skip its clipboard, mic and PyroWave (different protocol).
+6. **Mic passthrough:** from MoonlightVibe or xenstalker02/vibelight, after confirming Vibeshine's mic protocol (logabell lineage).
+7. **MrOz59/Hestia — small pieces:** Apollo OTP pairing (if Vibeshine supports it), deeplinks, fractional-refresh pacing (`8b125b08`).
+8. **andygrundman — Metal pacer, CoreAudio and EDR** only if macOS is a target. Choose either it or Nonary's Metal PyroWave, not both.
+9. For ideas only: StreamLight (mid-stream settings, Vibeshine Remote Input/Monitor UI), LuzLunar (per-app profiles, Apollo clipboard client), Pyrolight (CLI/IPC settings).
