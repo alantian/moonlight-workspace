@@ -1,0 +1,14 @@
+# Large / generated content
+build/
+tools/jdk/
+tools/jdk*
+*.apk
+*.zip
+*.tar.gz
+
+# Separate git repos living inside the workspace
+ref-repos/
+mine/
+worktrees/
+.sync-state/
+.remember/

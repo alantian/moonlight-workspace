@@ -1,0 +1,34 @@
+# path	url	role	notes
+# role: mine = my fork (alantian), working clone, push here
+#       official = moonlight-stream upstream (read-only reference)
+#       server = streaming host (read-only reference)
+#       fork = third-party client fork (read-only reference; feature source)
+#       lib = library/codec reference
+mine/moonlight-qt	git@github.com:alantian/moonlight-qt.git	mine	upstream=moonlight-stream/moonlight-qt
+mine/moonlight-android	git@github.com:alantian/moonlight-android.git	mine	upstream=moonlight-stream/moonlight-android
+mine/moonlight-common-c	git@github.com:alantian/moonlight-common-c.git	mine	upstream=moonlight-stream/moonlight-common-c; submodule of both clients
+ref-repos/official/moonlight-qt	https://github.com/moonlight-stream/moonlight-qt	official	
+ref-repos/official/moonlight-android	https://github.com/moonlight-stream/moonlight-android	official	
+ref-repos/official/moonlight-common-c	https://github.com/moonlight-stream/moonlight-common-c	official	
+ref-repos/servers/vibeshine	https://github.com/Nonary/vibeshine	server	the host the user runs; fork of Sunshine
+ref-repos/servers/sunshine	https://github.com/SunshineStream/Sunshine	server	upstream of vibeshine
+ref-repos/libs/pyrowave	https://github.com/Themaister/pyrowave	lib	PyroWave wavelet codec (Vulkan)
+ref-repos/forks/qiin2333__moonlight-android	https://github.com/qiin2333/moonlight-vplus	fork	branch=master; Moonlight V+ (4.8k stars): PyroWave Vulkan decode (own Foundation-Sunshine protocol), HDR10+/DV/HLG, mic, clipboard, USB/IP, perf HUD; common-c=qiin2333/moonlight-common-c@7f996093
+ref-repos/forks/ClassicOldSong__moonlight-android	https://github.com/ClassicOldSong/moonlight-android	fork	branch=moonlight-noir; Artemis (Apollo companion): virtual display, clipboard sync, server commands, OTP pairing, scale factor, vendor low-latency decoder flags; common-c=ClassicOldSong/moonlight-common-c@c9994368
+ref-repos/forks/MoreOrLessSoftware__moonlight-android	https://github.com/MoreOrLessSoftware/moonlight-android	fork	branch=mlsoft-x; Moonlight X: Vulkan renderer+host-synced pacing, PyroWave (Vibeshine-compatible, partial frames), host client commands, stats modes, FEC settings; common-c=MoreOrLessSoftware/moonlight-common-c@70f1fe96
+ref-repos/forks/DELOS-STREAM__moonlight-android	https://github.com/DELOS-STREAM/DELOS-android	fork	branch=main; Delos (detached Artemis descendant, tested with Vibepollo): PyroWave framing ported from Nonary/moonlight-qt, UDP link probe, SGSR upscaling, VRR, PS Remote Play; common-c=DELOS-STREAM/Delos-common-c@9c35a86c
+ref-repos/forks/joemossjr16__moonlight-android	https://github.com/joemossjr16/artemis-android-pyrowave	fork	branch=pyrowave (+pyrowave-adreno-tile); Artemis + opt-in Vulkan PyroWave renderer, PYRW container (pyrowave-vibepollo host); common-c=joemossjr16/moonlight-common-c@dd78c36b
+ref-repos/forks/Koloses__moonlight-android	https://github.com/Koloses/aurora-android	fork	branch=master; Aurora: small upstream-based PyroWave port (WiVRn-derived decoder, record framing, display-timing phase lock) for Solarflare host; common-c=Koloses/moonlight-common-c@0c3f6333
+ref-repos/forks/derflacco__moonlight-android	https://github.com/derflacco/moonlight-android	fork	branch=Artemide_Experimental_Async (default moonlight-noir); Artemide: Artemis + MTK/NVIDIA decode-latency work, FSR GL upscaler, Overlay Lite, AAudio, CPU boost; common-c=ClassicOldSong/moonlight-common-c@c9994368 (gitmodules→derflacco fork)
+ref-repos/forks/MoonCastDev__moonlight-android	https://github.com/MoonCastDev/moonlight-android	fork	branch=release/1.0-beta6; MoonCast: controller-first UI, PS5 (chiaki-ng)/Xbox, auto bitrate, PyroWave from Moonlight X; common-c=MoonCastDev/moonlight-common-c@f71557ec
+ref-repos/forks/Axixi2233__moonlight-android	https://github.com/Axixi2233/moonlight-android	fork	branch=master; Axixi (Chinese, 2.4k stars): touch/keyboard/gamepad UX, DS5, USB/IP to StarCore PC, settings profiles; common-c=Axixi2233/moonlight-common-c@44094274
+ref-repos/forks/Nonary__moonlight-qt	https://github.com/Nonary/moonlight-qt	fork	branch=master; Vibeshine author's client: PyroWave (D3D11/libplacebo/Metal, Vibeshine wire format), VRR pacing engine, DualSense/Steam Controller haptics; common-c=Nonary/moonlight-common-c@0577df88
+ref-repos/forks/qiin2333__moonlight-qt	https://github.com/qiin2333/moonlight-qt	fork	branch=master (+codex/pyrowave-vulkan-surfaces); "Moonlight V+" for foundation-Sunshine: clipboard, mic, VSR, USB/IP, HDR10+, own-protocol PyroWave; common-c=qiin2333/moonlight-common-c@45c997fd
+ref-repos/forks/FoggyBytes__moonlight-qt	https://github.com/FoggyBytes/StreamLight	fork	branch=main; StreamLight (non-network, squashed history, Windows-only): gamepad-first UI + StreamTweak host bridge, embeds Nonary VRR+PyroWave; common-c vendored in-tree
+ref-repos/forks/andygrundman__moonlight-qt	https://github.com/andygrundman/moonlight-qt	fork	branch=andyg.macos-metal-frame-pacing-pyrowave2; macOS Metal renderer+frame pacer, CoreAudio spatial, EDR, PyroWave via upstream Metal decoder (Vibeshine SCM bits); common-c=andygrundman/moonlight-common-c@92c1cfae
+ref-repos/forks/MoreOrLessSoftware__moonlight-qt	https://github.com/MoreOrLessSoftware/moonlight-qt	fork	branch=mlsoft-custom2; host-cadence pacer, PyroWave (Windows D3D11), AMF decode, in-stream overlay menu w/ host client commands, gyro per-pad; common-c=MoreOrLessSoftware/moonlight-common-c@70f1fe96
+ref-repos/forks/karsyboy__moonlight-qt	https://github.com/karsyboy/Pyrolight	fork	branch=master; Pyrolight for Pyroshine host: Vulkan PyroWave HDR/444 (Linux/Win), UDP calibration, VRR, mic, settings IPC/CLI; common-c=karsyboy/moonlight-common-c@3264a53e (different PyroWave bits)
+ref-repos/forks/MrOz59__moonlight-qt	https://github.com/MrOz59/Hestia	fork	branch=master; Hestia for Hermes (Apollo-Linux): Apollo OTP pairing, clipboard, virtual display backend, deeplinks, quality presets, PyroWave (Linux); common-c=MrOz59/moonlight-common-c@0d1a78bc
+ref-repos/forks/Koloses__moonlight-qt	https://github.com/Koloses/aurora-qt	fork	branch=master; Aurora: earliest PyroWave client (WiVRn PyroWave fork, Vulkan present, HDR10, present_wait phase-lock); stale since 2026-07; common-c=Koloses/moonlight-common-c@a5228fae
+ref-repos/forks/vibesoftwarecoder__moonlight-qt	https://github.com/vibesoftwarecoder/MoonlightVibe	fork	branch=master; MultiSeat companion: encrypted mic passthrough, second stream window, USB forwarding (Win); common-c=vibesoftwarecoder/moonlight-common-c-mic@22767401
+ref-repos/forks/anyosag__moonlight-qt	https://github.com/anyosag/LuzLunar	fork	branch=master; macOS-centric (own Apollo fork): Apollo clipboard/files, per-app profiles, trackpad passthrough, adaptive bitrate, multi-display, Mac mic/camera; common-c=upstream@94c65fd3

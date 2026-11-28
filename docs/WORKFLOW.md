@@ -1,0 +1,49 @@
+# Catch-up & feature workflow
+
+The loop that keeps `alantian/moonlight-{common-c,qt,android}` current with upstreams,
+Vibeshine, and the tracked forks, and turns new things into features.
+
+## Automated (multi-agent)
+Saved workflow: `.claude/workflows/moonlight-catchup.js`. In Claude Code, from this directory:
+
+> run the moonlight-catchup workflow                       (routine catch-up)
+> run moonlight-catchup with request "add X"               (owner asks for a feature)
+
+args: `{request?: string, maxItems?: number (default 4), implement?: boolean (default true)}`.
+
+Phases:
+1. **Sync** — `tools/sync-refs.sh` (clone-missing, fetch, ff ref clones, write
+   `docs/sync-log/<date>.md`), merge `upstream/master` into each `integration`, bump the
+   common-c submodule in clients, build both clients, push if green.
+2. **Triage** — parallel agents per source:
+   - *vibeshine*: new host↔client surface changes since the last-reviewed sha in
+     `docs/vibeshine-client-features.md`.
+   - *forks*: new commits in every `role=fork` repo in `repos.tsv` + scan GitHub for newly
+     important forks (adds them to `repos.tsv` + clones).
+   - *upstream-sunshine*: protocol changes in Sunshine / official clients that we must follow.
+   - *owner-request*: decompose the owner's request (if given).
+   Items are merged into `docs/backlog.md`.
+3. **Implement** — top-N items; each on `feat/<id>` in a git worktree under `worktrees/`,
+   common-c items first (serially) since clients depend on them; build-verified; pushed.
+4. **Review** — skeptical compat review per feature, then **serial** merges into
+   `integration` (common-c first, submodule bumps), rebuild, push.
+
+## Manual equivalents
+```sh
+tools/sync-refs.sh                       # what's new everywhere -> docs/sync-log/
+cd mine/moonlight-qt && git checkout integration && git merge upstream/master
+tools/build-qt.sh mine/moonlight-qt      # must pass before pushing
+tools/build-android.sh mine/moonlight-android
+```
+
+## Bookkeeping that makes the loop incremental
+- `docs/vibeshine-client-features.md` and each `docs/forks-*.md` record a
+  **last-reviewed sha** per repo — triage starts from there.
+- `docs/backlog.md` is the single source of truth for item status
+  (`todo | in-progress | done | rejected`, with branch + origin).
+- Commit messages carry origin (`Port: owner/repo@sha — …`, `Vibeshine: …`), so
+  `git log --grep 'Port: Nonary/'` tells what's already in.
+
+## Adding a new reference repo
+Append a line to `repos.tsv` (`path<TAB>url<TAB>role<TAB>notes`, role ∈
+mine/official/server/fork/lib) and run `tools/sync-refs.sh` — it clones missing ones.

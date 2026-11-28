@@ -1,0 +1,21 @@
+# Build environment for moonlight-qt (full-feature Linux build, Qt 6).
+# Arch Linux is used because it ships current Qt 6, FFmpeg and libplacebo
+# (>= 7.349 is required for the Vulkan renderer; Ubuntu 24.04 is too old).
+FROM docker.io/library/archlinux:latest
+
+RUN pacman -Syu --noconfirm --needed \
+        base-devel git pkgconf python \
+        qt6-base qt6-declarative qt6-svg qt6-wayland qt6-tools \
+        ffmpeg ffnvcodec-headers \
+        sdl2-compat sdl2_ttf \
+        libplacebo vulkan-headers vulkan-icd-loader \
+        glslang shaderc spirv-tools spirv-headers \
+        libva libvdpau libdrm \
+        opus openssl \
+        mesa libglvnd \
+        wayland wayland-protocols libxkbcommon libx11 \
+        libpulse alsa-lib \
+    && pacman -Scc --noconfirm \
+    && rm -rf /var/cache/pacman/pkg/*
+
+WORKDIR /src

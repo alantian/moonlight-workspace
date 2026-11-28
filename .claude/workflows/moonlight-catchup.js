@@ -1,0 +1,92 @@
+export const meta = {
+  name: 'moonlight-catchup',
+  description: 'Sync all moonlight refs, triage new upstream/vibeshine/fork changes into docs/backlog.md, implement top items on feat branches, build-verify, merge into integration',
+  whenToUse: 'Periodically (e.g. weekly) or when the owner asks for new functionality in alantian/moonlight-{qt,android,common-c}. args: {request?: string, maxItems?: number, implement?: boolean}',
+  phases: [
+    { title: 'Sync', detail: 'tools/sync-refs.sh + merge upstream into integration' },
+    { title: 'Triage', detail: 'one agent per source: vibeshine, forks, upstreams, owner request' },
+    { title: 'Implement', detail: 'one agent per backlog item, feat/<topic> branch, build-verified' },
+    { title: 'Review', detail: 'compat review + merge into integration' },
+  ],
+}
+
+// See docs/WORKFLOW.md for the human-readable version of this loop.
+const ROOT = '<workspace>'
+const A = args || {}
+const MAX = A.maxItems || 4
+const IMPLEMENT = A.implement !== false
+
+const RULES = `Workspace ${ROOT} (read AGENTS.md and docs/WORKFLOW.md first). Never edit ref-repos/*. Only push to alantian/* remotes. Every protocol feature must be feature-detected and degrade gracefully on stock Sunshine/GFE. Commit messages must record origin ("Port: owner/repo@sha — subject" or "Vibeshine: <feature>").`
+
+phase('Sync')
+const sync = await agent(`${RULES}
+Run tools/sync-refs.sh. Then for each of mine/moonlight-common-c, mine/moonlight-qt, mine/moonlight-android: on branch integration, merge upstream/master (resolve conflicts carefully, preferring to keep our features). For the clients, if common-c integration moved, bump the submodule pointer to alantian/moonlight-common-c integration HEAD. Verify builds with tools/build-qt.sh and tools/build-android.sh (fix breakage). Push integration to origin only if the build passes. Return the sync report path and a summary of what moved in every repo.`,
+  { label: 'sync+merge-upstream', schema: { type: 'object', properties: {
+    reportPath: { type: 'string' }, summary: { type: 'string' }, buildsGreen: { type: 'boolean' } },
+    required: ['summary', 'buildsGreen'] } })
+log(`sync: ${sync ? sync.summary.slice(0, 300) : 'failed'}`)
+
+phase('Triage')
+const ITEM = { type: 'object', properties: {
+  id: { type: 'string', description: 'kebab-case topic, becomes feat/<id>' },
+  repos: { type: 'array', items: { type: 'string', enum: ['moonlight-common-c', 'moonlight-qt', 'moonlight-android'] } },
+  source: { type: 'string', description: 'e.g. vibeshine@sha, owner/repo@sha, owner-request' },
+  description: { type: 'string' }, priority: { type: 'integer', minimum: 1, maximum: 5, description: '1=highest' },
+  compat: { type: 'string', description: 'how the client detects host support' } },
+  required: ['id', 'repos', 'source', 'description', 'priority', 'compat'] }
+const ITEMS = { type: 'object', properties: { items: { type: 'array', items: ITEM } }, required: ['items'] }
+
+const sources = [
+  { key: 'vibeshine', prompt: `Compare new commits in ref-repos/servers/vibeshine (see latest docs/sync-log/*.md and the git log since the "last reviewed" sha recorded in docs/vibeshine-client-features.md) for host<->client surface changes (serverinfo/launch params, SDP attrs, control packets, codecs incl. PyroWave, input, HDR, display). Update docs/vibeshine-client-features.md (incl. the last-reviewed sha). Return new client work items not already in docs/backlog.md.` },
+  { key: 'forks', prompt: `For every role=fork entry in repos.tsv, inspect commits since the last-reviewed sha noted in docs/forks-*.md. Also do a quick gh api scan for newly important forks of moonlight-stream/moonlight-qt and moonlight-android (pushed recently, substantive ahead commits, PyroWave/Vibeshine features); clone + add to repos.tsv if important. Update docs/forks-*.md. Return worthwhile port items not already in docs/backlog.md.` },
+  { key: 'upstream-sunshine', prompt: `Check ref-repos/servers/sunshine and ref-repos/official/* new commits (latest docs/sync-log) for protocol changes our forks must follow or that conflict with ported features. Return work items (often none).` },
+]
+if (A.request) sources.push({ key: 'owner-request', prompt: `The owner requests: "${A.request}". Investigate references (vibeshine, forks, pyrowave) for prior art and break it into concrete work items.` })
+
+const triaged = await parallel(sources.map(s => () =>
+  agent(`${RULES}\n${s.prompt}`, { label: `triage:${s.key}`, phase: 'Triage', schema: ITEMS })))
+let items = triaged.filter(Boolean).flatMap(r => r.items)
+const seen = new Set(); items = items.filter(i => !seen.has(i.id) && seen.add(i.id))
+items.sort((a, b) => a.priority - b.priority)
+
+await agent(`${RULES}\nMerge these triaged items into docs/backlog.md (dedupe against existing entries, keep its format, status=todo for new). Items: ${JSON.stringify(items)}. Return "ok".`,
+  { label: 'backlog-update', phase: 'Triage' })
+
+const chosen = items.slice(0, MAX)
+if (items.length > MAX) log(`implementing top ${MAX} of ${items.length}; rest left as todo in docs/backlog.md`)
+if (!IMPLEMENT || chosen.length === 0) return { sync, items, implemented: [] }
+
+// common-c items must land before client items that depend on them -> run common-c-touching items first, serially.
+const cc = chosen.filter(i => i.repos.includes('moonlight-common-c'))
+const rest = chosen.filter(i => !i.repos.includes('moonlight-common-c'))
+
+const IMPL = { type: 'object', properties: {
+  id: { type: 'string' }, status: { type: 'string', enum: ['done', 'partial', 'blocked'] },
+  branches: { type: 'array', items: { type: 'string' } }, buildsGreen: { type: 'boolean' }, notes: { type: 'string' } },
+  required: ['id', 'status', 'buildsGreen', 'notes'] }
+
+const implPrompt = i => `${RULES}
+Implement backlog item ${i.id}: ${i.description}
+Source/prior art: ${i.source}. Repos: ${i.repos.join(', ')}. Compat requirement: ${i.compat}.
+In each repo create feat/${i.id} from integration (use a git worktree under ${ROOT}/worktrees/<repo>-${i.id} so parallel items don't collide). If common-c is touched, client branches must bump the submodule to your common-c feat commit. Build-verify with tools/build-qt.sh <worktree> / tools/build-android.sh <worktree> until green. Push feat branches to origin. Do NOT merge into integration. Update docs/backlog.md status for this item.`
+
+phase('Implement')
+const done = []
+for (const i of cc) done.push(await agent(implPrompt(i), { label: `impl:${i.id}`, phase: 'Implement', schema: IMPL }))
+done.push(...await parallel(rest.map(i => () => agent(implPrompt(i), { label: `impl:${i.id}`, phase: 'Implement', schema: IMPL }))))
+
+phase('Review')
+const ready = done.filter(Boolean).filter(d => d.buildsGreen && d.status !== 'blocked')
+const reviews = await parallel(ready.map(d => () =>
+  agent(`${RULES}\nReview feat/${d.id} branches (in mine/*) against integration as a skeptical reviewer: correctness, backward compatibility with stock Sunshine (feature detection!), no regressions, origin recorded in commits. Fix real problems on the feat branch and rebuild. Return {ok, notes}.`,
+    { label: `review:${d.id}`, phase: 'Review', schema: { type: 'object', properties: { ok: { type: 'boolean' }, notes: { type: 'string' } }, required: ['ok', 'notes'] } })))
+// merges touch the shared integration branches -> strictly serial
+const merged = []
+for (let k = 0; k < ready.length; k++) {
+  const d = ready[k], r = reviews[k]
+  if (!r || !r.ok) { merged.push(`skipped ${d.id}: ${r ? r.notes : 'review failed'}`); continue }
+  merged.push(await agent(`${RULES}\nMerge feat/${d.id} into integration in each touched mine/* repo (common-c first, then bump submodules in clients), rebuild both clients, push integration only if green, mark item done in docs/backlog.md, remove its worktrees. Return a one-line result.`,
+    { label: `merge:${d.id}`, phase: 'Review' }))
+}
+
+return { sync, items, implemented: done, merged }
