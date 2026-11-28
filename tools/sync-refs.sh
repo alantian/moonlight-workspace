@@ -25,7 +25,7 @@ sync_one() {
     else git clone -q "$url" "$path"; fi || { echo "  !! clone failed"; return; }
   fi
   if [[ "$role" == mine ]]; then
-    (( FETCH )) && git -C "$path" fetch -q --all --prune
+    (( FETCH )) && git -C "$path" fetch -q --all --prune --no-recurse-submodules
     local up; up=$(git -C "$path" rev-parse -q --verify upstream/master || git -C "$path" rev-parse -q --verify upstream/main)
     local last; last=$(cat "$STATE/$key" 2>/dev/null || true)
     echo "$up" > "$STATE/$key"
@@ -35,9 +35,13 @@ sync_one() {
     fi
     return
   fi
+  # Ref clones always track the remote default branch (agents may have left another branch
+  # checked out; switch back so reports compare like with like).
+  local defb; defb=$(git -C "$path" symbolic-ref -q --short refs/remotes/origin/HEAD | sed 's|^origin/||')
+  [[ -n "$defb" && "$(git -C "$path" branch --show-current)" != "$defb" ]] && git -C "$path" checkout -q "$defb" 2>/dev/null
   local before; before=$(git -C "$path" rev-parse HEAD)
   if (( FETCH )); then
-    git -C "$path" fetch -q --prune origin
+    git -C "$path" fetch -q --prune --no-recurse-submodules origin
     local def; def=$(git -C "$path" symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/master)
     git -C "$path" merge -q --ff-only "$def" 2>/dev/null || git -C "$path" reset -q --hard "$def"
   fi
