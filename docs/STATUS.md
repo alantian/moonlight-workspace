@@ -1,4 +1,4 @@
-# Status (updated 2026-11-29 ~04:05 JST)
+# Status (updated 2026-11-29 ~04:40 JST)
 
 All three `alantian/*` forks have a pushed `integration` branch. Every merged feature was
 reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
@@ -40,8 +40,12 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 - Vendor low-latency decoder keys + AAudio output (both opt-in).
 - HDR-capable display mode selection on Android 14+ (V+).
 - Canary: runtime bitrate above 500 Mbps, RTSP-400 pacing hint, host-control messages.
+- DualSense haptic PCM on the voice coils (USB; port of Delos), rumble de-duplication (Moonlight X).
+- PyroWave follows a host-side resolution cap (Sunshine `max_stream_resolution`) — also on Qt.
 
 ## In flight / next
+- The `moonlight-catchup` workflow was exercised end to end (dry run + implement run: 3 items
+  triaged from new fork/upstream commits, implemented, reviewed, merged).
 - Queue empty. Open (low priority): capture-timing client-side use (stats/pacing) once
   Vibeshine ships it on master; exposing which RTSP request failed (common-c) for a precise
   pacing-limit message. See docs/backlog.md.
