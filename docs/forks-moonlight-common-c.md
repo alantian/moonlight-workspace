@@ -186,3 +186,16 @@ dropped or rewritten upstream in Nonary. All other regression checks and all 7 c
 
 > **Update (882dea7):** the 3 obsolete `input_motion` checks were replaced by wrap-around checks
 > (mod 4 for GFE, mod 16 for Sunshine-family hosts); `run-regressions.sh` is now fully green.
+
+## Last-reviewed shas (catch-up triage 2026-11-29)
+
+All tracked common-c forks are unchanged since the survey (origin branch tip = recorded head):
+Nonary master `0577df8`; ClassicOldSong master `c999436`; jlobue10 pyrowave `45bc817`; karsyboy master `3264a53`;
+qiin2333 mic `45c997f`; MoonCastDev mooncast-android `f71557e`; andygrundman andyg.xbox-oct-2026 `8d665ce`.
+(Several local clones have a different checked-out HEAD, e.g. upstream commits; compare against `origin/<branch>`.)
+The "new commits" lines for MoonCastDev/qiin2333 in `docs/sync-log/2026-11-29.md` are upstream commits seen through a moved local HEAD, not fork work.
+
+Note for client ports: upstream **Sunshine** sends control packet **0x5504 = set player indicator LEDs**
+(`ref-repos/servers/sunshine/src/stream.cpp:72`); MoreOrLessSoftware's common-c/Android (`423694dd`) consume it.
+Vibeshine reuses **0x5504 as the Steam Controller haptic report**. Our common-c follows Nonary/Vibeshine, so a
+player-LED port would need host-dialect detection first; not planned.

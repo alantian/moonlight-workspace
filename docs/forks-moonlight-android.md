@@ -155,3 +155,22 @@ Licence: every fork below is GPL-3.0, the same as upstream. PyroWave itself is M
 4. **Moonlight X: Vulkan renderer with host-timed pacing and stats modes** (`5451564f`, `12468f6e`, `85d98daf`), FEC settings (`c69e7815`), and host client commands (`81c3b4e3`, if Vibeshine has an equivalent).
 5. **Artemis and Artemide: vendor low-latency decoder flags** (`c5f203b6`, `431ffebf`, `bb54ded9`, `56d5de76`) and the AAudio renderer (`cfea5985`).
 6. **Moonlight V+: HDR10+/Dolby Vision routing** (`1e4149c5`, `202c7338`) and the perf HUD. The mic and clipboard are worth porting only if Vibeshine's protocol matches Foundation Sunshine's (unverified).
+
+## Last-reviewed shas (catch-up triage 2026-11-29)
+
+The survey above did not record branch tips; these are the tips reviewed in this pass (next triage starts here).
+
+| Fork | Branch | Last-reviewed | New since survey (what matters) |
+|---|---|---|---|
+| MoreOrLessSoftware (Moonlight X) | mlsoft-x | `74f0d6d6` | 24 commits 2026-11-22..28. **`d99d9e1f` send controller rumble only when the 8-bit amplitudes change (+30 s refresh)** — avoids a system_server restart on some Android 14 builds; small, upstream-based, cherry-pickable. `423694dd` host player LEDs via 0x5504 — collides with Vibeshine's 0x5504 Steam haptic, do not port. `357fb2fd` refresh-multiple warning depends on MLX's DisplayRefreshMeter. The rest is UI (compact layout, editable resolution/fps lists, overrides, Quick Launch). |
+| DELOS-STREAM (Delos) | main | `b643bab7` | Release 1.4.0. **`3357805c` native DualSense haptics from Vibepollo (0x5601)**: a wired DualSense's 4-channel USB audio (ch 3–4 = actuators) plays the host's 48 kHz stereo PCM; `LI_CCAP_HAPTICS_PCM` only when that audio device exists. Needs `DualSenseHaptics.kt` from `b48f1ba2` and Delos's USB DualSense driver for controller mapping — port as a Java re-implementation against stock InputDevice mapping. Also stream screenshots (`abb4355f`), weak-cellular warning (`9d8182c5`), many PS Remote Play / UI-sound commits (not relevant). |
+| qiin2333 (V+) | master | `57c58dab` | v12.16: start-wheel UI, ColorOS float-ball refresh-rate fix (V+-specific window), external-display capture fix. Nothing for us. |
+| derflacco (Artemide) | Artemide_Experimental_Async | `bfdadbb8` | none since survey (2026-11-26 batch already covered). |
+| ClassicOldSong (Artemis) | moonlight-noir | `c5cf27f4` | none |
+| joemossjr16 | pyrowave | `387d3a5c` | none |
+| Koloses (Aurora) | master | `4c8d1aff` | none |
+| MoonCastDev | release/1.0-beta6 | `5e41a3a1` | none |
+| Axixi2233 | master | `feb975a3` | none |
+| jlobue10 | moonlight-noir | `7cdbe465` | none (already ported, see backlog and-steam-controller) |
+
+GitHub re-scan (forks of moonlight-stream/moonlight-android pushed after 2026-11-22; `gh search repos` pyrowave/vibepollo): nothing newly important. Seen: `daniel-zn/artemis-android-tv` (15 ahead, TV card UI), `chent1030` (23 ahead, CN multi-screen signage), `qingyechan` (15 ahead, quick bar/clipboard paste, Sunshine 409 pairing recovery), `tonocarvacho` (9 ahead, pinch zoom + hotkey editor), `captantan` (touchpad rotation), `waw1w1` "Moonlight Glass", `Xu-Perry/sidelantern-android`, `ineedmypills/Vibemis` (Rust core, not portable). None added to repos.tsv.

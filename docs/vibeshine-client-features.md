@@ -1,6 +1,8 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
-Last reviewed: master 95254e272, canary 55001b69a
+Last reviewed: master 95254e272, canary 55001b69a (re-checked 2026-11-29 against
+`git ls-remote`: no new master/canary commits since the previous review; see §25.8 for
+unmerged host branches)
 
 Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
 client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)
@@ -845,3 +847,15 @@ already sends `ML_FF_SESSION_ID_V1`.
   * `control_hdr_mode_t` / `SS_HDR_METADATA` are unchanged.
 * **No new** serverinfo keys, applist fields, endpoints, ANNOUNCE codec attributes, input
   packet types or audio-codec changes, beyond what is listed above.
+
+### 25.8 Unmerged host branches seen 2026-11-29 (no client work)
+
+Master (`95254e272`) and canary (`55001b69a`) did not move. Recent topic branches not yet
+in canary were checked for host<->client surface changes; none change serverinfo, launch
+params, SDP, control packets, codec negotiation or bitstream:
+
+| Branch (tip) | What | Client impact |
+|---|---|---|
+| `dot/fix-414-pyrowave-frame-budget` (`0bc850f67`) | PyroWave encoder lends up to half a nominal frame of unused wire allowance to the next short-gap frame; still capped at one nominal frame, credit cleared on bitrate change/stalls | none (frames stay within existing size bounds; record framing unchanged) |
+| `codex/dualsense-speaker-canary-20261122` | already in canary as `317f6139b`: Linux speaker PCM forwarded separately, host keeps 6 pending 0x5602 blocks, feedback loop polls fast when `session_feature 0x08` negotiated | none (same packet type/ABI as VS§13) |
+| `dot/fix-733-shutdown-capture-retry`, `dot/fix-732-owned-display-retirement`, `dot/fix-566-vaapi-chroma-geometry`, `dot/fix-411-windows-startup-preference`, `dot/issue-769-steam-controller-help` | capture retry/teardown, Linux private-display leases, VAAPI odd-edge chroma, installer, web-UI help | none |

@@ -287,3 +287,22 @@ How each fork's common-c `Limelight.h` compares:
 7. **MrOz59/Hestia — small pieces:** Apollo OTP pairing (if Vibeshine supports it), deeplinks, fractional-refresh pacing (`8b125b08`).
 8. **andygrundman — Metal pacer, CoreAudio and EDR** only if macOS is a target. Choose either it or Nonary's Metal PyroWave, not both.
 9. For ideas only: StreamLight (mid-stream settings, Vibeshine Remote Input/Monitor UI), LuzLunar (per-app profiles, Apollo clipboard client), Pyrolight (CLI/IPC settings).
+
+## Last-reviewed shas (catch-up triage 2026-11-29)
+
+Next triage starts from these. "No change" = branch tip equals the sha recorded in the survey above.
+
+| Fork | Branch | Last-reviewed | New since survey |
+|---|---|---|---|
+| Nonary | master | `41784d6c` | none. Side branches `dot/issue-24-bonjour-service` (`d8c09506`, upstream already declares `_nvstream._tcp`) and `dot/issue-49-pc-options-menu` (`a996af27`, Nonary UI) not needed. |
+| qiin2333 | master | `41e7234d` | `41e7234d` PyroWave decoded frames straight into the Vulkan renderer: own (Foundation) PyroWave path, not applicable. |
+| FoggyBytes/StreamLight | main | `234c590a` | none |
+| andygrundman | andyg.macos-metal-frame-pacing-pyrowave2 | `0d5e3b54` | none (the local clone's checked-out HEAD is upstream master; use `origin/<branch>`) |
+| MoreOrLessSoftware | mlsoft-custom2 | `21308de4` | none on the default branch. New branch `mlsoft-stream-process` (`59e064f7`, 16 commits 2026-11-27): hands streams to a separate `MoonlightStream.exe`, gamepad-navigable settings, and `a5600203` "start streams without waiting 3.5 s for launch warnings" (self-described as not working yet). Windows-centric re-architecture; not ported. Its README mentions host controller LEDs = upstream-Sunshine 0x5504 player LEDs, which collides with Vibeshine 0x5504 (Steam haptic); do not port. |
+| karsyboy/Pyrolight | master | `21bee419` | none |
+| MrOz59/Hestia | master | `9d50e3b9` | none |
+| Koloses/aurora-qt | master | `2c574a9e` | none (stale) |
+| vibesoftwarecoder/MoonlightVibe | master | `ae296b0b` | none |
+| anyosag/LuzLunar | master | `10bd8078` | none |
+
+GitHub re-scan (forks of moonlight-stream/moonlight-qt pushed after 2026-11-22, newest + stargazers pages; `gh search repos` pyrowave/vibeshine/vibepollo updated after 2026-11-20): nothing newly important. Seen: `A-Rushton` (24 ahead, mic echo canceller / WebRTC AEC3 — relevant only if mic passthrough is ever revived), `n3ptune-cpu` (21 ahead, multi-instance profiles, then reverted), `Simiely` (79 ahead, quality bar + docs), `HM-321` (macOS function-key mode), `Akiwane` (JAHDesk branding), `mspeedo` (OTA/CI only). Outside the network: `samirmartins/vibelight-tizen` (Tizen, other platform), `JKGiova/moonlight-tvos-pyrowave`, `with-developer/emberwave` (Rust/WGSL PyroWave rewrite, not bitstream-pinned) — none added.
