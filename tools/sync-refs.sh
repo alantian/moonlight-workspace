@@ -11,7 +11,10 @@
 #   tools/sync-refs.sh            # fetch everything, then report
 #   tools/sync-refs.sh --no-fetch # report only (no fetch, so nothing "new in this run")
 # Reference clones (official/server/fork/lib) are fast-forwarded to their remote default branch
-# (they must never carry local edits); mine/ clones are only fetched (origin + upstream). A fork's
+# (they must never carry local edits); mine/ clones are only fetched (origin + upstream).
+# Re-run safe: fetches are idempotent, clones are atomic (temp dir + rename), an invalid clone dir
+# left by an older interrupted run is re-cloned (ref repos) or moved aside (mine/), and repos with
+# stale git lock files are reported and skipped instead of failing obscurely. A fork's
 # tracked ref is origin/<branch> from its repos.tsv notes ("branch=<name>"), else origin/HEAD.
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
@@ -48,10 +51,32 @@ log_section() {
 
 sync_one() {
   local path="$1" url="$2" role="$3" notes="$4" pre="" post br ref n lr
-  if [[ ! -d "$path/.git" ]]; then
+  # Re-run safety: clones go to a temp dir next to the target and are renamed into place only when
+  # complete, so an interrupted run leaves no half clone at $path (just a temp dir, removed here).
+  rm -rf "$path".clone-tmp.* 2>/dev/null
+  if [[ -e "$path" ]] && ! git_valid_clone "$path"; then
+    if [[ "$role" == mine ]]; then  # may hold work: keep it aside instead of deleting
+      local aside; aside="$path.broken-$(date +%Y%m%d%H%M%S)"
+      mv "$path" "$aside" && echo "!! $path was not a valid clone (interrupted clone?); moved it to $aside, re-cloning"
+    else
+      rm -rf "$path" && echo "!! $path was not a valid clone (interrupted clone?); removed it, re-cloning"
+    fi
+    echo
+  fi
+  if [[ ! -e "$path" ]]; then
     echo "[clone] $path"; echo
-    if [[ "$role" == fork ]]; then git clone -q --filter=blob:none "$url" "$path"
-    else git clone -q "$url" "$path"; fi || { echo "!! clone of $path failed"; echo; return; }
+    local tmpc="$path.clone-tmp.$$"
+    mkdir -p "$(dirname "$path")"
+    local cargs=(); [[ "$role" == fork ]] && cargs=(--filter=blob:none)
+    if ! { git clone -q ${cargs[@]+"${cargs[@]}"} "$url" "$tmpc" && mv "$tmpc" "$path"; }; then
+      rm -rf "$tmpc"; echo "!! clone of $path failed"; echo; return
+    fi
+  fi
+  local locks; locks="$(git_stale_locks "$path")"
+  if [[ -n "$locks" ]]; then
+    echo "!! $path has git lock files (left by a killed git, or a git command running right now):"
+    printf '%s\n' "$locks" | sed 's/^/!!   /'
+    echo "!! if no git process is using $path, delete them and re-run; skipping this repo"; echo; return
   fi
   if [[ "$role" == mine ]]; then
     up() { git -C "$path" rev-parse -q --verify refs/remotes/upstream/master || git -C "$path" rev-parse -q --verify refs/remotes/upstream/main; }
@@ -109,6 +134,6 @@ wait
   echo "# Sync report $(iso_now)$( (( FETCH )) || echo ' (--no-fetch)')"
   echo
   cat "$OUT"/[0-9]* 2>/dev/null
-} > "$REPORT"
-[[ "$(wc -l < "$REPORT")" -le 2 ]] && echo "Nothing new." >> "$REPORT"
+  [[ -n "$(cat "$OUT"/[0-9]* 2>/dev/null)" ]] || echo "Nothing new."
+} | write_atomic "$REPORT"
 cat "$REPORT"
