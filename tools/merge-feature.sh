@@ -6,7 +6,10 @@
 # origin/vibe into the local vibe (no rebase), rebuilds and retries (max 3 tries). Never
 # force-pushes. Aborts (leaving the merge in progress for manual resolution) on conflicts.
 # Pushes vibe only if the build prints "RESULT : OK". The backlog row is set to done and shared
-# via ws_commit_push. MERGE_BUILD_CMD='<shell cmd>' replaces the build (repo path in $1; must
+# via ws_commit_push. Safe to re-run: after success it is a no-op ("already merged", only redoes
+# the idempotent backlog bookkeeping); after a failed build/push or an interruption it resumes
+# from the existing local merge commit (if vibe is ahead only by that) — fix, then re-run.
+# MERGE_BUILD_CMD='<shell cmd>' replaces the build (repo path in $1; must
 # print "RESULT : OK") — for tests / custom checks.
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
@@ -23,13 +26,62 @@ MAX_TRIES=3
 cd "$ROOT" || exit 1
 g() { git -C "$REPO" "$@"; }
 
+# Backlog row -> done + share it; idempotent (no-op when the row is already done and pushed).
+bookkeeping() {
+  local wt="$ROOT/worktrees/${BR#feat/}"
+  [[ -d "$wt" ]] && g worktree remove --force "$wt"
+  [[ -n "$ID" ]] || return 0
+  git pull -q --rebase --autostash origin "$(git symbolic-ref -q --short HEAD)" || true
+  sed_inplace -E "s/^\| $ID \| (.*) \| (review|todo|in-progress[^|]*) \| /| $ID | \1 | done | /" docs/backlog.md
+  ws_commit_push "backlog: $ID done (merged $BR into $KIND vibe)" docs/backlog.md ||
+    echo "!! vibe pushed, but sharing the backlog update failed — re-run this command (or tools/ws-commit.sh)"
+}
+KIND="$1"
+
+op="$(git_inprogress "$REPO")"
+[[ -z "$op" ]] || { echo "!! a $op is in progress in $REPO (interrupted run / unresolved conflict): finish it (git -C $REPO commit, or $op --continue) or abort it ($op --abort), then re-run"; exit 1; }
 g fetch -q origin || exit 1
+FEAT_TIP="$(g rev-parse -q --verify "refs/remotes/origin/$BR^{commit}")" || { echo "!! no origin/$BR in $REPO"; exit 1; }
 g checkout -q vibe || exit 1
-if ! g merge -q --ff-only origin/vibe; then
-  echo "!! local vibe in $REPO has commits not on origin/vibe; push or drop them first"; exit 1
+# Already merged (re-run after success): the feat tip is in origin/vibe off its first-parent line
+# (merges are --no-ff). A tip ON the first-parent line is an empty branch: nothing to merge.
+if g merge-base --is-ancestor "$FEAT_TIP" origin/vibe; then
+  if g rev-list --first-parent origin/vibe | grep -x "$FEAT_TIP" >/dev/null; then
+    echo "!! origin/$BR has no commits beyond origin/vibe; nothing to merge"; exit 1
+  fi
+  g merge -q --ff-only origin/vibe 2>/dev/null || echo ">> note: local vibe in $REPO differs from origin/vibe; left untouched"
+  echo "already merged: origin/$BR is in origin/vibe of $REPO; nothing to build or push"
+  bookkeeping
+  exit 0
 fi
-if ! g merge -q --no-ff "origin/$BR" -m "$MSG"; then
-  echo "!! merge conflicts in $REPO — resolve manually (merge left in progress)"; exit 1
+# Resume: local vibe ahead of origin/vibe only by our earlier merge of this same feat tip (plus
+# "merge origin/vibe" retry merges) = an earlier run stopped after merging (build failed, push
+# failed, interrupted). Then skip the merge and go on with build -> push. Anything else: refuse.
+resumable() {
+  local fp c p n found=0
+  fp="$(g rev-list --first-parent origin/vibe..vibe)"
+  # every commit vibe adds that is not from the feat branch must be one of the mainline merges
+  [[ "$(g rev-list origin/vibe..vibe "^$FEAT_TIP" | sort)" == "$(printf '%s\n' "$fp" | sort)" ]] || return 1
+  for c in $fp; do
+    p="$(g rev-list --parents -n1 "$c")"; n="$(echo "$p" | wc -w | tr -d ' ')"
+    [[ "$n" -eq 3 ]] || return 1                    # a plain commit on vibe
+    [[ "$(echo "$p" | cut -d' ' -f3)" == "$FEAT_TIP" ]] && found=1
+  done
+  [[ $found -eq 1 ]]
+}
+if [[ -z "$(g rev-list -1 origin/vibe..vibe)" ]]; then
+  g merge -q --ff-only origin/vibe || { echo "!! cannot fast-forward local vibe in $REPO to origin/vibe"; exit 1; }
+  if ! g merge -q --no-ff "origin/$BR" -m "$MSG"; then
+    echo "!! merge conflicts in $REPO — resolve manually (merge left in progress), commit, then re-run this command (it resumes)"; exit 1
+  fi
+elif resumable; then
+  echo ">> resuming: local vibe already has the merge of origin/$BR ($(g log -1 --format=%h vibe)); skipping the merge"
+else
+  echo "!! local vibe in $REPO has commits not on origin/vibe other than a merge of origin/$BR@${FEAT_TIP:0:9}:"
+  g log --oneline --first-parent origin/vibe..vibe | sed 's/^/!!   /'
+  echo "!! fix: push them first, or drop them with: git -C $REPO checkout vibe && git -C $REPO reset --hard origin/vibe"
+  echo "!!   (if origin/$BR moved since your earlier merge, dropping the stale merge and re-running is right)"
+  exit 1
 fi
 
 build() {  # -> 0 if green; log path in $LOG
@@ -50,7 +102,7 @@ build() {  # -> 0 if green; log path in $LOG
 try=1
 while :; do
   if ! build; then
-    echo "!! build failed; vibe NOT pushed (local merge commit kept; 'git reset --hard origin/vibe' to drop). log: $LOG"; exit 1
+    echo "!! build failed; vibe NOT pushed (local merge commit kept: fix origin/$BR and drop it with 'git -C $REPO reset --hard origin/vibe', or fix the build env and just re-run — it resumes). log: $LOG"; exit 1
   fi
   if g push -q origin vibe; then break; fi
   # Rejected: did origin/vibe move (someone else merged), or is it something else?
@@ -68,12 +120,5 @@ while :; do
   fi
 done
 
-WT="$ROOT/worktrees/${BR#feat/}"
-[[ -d "$WT" ]] && g worktree remove --force "$WT"
-if [[ -n "$ID" ]]; then
-  git pull -q --rebase --autostash origin "$(git symbolic-ref -q --short HEAD)" || true
-  sed_inplace -E "s/^\| $ID \| (.*) \| (review|todo|in-progress[^|]*) \| /| $ID | \1 | done | /" docs/backlog.md
-  ws_commit_push "backlog: $ID done (merged $BR into $1 vibe)" docs/backlog.md ||
-    echo "!! vibe pushed, but sharing the backlog update failed — run tools/ws-commit.sh manually"
-fi
+bookkeeping
 echo "merged $BR into $REPO vibe: $(g log --oneline -1)"
