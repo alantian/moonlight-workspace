@@ -17,19 +17,32 @@
 # own commits) and feat/<id> is reset to origin/vibe with --force-with-lease=<observed tip>.
 # Release: deletes feat/<id> (with lease) only where it has no commits beyond origin/vibe
 # (otherwise refuses, deleting nothing); row -> todo, branch column cleared.
+# Tokens (idempotent re-runs without machine identity): a successful claim prints
+# CLAIM_TOKEN=<random hex> on stdout and records it in its workspace commit
+# ("backlog: claim <id> token=<tok>"). `claim.sh <id> --token <tok>` is then a no-op success
+# while that is still the current claim (latest claim/release commit for <id>, feat/<id> present
+# and unmerged everywhere); otherwise it behaves exactly like a claim without a token.
+# `release --token <tok>` refuses if the current claim carries a different token; without a
+# token release behaves as before. Interrupted claim (branch created, row/commit not pushed):
+# `claim.sh <id> release` deletes the empty branch, then claim again.
 # Exit: 0 ok, 1 refused/failed, 2 usage.
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
-usage() { echo "usage: $0 <backlog-id> [release] [--force-takeover]" >&2; exit 2; }
-ID=""; ACTION=claim; FORCE=0
+usage() { echo "usage: $0 <backlog-id> [release] [--force-takeover] [--token <tok>]" >&2; exit 2; }
+ID=""; ACTION=claim; FORCE=0; TOKEN=""; want_tok=0
 for a in "$@"; do
+  if (( want_tok )); then TOKEN="$a"; want_tok=0; continue; fi
   case "$a" in
     --force-takeover) FORCE=1 ;;
+    --token) want_tok=1 ;;
+    --token=*) TOKEN="${a#--token=}" ;;
     -*) usage ;;
     *) if [[ -z "$ID" ]]; then ID="$a"; elif [[ "$a" == release && "$ACTION" == claim ]]; then ACTION=release; else usage; fi ;;
   esac
 done
+(( want_tok )) && usage
 [[ "$ID" =~ ^[a-z0-9][a-z0-9-]{1,48}$ ]] || usage
+[[ -z "$TOKEN" || "$TOKEN" =~ ^[0-9a-f]{8,64}$ ]] || { echo "error: bad --token (expected hex)" >&2; usage; }
 TTL=$(( ${CLAIM_TTL_HOURS:-72} * 3600 ))
 BACKLOG=docs/backlog.md
 FEAT="feat/$ID"
@@ -61,8 +74,27 @@ fetch_feat() { git -C "$1" fetch -q origin "+refs/heads/$FEAT:refs/remotes/origi
 # Merged = reachable from origin/vibe but not on its first-parent line (merge-feature merges
 # with --no-ff, so a merged tip is a second parent; a fresh, empty claim sits on the mainline).
 merged() { git -C "$1" merge-base --is-ancestor "$2" refs/remotes/origin/vibe &&
-           ! git -C "$1" rev-list --first-parent refs/remotes/origin/vibe | grep -qx "$2"; }
+           ! git -C "$1" rev-list --first-parent refs/remotes/origin/vibe | grep -x "$2" >/dev/null; }
 claim_epoch() { git log -1 --format=%ct -E --grep="^backlog: claim $ID( |\$)" 2>/dev/null; }
+# Token of the current claim: from the latest "backlog: claim|release <id>" workspace commit,
+# empty if that is a release or carries no token (pre-token claims).
+current_token() {
+  git log -1 --format=%s -E --grep="^backlog: (claim|release) $ID( |\$)" 2>/dev/null |
+    sed -n "s/^backlog: claim $ID .*token=\([0-9a-f]*\).*/\1/p"
+}
+# token_holds: --token given, it is the current claim's token, and feat/<id> exists unmerged in
+# every repo of the row (the claim is still live).
+token_holds() {
+  local r tip
+  [[ -n "$TOKEN" && "$(current_token)" == "$TOKEN" ]] || return 1
+  for r in "${REPOS[@]}"; do
+    fetch_vibe "$r" >/dev/null || return 1
+    tip="$(remote_sha "$r" "$FEAT")"; [[ -n "$tip" ]] || return 1
+    fetch_feat "$r" || return 1
+    merged "$r" "$tip" && return 1
+  done
+  return 0
+}
 
 # set_row <status> <branch>: rewrite the status + branch cells of the row (inode kept).
 set_row() {
@@ -84,6 +116,12 @@ share() {
 }
 
 if [[ "$ACTION" == release ]]; then
+  if [[ -n "$TOKEN" ]]; then
+    cur="$(current_token)"
+    if [[ -n "$cur" && "$cur" != "$TOKEN" ]]; then
+      echo "refused: --token does not match the current claim of $ID (someone else holds it now)." >&2; exit 1
+    fi
+  fi
   DEL=(); REFUSE=0
   for r in "${REPOS[@]}"; do
     fetch_vibe "$r" >/dev/null || die "$r: cannot fetch origin/vibe"
@@ -106,6 +144,12 @@ if [[ "$ACTION" == release ]]; then
   set_row todo "" || die "failed to update the $ID row"
   share "backlog: release $ID" || { echo "!! branches deleted, but sharing the backlog row failed; run tools/ws-commit.sh by hand" >&2; exit 1; }
   echo "$ID: todo"; exit 0
+fi
+
+# Idempotent re-run: our own live claim (same token) -> success without changing anything.
+if token_holds; then
+  echo "$ID: already claimed with this token on $FEAT (${REPOS[*]}); nothing to do"
+  echo "CLAIM_TOKEN=$TOKEN"; exit 0
 fi
 
 # 2. Claim: create feat/<id> in every repo (atomic per repo), roll back on partial failure.
@@ -152,7 +196,9 @@ for r in "${REPOS[@]}"; do
 done
 
 # 3. Record it in the backlog row and share it.
-MSG="backlog: claim $ID"; (( TAKEOVER )) && MSG="$MSG (takeover)"
+NEWTOK="$(rand_hex 16)"; [[ "$NEWTOK" =~ ^[0-9a-f]{32}$ ]] || refuse "could not generate a claim token"
+MSG="backlog: claim $ID token=$NEWTOK"; (( TAKEOVER )) && MSG="$MSG (takeover)"
 set_row in-progress "$FEAT" || refuse "failed to update the $ID row"
 share "$MSG" || { git checkout -q -- "$BACKLOG" 2>/dev/null; refuse "could not share the claim of $ID (workspace push failed); branches rolled back."; }
 echo "$ID: in-progress on $FEAT (${REPOS[*]})"
+echo "CLAIM_TOKEN=$NEWTOK"
