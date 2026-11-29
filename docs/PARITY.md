@@ -211,7 +211,7 @@ Backlog ids in brackets.
 | Protocol library (common-c) | ✅ one fork, same pin in all clients | bump all three together (catch-up); drift check |
 | Host capability rules (serverinfo keys → features) | ⚠️ same rules re-implemented in C++/Java/ObjC | one written spec + shared serverinfo test vectors every client passes [`capability-spec-vectors`] |
 | Host HTTP APIs (sleep, /bitrate, ABR caps, hw metrics, session tiles) | ⚠️ three HostRuntimeControl classes | one constants table (poll/backoff/caps/status handling) in the spec [`capability-spec-vectors`] |
-| PyroWave codec revision + patches | ✅ byte-identical (186f0393 + 9 patches; Android +1 Delos Adreno patch) | Qt canonical, sync + drift check [`pyrowave-shared-sources`]; Adreno patch into the shared set [`pyrowave-adreno-patch-shared`] |
+| PyroWave codec revision + patches | ✅ one shared tree (moonlight-pyrowave: a32b05e + Granite 53090429 + common patch set incl. Delos Adreno 0101) | done: `pyrowave-shared-repo`, `pyrowave-codec-v1-bump`, `pyrowave-adreno-patch-shared` |
 | PyroWave framing | ❌ Qt (Nonary, latest), iOS (older Nonary copy), Android (Moonlight X re-impl) | Nonary everywhere [`ios-pyrowave-framing-update`, `and-pyrowave-nonary-framing`] |
 | PyroWave calibration / policy | ✅ all clients (Qt: global pace, iOS/Android: per host) | done: `and-pyrowave-calibration` (incl. link hint) |
 | PyroWave GPU backends | ⚠️ 4 paths | Vulkan (Linux/Windows/Android) + native Metal (macOS/iOS) [`qt-macos-andyg`, `ios-metal-pyrowave`] |
