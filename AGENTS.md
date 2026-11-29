@@ -79,7 +79,8 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
      `Adapt(<owner>/<repo>): …` — renames, wire-value fixes, compat gating, rearranged UI.
   4. Only if the original can't be applied at all (e.g. Qt→Android translation), write a
      new commit `Port: <owner>/<repo>@<sha> — <subject>` with a
-     `Co-authored-by: <orig author>` trailer.
+     `Co-authored-by: <orig author>` trailer. If the original author is a bot/AI (e.g. "Claude"), also credit the
+     human committer/maintainer who landed it (`Co-authored-by:`).
   5. Our own new features: `Vibeshine: <feature>` or `Feat: <feature>`.
   This keeps upstream-fork history traceable (`git log --grep 'cherry picked from'`,
   `git cherry`), and makes re-syncing with the fork easier later.
