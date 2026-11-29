@@ -296,6 +296,9 @@ chk "sync kill: no half clone at the target path" not test -e "$A/ref-repos/libs
 inA env GIT_SSH_VARIANT=simple GIT_SSH_COMMAND="sh -c 'shift; exec sh -c \"\$*\"' ssh" tools/sync-refs.sh > "$T/s5" 2>&1
 chk "sync kill: re-run clones it" git_valid_clone "$A/ref-repos/libs/slow"
 eq "sync kill: temp clone dirs cleaned up" "$(find "$A/ref-repos/libs" -name 'slow.clone-tmp.*' | wc -l | tr -d ' ')" 0
+# drop the ssh://localhost repo again: later syncs run without the fake ssh, and real ssh to
+# localhost only works on hosts with a reachable sshd + key (fails on a stock Mac)
+grep -v '^ref-repos/libs/slow' "$A/repos.tsv" > "$T/repos.tsv" && cp "$T/repos.tsv" "$A/repos.tsv"; rm -rf "$A/ref-repos/libs/slow"
 rm -rf "$FK"; mkdir -p "$FK"; git -C "$FK" init -q   # half clone left by an older tool version
 inA tools/sync-refs.sh > "$T/s6" 2>&1
 chk "sync: invalid clone dir detected" grep -q 'Foo__moonlight-qt was not a valid clone' "$T/s6"

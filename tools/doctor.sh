@@ -2,20 +2,22 @@
 # Check this host's prerequisites for the workspace (Linux or macOS) and print how to
 # install whatever is missing. Exit status: 0 = all required items present, 1 = something
 # required is missing. Optional items only warn.
-#   tools/doctor.sh [--no-android] [--no-qt] [--offline]
+#   tools/doctor.sh [--no-android] [--no-qt] [--no-ios] [--offline]
 #     --no-android  don't require JDK / Android SDK (Android builds)
+#     --no-ios      don't require Xcode + iOS/tvOS SDKs (iOS builds; macOS only, skipped on Linux)
 #     --no-qt       don't require the Qt build toolchain (container engine / Xcode)
 #     --offline     skip network checks (ssh to github.com, gh auth)
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 
-WANT_ANDROID=1; WANT_QT=1; ONLINE=1
+WANT_ANDROID=1; WANT_QT=1; WANT_IOS=1; ONLINE=1
 for a in "$@"; do
     case "$a" in
         --no-android) WANT_ANDROID=0 ;;
         --no-qt) WANT_QT=0 ;;
+        --no-ios) WANT_IOS=0 ;;
         --offline) ONLINE=0 ;;
-        -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
         *) echo "unknown option: $a" >&2; exit 2 ;;
     esac
 done
@@ -168,6 +170,25 @@ if (( WANT_ANDROID )); then
         else ok "Android NDK" "none yet — build-android.sh installs the version app/build.gradle wants"; fi
     else
         miss "Android SDK" "(ANDROID_HOME unset / not found)" "$sdkhint"
+    fi
+fi
+
+if (( WANT_IOS )); then
+    echo
+    echo "== iOS build (tools/build-ios.sh) =="
+    if [[ "$OS" != macos ]]; then
+        ok "iOS" "not buildable on Linux — alantian/moonlight-ios CI builds the IPAs"
+    else
+        dev="$(xcode-select -p 2>/dev/null || true)"
+        case "$dev" in
+            *Xcode*.app*) ok "Xcode" "$(xcodebuild -version 2>/dev/null | head -1)" ;;
+            *) miss "Xcode (full)" "only ${dev:-nothing} selected; iOS/tvOS need full Xcode" "install Xcode from the App Store, then: sudo xcode-select -s /Applications/Xcode.app" ;;
+        esac
+        sdks="$(xcodebuild -showsdks 2>/dev/null || true)"
+        for p in "iphoneos:iOS" "appletvos:tvOS"; do
+            if grep -q -- "-sdk ${p%%:*}" <<<"$sdks"; then ok "${p#*:} SDK" "$(grep -o -- "-sdk ${p%%:*}[0-9.]*" <<<"$sdks" | head -1 | cut -c6-)"
+            else miss "${p#*:} SDK" "" "xcodebuild -downloadPlatform ${p#*:}"; fi
+        done
     fi
 fi
 

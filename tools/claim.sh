@@ -2,7 +2,7 @@
 # Claim (or release) a docs/backlog.md item so several machines don't work on the same item.
 # Stateless, no machine identity: the claim IS the branch feat/<id> on origin of every fork the
 # row's "repos" column names (CC = mine/moonlight-common-c, Qt = mine/moonlight-qt,
-# And = mine/moonlight-android).
+# And = mine/moonlight-android, iOS = mine/moonlight-ios).
 #   tools/claim.sh <backlog-id> [--force-takeover]   # claim
 #   tools/claim.sh <backlog-id> release              # give it back
 # Claim: per repo `git push --force-with-lease=refs/heads/feat/<id>: origin <origin/vibe sha>:
@@ -56,11 +56,11 @@ grep -qE "^\| $ID \|" "$BACKLOG" || die "no row '$ID' in $BACKLOG"
 field() { awk -F'|' -v id="$ID" -v n="$1" '{ f=$2; gsub(/^ +| +$/, "", f) } f == id { s=$n; gsub(/^ +| +$/, "", s); print s; exit }' "$BACKLOG"; }
 STATUS="$(field 5)"
 REPOS=()
-for tok in $(field 3 | grep -oE 'CC|Qt|And'); do
-  case "$tok" in CC) r=mine/moonlight-common-c ;; Qt) r=mine/moonlight-qt ;; And) r=mine/moonlight-android ;; esac
+for tok in $(field 3 | grep -oE 'CC|Qt|And|iOS'); do
+  case "$tok" in CC) r=mine/moonlight-common-c ;; Qt) r=mine/moonlight-qt ;; And) r=mine/moonlight-android ;; iOS) r=mine/moonlight-ios ;; esac
   case " ${REPOS[*]+${REPOS[*]}} " in *" $r "*) ;; *) REPOS+=("$r") ;; esac
 done
-[[ ${#REPOS[@]} -gt 0 ]] || die "row '$ID' names no repo (CC/Qt/And) in its repos column"
+[[ ${#REPOS[@]} -gt 0 ]] || die "row '$ID' names no repo (CC/Qt/And/iOS) in its repos column"
 for r in "${REPOS[@]}"; do
   git -C "$r" remote get-url origin >/dev/null 2>&1 || die "$r: no clone with an origin remote (run tools/bootstrap.sh)"
 done

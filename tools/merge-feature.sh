@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Merge a reviewed feat branch into vibe, build-verify, push, clean up.
-#   tools/merge-feature.sh <qt|android|common-c> <feat-branch> [backlog-id] [merge message]
+#   tools/merge-feature.sh <qt|android|common-c|ios> <feat-branch> [backlog-id] [merge message]
 # Safe with several machines: starts from origin/vibe (fast-forward), pushes only after a green
 # build, and if the push is rejected because origin/vibe moved (someone else merged), merges
 # origin/vibe into the local vibe (no rebase), rebuilds and retries (max 3 tries). Never
@@ -18,9 +18,10 @@ case "${1:-}" in
   qt) REPO=mine/moonlight-qt; BUILD=("$WS_TOOLS/build-qt.sh") ; BUILD_ARGS=() ;;
   android) REPO=mine/moonlight-android; BUILD=("$WS_TOOLS/build-android.sh") ; BUILD_ARGS=(build connectedCheck) ;;
   common-c) REPO=mine/moonlight-common-c; BUILD=() ; BUILD_ARGS=() ;;
-  *) echo "usage: $0 <qt|android|common-c> <branch> [backlog-id] [msg]"; exit 2 ;;
+  ios) REPO=mine/moonlight-ios; BUILD=("$WS_TOOLS/build-ios.sh") ; BUILD_ARGS=() ;;
+  *) echo "usage: $0 <qt|android|common-c|ios> <branch> [backlog-id] [msg]"; exit 2 ;;
 esac
-[[ -n "${2:-}" ]] || { echo "usage: $0 <qt|android|common-c> <branch> [backlog-id] [msg]"; exit 2; }
+[[ -n "${2:-}" ]] || { echo "usage: $0 <qt|android|common-c|ios> <branch> [backlog-id] [msg]"; exit 2; }
 BR="$2"; ID="${3:-}"; MSG="${4:-Merge $BR}"
 MAX_TRIES=3
 cd "$ROOT" || exit 1

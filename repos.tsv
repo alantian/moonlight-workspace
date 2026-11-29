@@ -7,9 +7,11 @@
 mine/moonlight-qt	git@github.com:alantian/moonlight-qt.git	mine	upstream=moonlight-stream/moonlight-qt
 mine/moonlight-android	git@github.com:alantian/moonlight-android.git	mine	upstream=moonlight-stream/moonlight-android
 mine/moonlight-common-c	git@github.com:alantian/moonlight-common-c.git	mine	upstream=moonlight-stream/moonlight-common-c; submodule of both clients
+mine/moonlight-ios	git@github.com:alantian/moonlight-ios.git	mine	upstream=moonlight-stream/moonlight-ios
 ref-repos/official/moonlight-qt	https://github.com/moonlight-stream/moonlight-qt	official	
 ref-repos/official/moonlight-android	https://github.com/moonlight-stream/moonlight-android	official	
 ref-repos/official/moonlight-common-c	https://github.com/moonlight-stream/moonlight-common-c	official	
+ref-repos/official/moonlight-ios	https://github.com/moonlight-stream/moonlight-ios	official	
 ref-repos/servers/vibeshine	https://github.com/Nonary/vibeshine	server	the host the user runs; fork of Sunshine
 ref-repos/servers/sunshine	https://github.com/SunshineStream/Sunshine	server	upstream of vibeshine
 ref-repos/libs/pyrowave	https://github.com/Themaister/pyrowave	lib	PyroWave wavelet codec (Vulkan)
@@ -40,3 +42,4 @@ ref-repos/forks/qiin2333__moonlight-common-c	https://github.com/qiin2333/moonlig
 ref-repos/forks/MoonCastDev__moonlight-common-c	https://github.com/MoonCastDev/moonlight-common-c	fork	branch=mooncast-android; minimal PyroWave port for Nonary hosts + ABR receive totals + RFI fixes
 ref-repos/forks/andygrundman__moonlight-common-c	https://github.com/andygrundman/moonlight-common-c	fork	branch=andyg.xbox-oct-2026; moonlight-xbox: PyroWave Vibeshine compat + partial frames, packet stats, slab pool
 ref-repos/forks/jlobue10__moonlight-android	https://github.com/jlobue10/moonlight-android	fork	branch=moonlight-noir; Artemis base + Steam Controller 2026 (BLE/USB/puck driver, haptics, attributes) + PyroWave + XR stereo
+ref-repos/forks/aixile__moonlight-ios	https://github.com/aixile/moonlight-ios	fork	branch=master; PyroWave support (owner pointer, 2026-11-29); not a GitHub fork (no parent) — check history vs upstream

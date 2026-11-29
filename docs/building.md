@@ -1,4 +1,4 @@
-# Building moonlight-qt and moonlight-android
+# Building moonlight-qt, moonlight-android and moonlight-ios
 
 One-command build+verify scripts. Each exits nonzero on failure and prints a
 summary block ending in `RESULT : OK|FAILED` plus the artifact path.
@@ -7,8 +7,9 @@ summary block ending in `RESULT : OK|FAILED` plus the artifact path.
 |---|---|---|
 | `tools/build-qt.sh [path] [-- qmake args]` | `mine/moonlight-qt` | Linux: `build/qt-<basename>/app/moonlight`; macOS: `build/qt-<basename>/app/Moonlight.app` |
 | `tools/build-android.sh [path] [gradle tasks…]` | `mine/moonlight-android` | `<path>/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk` |
+| `tools/build-ios.sh [path] [ios\|tvos\|all]` (macOS + full Xcode) | `mine/moonlight-ios` | `build/ios-<basename>/Moonlight-iOS.ipa`, `Moonlight-tvOS.ipa` (unsigned) |
 
-Both accept a plain clone or a `git worktree` checkout. Missing submodules get
+All accept a plain clone or a `git worktree` checkout. Missing submodules get
 initialized automatically with `git submodule update --init --recursive`.
 
 New host setup: [SETUP.md](SETUP.md). `BUILD_MODE` selects how Qt is built: `container`
@@ -73,6 +74,20 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 - Writes `local.properties` (`sdk.dir=…`, gitignored upstream) into the checkout if missing.
 - Env: `CLEAN=1` (adds `clean`), `GRADLE_ARGS="--offline"` etc. Log: `build/android-<name>/build.log`.
 - Gradle caches live in `~/.gradle` (wrapper distribution, deps); build outputs in the checkout's `app/build/`.
+- Newer SDKs name platforms with a minor version (`platforms;android-37.0`); the script picks
+  `android-<n>.0` when plain `android-<n>` doesn't exist (otherwise sdkmanager installs nothing).
+
+## moonlight-ios (macOS + full Xcode only)
+
+- `xcodebuild archive` per scheme — `Moonlight` (iPhone + iPad, sdk `iphoneos`) and
+  `Moonlight TV` (Apple TV, sdk `appletvos`) — with `CODE_SIGNING_ALLOWED=NO`, then the `.app`
+  is zipped into `Payload/` → unsigned `.ipa` (no Apple Developer account; sideload with AltStore
+  / Sideloadly, which re-sign with the user's Apple ID).
+- Second arg picks `ios`, `tvos` or `all` (default). Env: `CONFIG_NAME` (default Release),
+  `CLEAN=1`, `KEEP_SUBMODULES=1`. Output + log + DerivedData in `build/ios-<name>/`.
+- Linux devboxes can't build iOS: the fork's GitHub Actions workflow builds the same IPAs on
+  every push (artifacts) and attaches them to releases on tags — keep its xcodebuild flags in
+  sync with this script. `tools/merge-feature.sh ios …` builds locally, so run iOS merges on a Mac.
 
 ## Reference timings (32 cores, upstream master, 2026-11-29)
 

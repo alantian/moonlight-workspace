@@ -83,7 +83,14 @@ prints a version. In the app: pair the host; for PyroWave choose Settings → Vi
    **Verify:** `RESULT : OK` and an APK path. `build-android.sh` finds `~/Library/Android/sdk` or
    the Homebrew cmdline-tools prefix (override `ANDROID_HOME`), picks a JDK via
    `/usr/libexec/java_home -v 17+`, and installs the NDK/platform `app/build.gradle` asks for.
-9. **Start working:** `cd ~/moonlight && claude` — it reads `AGENTS.md`.
+9. *(optional)* **iOS / tvOS builds on this Mac** — needs **full Xcode** (App Store) selected:
+   ```sh
+   sudo xcode-select -s /Applications/Xcode.app && sudo xcodebuild -license accept   # [HUMAN]
+   tools/build-ios.sh
+   ```
+   **Verify:** `tools/doctor.sh` shows Xcode + iOS/tvOS SDKs `[ok]`; `RESULT : OK` and two
+   unsigned IPA paths. Missing platform: `xcodebuild -downloadPlatform iOS` (or `tvOS`).
+10. **Start working:** `cd ~/moonlight && claude` — it reads `AGENTS.md`.
 
 ## Linux — dev setup
 
@@ -108,6 +115,7 @@ prints a version. In the app: pair the host; for PyroWave choose Settings → Vi
 |---|---|---|
 | `tools/build-qt.sh [checkout]` | native: Qt (version from the fork's macOS CI) via aqtinstall into `tools/qt/<ver>/macos`, prebuilt deps into `<checkout>/libs/mac` → `build/qt-<name>/app/Moonlight.app` | podman/docker image (Arch, Qt 6) → `build/qt-<name>/app/moonlight` |
 | `tools/build-android.sh [checkout] [tasks]` | APKs in `<checkout>/app/build/outputs/apk/` | same |
+| `tools/build-ios.sh [checkout] [ios\|tvos\|all]` | unsigned IPAs in `build/ios-<name>/` (needs full Xcode) | not possible — the fork's CI builds them |
 
 Both print `RESULT : OK|FAILED`; `build-qt.sh` also runs the QML self-test
 (`MOONLIGHT_QML_SELFTEST=1`, offscreen) on the built binary. Details and env knobs:
