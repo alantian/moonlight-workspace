@@ -154,6 +154,9 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   gate must fail on the build command's own exit status, never just "the artifact exists" (a stale
   binary from an earlier build passed `build-qt.sh` until fixed), and must not reuse a build dir
   across different source checkouts.
+- Never `git commit -a` (or `git add -A`) in a `mine/*` worktree after a merge or branch switch
+  without `git submodule update` first: it stages the stale submodule checkout and silently reverts
+  the moonlight-common-c / moonlight-pyrowave pointers (bitten 2026-11-30). Stage paths explicitly.
 - This repo is meant to be publishable: never commit personal debug artifacts (owner logs,
   `sample` output, log ZIPs, host IPs, unique ids, tokens). Keep them under `build/` (ignored)
   and delete them once the issue is resolved.

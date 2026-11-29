@@ -122,7 +122,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 
 | Feature | Qt | Android | iOS | tvOS | Notes |
 |---|---|---|---|---|---|
-| Auto-reconnect after transport failure | ✅ `43b083d9` (default on) | ❌ no row | 🚧 ios-reconnect | 🚧 | Qt: fresh RI key per attempt, bitrate state reset `0593f902`. |
+| Auto-reconnect after transport failure | ✅ `43b083d9` (default on) | ✅ `75146140` (default on) | ✅ ios-reconnect | ✅ | Qt: fresh RI key per attempt, bitrate state reset `0593f902`. |
 | `moonlight://stream?host=&app=` deep links | ✅ `43b083d9` | ❌ no row (stock pinned shortcuts only) | ❌ no row (no URL scheme) | ❌ | |
 | In-stream menu (bitrate, disconnect) | ❌ no row (hotkeys only) | ✅ `725535d0` (Back) | ✅ `20ec846` (edge swipe) | ✅ (Play/Pause) | |
 | Readable stream warnings before connect; coarse bitrate editing | 🚧 qt-nonary-ux | — | — | — | Follow-ups after it lands. |
