@@ -148,6 +148,11 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `worktrees/` are per task; one claimant per `feat/<id>`.
 
 ## Rules
+- Tool-writing pitfalls (bitten 2026-11-29/30): under `set -o pipefail` never use `cmd | grep -q …`
+  (grep exits early, cmd dies of SIGPIPE, the pipeline "fails") — use `grep … >/dev/null`; a build
+  gate must fail on the build command's own exit status, never just "the artifact exists" (a stale
+  binary from an earlier build passed `build-qt.sh` until fixed), and must not reuse a build dir
+  across different source checkouts.
 - This repo is meant to be publishable: never commit personal debug artifacts (owner logs,
   `sample` output, log ZIPs, host IPs, unique ids, tokens). Keep them under `build/` (ignored)
   and delete them once the issue is resolved.
