@@ -71,3 +71,10 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 Both build scripts now always run `git submodule update --init --recursive` so the build
 matches the recorded submodule commits (including common-c's nested `enet`/`nanors`).
 Set `KEEP_SUBMODULES=1` to build an uncommitted submodule checkout (prints a warning).
+
+## Android: match upstream CI
+Upstream moonlight-android CI (appveyor.yml) runs `gradlew build connectedCheck` on JDK 25:
+all variants + **Android lint** (fails on errors) + unit tests. Our GitHub Actions workflow
+(`.github/workflows/build.yml` on `integration`) mirrors it, and `tools/merge-feature.sh android`
+runs the same tasks locally (`tools/build-android.sh <path> build connectedCheck`).
+The quick default (`assembleNonRootDebug`) skips lint — fine for iteration, not for merging.

@@ -6,9 +6,9 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 case "$1" in
-  qt) REPO=mine/moonlight-qt; BUILD=(tools/build-qt.sh) ;;
-  android) REPO=mine/moonlight-android; BUILD=(tools/build-android.sh) ;;
-  common-c) REPO=mine/moonlight-common-c; BUILD=() ;;
+  qt) REPO=mine/moonlight-qt; BUILD=(tools/build-qt.sh) ; BUILD_ARGS=() ;;
+  android) REPO=mine/moonlight-android; BUILD=(tools/build-android.sh) ; BUILD_ARGS=(build connectedCheck) ;;
+  common-c) REPO=mine/moonlight-common-c; BUILD=() ; BUILD_ARGS=() ;;
   *) echo "usage: $0 <qt|android|common-c> <branch> [backlog-id] [msg]"; exit 2 ;;
 esac
 BR="$2"; ID="${3:-}"; MSG="${4:-Merge $BR}"
@@ -22,7 +22,7 @@ fi
 git -C "$REPO" submodule update -q --init --recursive
 LOG=$(mktemp)
 if [[ ${#BUILD[@]} -gt 0 ]]; then
-  "${BUILD[@]}" "$REPO" > "$LOG" 2>&1
+  "${BUILD[@]}" "$REPO" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} > "$LOG" 2>&1
 else
   B=$(mktemp -d); { cmake -S "$REPO" -B "$B" -DBUILD_ABI_REGRESSION_TESTS=ON && cmake --build "$B" -j"$(nproc)" && (cd "$B" && ctest) && echo "RESULT : OK"; } > "$LOG" 2>&1
 fi
