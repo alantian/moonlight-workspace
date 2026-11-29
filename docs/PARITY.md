@@ -71,8 +71,8 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Decoder + renderer | ✅ `29c07372` (D3D11, plvk) + macOS MoltenVK/Metal `13629125` | ✅ `50ac62a4` (Vulkan, MLX) | ✅ `e1a471b` (MoltenVK, CPU readback, iPhone/iPad) | ✅ `e1a471b` (aixile origin) | All accept the v1 bitstream family (host 186f0393; common-c `LiIsPyroWaveBitstreamCompatible`, CC `b320648`; Qt `b0bf84af`, iOS `d2ef1b4`, And `76689377`). |
 | Offered only on unambiguous advertisement (§0 collision rule) | ✅ | ✅ | ✅ (89f20b4) | = | CC `LiIsHostPyroWaveCapable`, `SCM_MASK_PYROWAVE_UNAMBIGUOUS`. |
 | Native Metal decode (no MoltenVK / readback) | 🚧 qt-macos-andyg | n/a | 🚧 ios-metal-pyrowave | 🚧 ios-metal-pyrowave | Should share one design (AGENTS.md). |
-| HDR10 (10-bit) | ✅ | ✅ (`VIDEO_FORMAT_PYROWAVE_10BIT`) | ❌ 8-bit 4:2:0 only → 🚧 ios-metal-pyrowave | = | |
-| 4:4:4 | ✅ | ❌ no row (Game.java never advertises `_444`) | ❌ → 🚧 ios-metal-pyrowave | = | |
+| HDR10 (10-bit) | ✅ | ✅ (`VIDEO_FORMAT_PYROWAVE_10BIT`) | ✅ native Metal (A12+; MoltenVK fallback stays 8-bit 4:2:0) | = | |
+| 4:4:4 | ✅ | ❌ and-pyrowave-444 (Game.java never advertises `_444`) | ✅ native Metal ("YUV 4:4:4 (PyroWave)") | = | |
 | Partial / lost-packet frames | ✅ (Nonary) | ✅ `f27a616a` | ✅ (PyroWaveRenderer `BUFFER_TYPE_LOST`) | = | |
 | Late-frame reassembly deadline (`LiSetVideoReassemblyDeadlineCallback`) | ✅ (session.cpp, VRR pacer) | ✅ `f27a616a` | ❌ no row | ❌ | |
 | Vulkan 1.1 devices | n/a | ✅ `f27a616a` (Port 0268990f) | n/a (MoltenVK) | n/a | |
@@ -184,7 +184,7 @@ are in `docs/backlog.md` format. They are proposals and have not been added ther
 
 Already covered by existing rows (not new): iOS DualSense haptics/speaker (ios-dualsense-haptics),
 iOS Steam Controller (ios-steam-controller), iOS Dolby (ios-dolby-audio, likely reject), iOS
-spatial audio (ios-spatial-audio), iOS/tvOS PyroWave HDR10 + 4:4:4 (🚧 ios-metal-pyrowave), iOS
+spatial audio (ios-spatial-audio), iOS
 auto-reconnect (🚧 ios-reconnect).
 
 **Follow-ups to add once the in-progress branches merge:**
