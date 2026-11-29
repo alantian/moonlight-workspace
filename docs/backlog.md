@@ -86,7 +86,7 @@ Note (2026-11-29 parity audit): older done rows saying "pushed, not merged" pred
 | stats-overlay-glossary | Qt+And+iOS | own | todo | | Settings glossary (one name/default/range per setting; fix VRR/Sleep/Virtual-display naming drift) + same stats overlay lines/labels/order. |
 | qt-steam-controller | Qt | Nonary/moonlight-qt@e6cd0ce7 (skipped earlier); reference And 313abe06 | todo | | VS§15; opt-in. |
 | qt-macos-dualsense-haptics | Qt | Qt f0b81c2d/8025f33a; And 9ca69f60 (USB 4-ch approach) | todo | | dualsensehaptics.cpp is compiled out on Darwin — the owner's main platform. |
-| and-reconnect | And | Port: of Qt 43b083d9 (qiin2333 4f4f8e41, 6792aeed, 747fdb67) + 0593f902 | todo | | Same rules/default/wording as Qt and ios-reconnect. |
+| and-reconnect | And | Port: of Qt 43b083d9 (qiin2333 4f4f8e41, 6792aeed, 747fdb67) + 0593f902 | in-progress | feat/and-reconnect | Same rules/default/wording as Qt and ios-reconnect. |
 | mobile-deeplinks | And+iOS | Port: of Qt 43b083d9 (MrOz59/Hestia@fbfe1dab) | in-progress | feat/mobile-deeplinks | moonlight://stream?host=&app=, paired hosts only + confirm. |
 | qt-in-stream-menu | Qt | design of And 725535d0 (8ade87d1) / iOS 20ec846 (bc544e8); MoreOrLess overlay menu | todo | | Gamepad-reachable bitrate/disconnect overlay; same items as Android/iOS. |
 | mobile-debug-log-export | And+iOS | Qt 6bd65cf8 (a9bee417, 56da22f6) + 57d01efb (db24eef4, 1260a08c) | todo | | Debug toggle + redacted log export like Qt. |
