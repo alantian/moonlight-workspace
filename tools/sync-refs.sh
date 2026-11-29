@@ -4,16 +4,19 @@
 #   tools/sync-refs.sh --no-fetch # just report
 # Reference clones (official/server/fork/lib) are fast-forwarded to their remote default
 # branch (they must never carry local edits). mine/ clones are only fetched (origin+upstream).
-# A report is written to docs/sync-log/<date>.md and state to .sync-state/.
+# A report is written to docs/sync-log/<date>-<devbox>.md (per devbox, so several machines never
+# write the same file; devbox_name in tools/lib/common.sh) and state to .sync-state/ (machine-
+# local, gitignored: each devbox reports what is new since *its* last sync).
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 ROOT="$WS_ROOT"
 cd "$ROOT" || exit 1
 FETCH=1; [[ "${1:-}" == "--no-fetch" ]] && FETCH=0
 STATE="$ROOT/.sync-state"; mkdir -p "$STATE" "$ROOT/docs/sync-log"
-REPORT="$ROOT/docs/sync-log/$(date +%F).md"
+DEVBOX="$(devbox_name)" || exit 2
+REPORT="$ROOT/docs/sync-log/$(date +%F)-$DEVBOX.md"
 {
-echo "# Sync report $(iso_now)"
+echo "# Sync report $(iso_now) ($DEVBOX)"
 echo
 } > "$REPORT.tmp"
 
