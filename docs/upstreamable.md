@@ -3,7 +3,9 @@
 Fixes for bugs that also exist upstream, kept on `upstream-fix/<topic>` branches based on
 upstream `master` (see AGENTS.md "Upstream-first fixes"). Each is merged into `vibe` as-is.
 Catch-up runs rebase these onto the latest upstream so they stay ready to submit.
-No PR is opened without the owner's explicit OK.
+**Owner decision (2026-11-29): do not submit any PR.** The owner will batch these later after their own
+verification and refinement (upstream may not welcome AI-assisted changes as-is). Agents only keep
+the branches rebased, minimal and PR-ready; they never open PRs or issues upstream.
 
 | repo | topic | branch | upstream base | merged into vibe | status | notes |
 |---|---|---|---|---|---|---|

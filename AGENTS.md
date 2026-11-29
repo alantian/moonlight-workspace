@@ -89,7 +89,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   never re-implement), with any vibe-specific follow-up as separate commits on `vibe`.
   Push the branch to `alantian/<repo>`, list it in `docs/upstreamable.md` (topic, branch, upstream
   base sha, status), and rebase it onto new upstream during catch-ups so it stays PR-ready.
-  Never open the upstream PR without the owner's explicit OK.
+  Never open the upstream PR: the owner batches and submits them personally after review (2026-11-29).
   Same idea for bugs in another fork's code we ported: note it as upstreamable to that fork.
 - Nonary/moonlight-qt is the main Qt reference but is Vibeshine-author-centric; we take its
   additions, rearrange/extend them our way, and add more. Android has no Nonary equivalent —
