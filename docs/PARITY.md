@@ -76,7 +76,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Partial / lost-packet frames | ✅ (Nonary) | ✅ `f27a616a` | ✅ (PyroWaveRenderer `BUFFER_TYPE_LOST`) | = | |
 | Late-frame reassembly deadline (`LiSetVideoReassemblyDeadlineCallback`) | ✅ (session.cpp, VRR pacer) | ✅ `f27a616a` | ❌ no row | ❌ | |
 | Vulkan 1.1 devices | n/a | ✅ `f27a616a` (Port 0268990f) | n/a (MoltenVK) | n/a | |
-| UDP link calibration (VS§3) + `pyrowavePaceMbps` | ✅ `29c07372` | ❌ no row | ✅ `03b502a` | = | Calibration fixes: 🚧 qt-nonary-calib-latency, 🚧 ios-calib-latency-fixes. |
+| UDP link calibration (VS§3) + `pyrowavePaceMbps` | ✅ `29c07372` | ✅ `4cc10fb2` | ✅ `03b502a` | = | Android follows iOS (per-host pace, same strings; "your bitrate" since Android has no separate PyroWave bitrate). Qt drift: global editable pace + calibrate from Settings, link hint also for remote streams. |
 | Host resolution cap (`max_stream_resolution`) | ✅ `c01602dd` | ✅ `30124086` | ❌ no row (`pyrowaveframing.cpp` still rejects "differs from the stream") | ❌ same | Black screen on capped hosts. |
 | LZ4 compression (`pyrowaveCompression`) | ✅ (only if `PyroWaveCompressionVersion`) | ❌ no row | ❌ no row | ❌ | Watch item: no host advertises it (Vibeshine doesn't). |
 | Robustness follow-ups (MLX 627ce0cf, 5dc2aaa4, 8a55d50d, 0268990f) | n/a | ✅ already in `f27a616a`; 🚧 and-pyrowave-followups duplicates it | n/a | n/a | See the report below. |
@@ -205,7 +205,7 @@ Backlog ids in brackets.
 | Host HTTP APIs (sleep, /bitrate, ABR caps, hw metrics, session tiles) | ⚠️ three HostRuntimeControl classes | one constants table (poll/backoff/caps/status handling) in the spec [`capability-spec-vectors`] |
 | PyroWave codec revision + patches | ✅ byte-identical (186f0393 + 9 patches; Android +1 Delos Adreno patch) | Qt canonical, sync + drift check [`pyrowave-shared-sources`]; Adreno patch into the shared set [`pyrowave-adreno-patch-shared`] |
 | PyroWave framing | ❌ Qt (Nonary, latest), iOS (older Nonary copy), Android (Moonlight X re-impl) | Nonary everywhere [`ios-pyrowave-framing-update`, `and-pyrowave-nonary-framing`] |
-| PyroWave calibration / policy | ⚠️ Android missing | [`and-pyrowave-calibration`]; stopgap [`and-pyrowave-link-hint`] |
+| PyroWave calibration / policy | ✅ all clients (Qt: global pace, iOS/Android: per host) | done: `and-pyrowave-calibration` (incl. link hint) |
 | PyroWave GPU backends | ⚠️ 4 paths | Vulkan (Linux/Windows/Android) + native Metal (macOS/iOS) [`qt-macos-andyg`, `ios-metal-pyrowave`] |
 | PyroWave quality options | ⚠️ hold-last-good-frame iOS only | same option/name/default everywhere [`pyrowave-hold-last-frame`] |
 | Capture-latency stat | ⚠️ Android missing | same rules + labels [`and-capture-latency-stat`] |
