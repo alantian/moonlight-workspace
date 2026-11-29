@@ -135,7 +135,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Separate PyroWave bitrate | ❌ drift: Video bitrate slider widens to 5–3000 Mbps while PyroWave is chosen | ✅ `23625791` (`pyroWaveBitrate`, 100–800, default 150) | ✅ "PyroWave Bitrate" | ✅ | Stock-codec fallback at the stock bitrate when the host omits the PyroWave DESCRIBE markers: 🚧 `feat/pyrowave-stock-fallback-bitrate` (CC `81e8a0d`, Qt `54429532`, And `2f6b13b0`, iOS `c23f6d60`; not merged). Qt's fallback bitrate is the stock default (single slider). |
 | Real client uniqueid for non-GFE hosts | ✅ upstream 170801ba | ✅ `d8eca6fc` (upstream-fix/true-uid; decided per serverinfo, cancel/applist keep the placeholder) | ✅ ios-small-prs (#715) | ✅ | GFE keeps `0123456789ABCDEF`. |
 | tvOS bitrate up to 500 Mbps, per-install client UID | n/a | n/a | 🚧 ios-small-prs (#715) | 🚧 ios-small-prs (#712) | |
-| Debug mode + redacted log export | ✅ `6bd65cf8`, `57d01efb` | ❌ no row | ❌ no row | ❌ | |
+| Debug mode + redacted log export | ✅ `6bd65cf8`, `57d01efb`; MAC rule `d262e3bb` | ✅ `fe1e57e9` (share sheet) | ✅ `a058359` (share sheet) | ◐ debug logging only, export n/a (no share sheet; Xcode container download) | Setting `debuglogging`, same redaction rules in all three (verified identical on 5000 generated cases). |
 | Server-commands overlay | n/a | n/a | n/a | n/a | Rejected (qt-server-commands-overlay): Vibeshine has no support. |
 
 ## Build / distribution
@@ -225,5 +225,5 @@ Backlog ids in brackets.
 | Local check scripts | ⚠️ build-qt (+QML self-test), build-android, check-ios (+sim launch) | uniform `check-<client>.sh` |
 | CI / releases | ✅ all three build + release on tags (`v<upstream>-vibe.<n>`) | same release-notes format; Android update channel (Obtainium-friendly) like the AltStore source |
 | User docs | ❌ only docs/pyrowave-tvos.md (iOS) | one shared user guide [`pyrowave-user-doc`] |
-| Diagnostics / log export | ⚠️ Qt only | [`mobile-debug-log-export`] |
+| Diagnostics / log export | ✅ all clients, identical redaction | — |
 | Tests | ⚠️ ctest, Qt tests + QML self-test, Android connectedCheck, iOS launch smoke | shared test vectors (capability rules, launch URLs, framing) run by each client |
