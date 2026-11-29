@@ -116,6 +116,9 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   check with `gh run list -R alantian/moonlight-qt`). Android has no CI (local build only).
 
 ## Rules
+- This repo is meant to be publishable: never commit personal debug artifacts (owner logs,
+  `sample` output, log ZIPs, host IPs, unique ids, tokens). Keep them under `build/` (ignored)
+  and delete them once the issue is resolved.
 - Backward compatibility: every Vibeshine/fork protocol feature must be negotiated
   (serverinfo fields, SDP attributes, feature flags) and degrade to stock behaviour.
 - Commit/push only to `alantian/*` repos. Never open PRs/issues against upstreams or forks
