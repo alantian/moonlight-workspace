@@ -12,3 +12,10 @@ mine/
 worktrees/
 .sync-state/
 .remember/
+
+# Claude Code: track shared workflows/agents/commands only, not machine-local state
+.claude/*
+!.claude/workflows/
+!.claude/agents/
+!.claude/commands/
+!.claude/settings.json
