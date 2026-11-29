@@ -1,49 +1,101 @@
-# Setting up the workspace on a new host
+# Setting up a new host (macOS or Linux)
 
-The workspace (`alantian/moonlight-workspace`, private) is host-independent: clone it
-anywhere, run `tools/bootstrap.sh`, check with `tools/doctor.sh`, start Claude Code in the
-clone. All tools resolve paths relative to the clone; nothing assumes a home directory.
+The workspace (`alantian/moonlight-workspace`) is host-independent and stateless: clone it
+anywhere, bootstrap, verify, start Claude Code in the clone. Nothing is configured per machine.
 
-Supported hosts: **macOS** (Apple Silicon, default `/bin/bash` 3.2 + BSD tools are fine) and
-**Linux** (any distro with podman or docker).
+Supported: **macOS** (Apple Silicon; default `/bin/bash` 3.2 + BSD tools are fine) and **Linux**
+(any distro with podman or docker).
 
-## macOS (Apple Silicon)
+## Instructions for agents (read first)
 
-1. **Base tools**
+You can run this runbook for the owner on a new box:
+- Do the steps **in order**. After each step run its **Verify** command; continue only if it shows
+  the expected result. If a step is already satisfied (Verify passes), skip it — every step is
+  safe to re-run.
+- Steps marked **[HUMAN]** need the owner (GUI dialogs, browser login, `sudo` password, uploading
+  an SSH key). Run the command, then **stop and tell the owner exactly what to click/type**; resume
+  once they confirm. Never ask for or handle passwords/tokens yourself.
+- Finish with `tools/doctor.sh` (must exit 0) and a build (`RESULT : OK`). If a workspace script
+  fails, fix the script (it's ours), commit with `tools/ws-commit.sh`, and continue.
+- Don't commit anything personal (logs, hostnames, IPs) — see AGENTS.md rules.
+
+## 0. Only want to *use* Moonlight on a Mac (no dev setup)
+```sh
+curl -fsSL https://raw.githubusercontent.com/alantian/moonlight-qt/vibe/scripts/install-macos.sh | bash
+```
+Installs the latest `vibe` release to `/Applications` without the Gatekeeper prompt (re-run to
+update). **Verify:** `defaults read /Applications/Moonlight.app/Contents/Info CFBundleShortVersionString`
+prints a version. In the app: pair the host; for PyroWave choose Settings → Video codec → PyroWave
+(wired LAN, high bitrate).
+
+## macOS (Apple Silicon) — dev setup, ~30–45 min
+
+1. **Command line tools** — **[HUMAN]** (a dialog asks to install)
    ```sh
-   xcode-select --install                 # compilers, make, git (full Xcode from the App Store is recommended)
+   xcode-select --install        # full Xcode from the App Store is recommended (CLT-only is untested)
+   ```
+   **Verify:** `xcode-select -p` prints a path; `clang --version` works.
+2. **Homebrew + packages** — **[HUMAN]** for the `sudo` password on first Homebrew install
+   ```sh
    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   eval "$(/opt/homebrew/bin/brew shellenv)"
    brew install gh cmake python node shellcheck
-   curl -fsSL https://claude.ai/install.sh | bash      # Claude Code CLI
    ```
-2. **GitHub access** (`repos.tsv` uses SSH URLs; `gh` is used for CI/PRs)
+   **Verify:** `brew --version && gh --version && cmake --version` all print versions.
+3. **Claude Code CLI**
    ```sh
-   ssh-keygen -t ed25519                  # if you have no key yet
-   gh auth login                          # GitHub.com → SSH → upload the key
-   ssh -T git@github.com                  # "Hi alantian! You've successfully authenticated"
+   curl -fsSL https://claude.ai/install.sh | bash
    ```
-3. **Clone + bootstrap** (any directory works)
+   **Verify:** `claude --version`.
+4. **GitHub access** — **[HUMAN]** (`gh auth login` opens a browser / one-time code)
    ```sh
-   git clone git@github.com:alantian/moonlight-workspace.git moonlight && cd moonlight
-   tools/bootstrap.sh                     # clones mine/ + ref-repos/ (several GB), checks out vibe
-   tools/doctor.sh                        # lists anything missing with the install command
+   [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
+   gh auth login --git-protocol ssh --web      # choose GitHub.com; let it upload the SSH key
    ```
-4. **Android prerequisites** (only for Android builds)
+   **Verify:** `ssh -T git@github.com` says "Hi alantian!" and `gh auth status` shows logged in.
+5. **Clone + bootstrap** (any directory; several GB)
    ```sh
-   brew install --cask temurin@21         # or: JDK_DOWNLOAD=1 tools/build-android.sh (downloads into tools/jdk/)
-   brew install --cask android-commandlinetools   # or Android Studio (SDK in ~/Library/Android/sdk)
+   git clone git@github.com:alantian/moonlight-workspace.git ~/moonlight && cd ~/moonlight
+   tools/bootstrap.sh
    ```
-   `build-android.sh` finds `~/Library/Android/sdk` or the Homebrew cmdline-tools prefix
-   automatically (override with `ANDROID_HOME`), picks a JDK via `/usr/libexec/java_home -v 17+`,
-   and installs the NDK/platform that `app/build.gradle` asks for via `sdkmanager`.
+   **Verify:** the last lines are `ready: mine/moonlight-qt (vibe)` etc. and "Workspace ready".
+6. **Check prerequisites**
+   ```sh
+   tools/doctor.sh --no-android       # drop --no-android if this Mac will build Android
+   ```
+   **Verify:** ends with `doctor: all required items present` (exit 0). Install anything it lists.
+7. **Build and run Moonlight from source** (first run downloads Qt ~1–2 GB)
+   ```sh
+   tools/build-qt.sh
+   open build/qt-moonlight-qt/app/Moonlight.app
+   ```
+   **Verify:** `RESULT : OK` (includes the QML self-test); the app window opens.
+8. *(optional)* **Android builds on this Mac**
+   ```sh
+   brew install --cask temurin@21 android-commandlinetools
+   tools/build-android.sh
+   ```
+   **Verify:** `RESULT : OK` and an APK path. `build-android.sh` finds `~/Library/Android/sdk` or
+   the Homebrew cmdline-tools prefix (override `ANDROID_HOME`), picks a JDK via
+   `/usr/libexec/java_home -v 17+`, and installs the NDK/platform `app/build.gradle` asks for.
+9. **Start working:** `cd ~/moonlight && claude` — it reads `AGENTS.md`.
 
-## Linux
+## Linux — dev setup
 
-1. Install `git gh cmake python3 make curl podman` (or docker) and a JDK ≥ 17 with your package
-   manager, plus the Claude Code CLI (`curl -fsSL https://claude.ai/install.sh | bash`).
-   Android SDK: Android Studio, or the cmdline-tools zip unpacked to
-   `~/Android/Sdk/cmdline-tools/latest` (default `ANDROID_HOME` is `~/Android/Sdk`).
-2. GitHub access, clone, bootstrap, doctor: same as macOS steps 2–3.
+1. **Packages** — **[HUMAN]** for `sudo`. Install with your package manager:
+   `git gh cmake python3 make curl` + `podman` (or docker) + a JDK ≥ 17.
+   e.g. Arch: `sudo pacman -S git github-cli cmake python make curl podman jdk17-openjdk`;
+   Debian/Ubuntu: `sudo apt install git gh cmake python3 make curl podman openjdk-17-jdk`.
+   **Verify:** `git --version && gh --version && podman --version && java -version`.
+2. **Claude Code CLI:** `curl -fsSL https://claude.ai/install.sh | bash` — **Verify:** `claude --version`.
+3. **GitHub access** — **[HUMAN]**: same as macOS step 4.
+4. **Clone + bootstrap + doctor:** same as macOS steps 5–6 (`tools/doctor.sh`; add `--no-android`
+   if not building Android).
+5. **Android SDK** (only for Android): Android Studio, or the cmdline-tools zip unpacked to
+   `~/Android/Sdk/cmdline-tools/latest` (default `ANDROID_HOME`). **Verify:** `tools/doctor.sh`
+   shows the SDK `[ok]`, then `tools/build-android.sh` → `RESULT : OK`.
+6. **Build:** `tools/build-qt.sh` (container build; first run builds the image) → `RESULT : OK`.
+7. **Start working:** `claude` in the clone.
 
 ## Building
 
