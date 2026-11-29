@@ -79,6 +79,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/vibeshine-client-features.md` — what Vibeshine adds over Sunshine for clients.
 - `docs/forks-moonlight-{qt,android,common-c}.md` — fork surveys + port ratings.
 - `docs/STATUS.md` — current state summary + things needing the owner.
+- `docs/INTEGRATED.md` — generated inventory of what is on each integration branch (`tools/inventory.sh`).
 - `docs/backlog.md` — feature backlog & status per repo (source of truth for "what's done").
 - `docs/building.md` — how to verify compilation.
 - `docs/sync-log/` — dated reports of what changed upstream.
