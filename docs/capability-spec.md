@@ -11,7 +11,7 @@ DESCRIBE/ANNOUNCE attributes, HTTP endpoints and launch parameters. The goal is 
   `README.md`). Each client's own test reads them, see [Vectors and tests](#vectors-and-tests).
 
 Snapshot: 2026-11-30, read from the code on each fork's `vibe` (Qt `f2615062`, Android
-`23625791`, iOS `661a43a`, common-c `b320648`) and from Vibeshine `master 95254e272` /
+`afcbeb87`, iOS `661a43a`, common-c `b320648`) and from Vibeshine `master 95254e272` /
 Sunshine `738edb64` for what hosts send. Rule ids (PW-1, ...) are referenced from the vectors.
 
 ## How hosts serialize serverinfo
@@ -85,7 +85,7 @@ Sunshine `738edb64` for what hosts send. Rule ids (PW-1, ...) are referenced fro
 | Rule | `capable = flag(VirtualDisplayCapable)`; `driver_ready = capable && flag(VirtualDisplayDriverReady)`; `hdr = capable && flag(VirtualDisplayHDRCapable)`. |
 | Launch params | Only when `capable`: `&virtualDisplay=1` (user chose Always), `&virtualDisplay=0` (user chose Never), omitted for Auto / Host decides; `&scaleFactor=<n>` only when n > 0 and n ≠ 100. |
 | Stock behaviour | Neither parameter is sent, and the launch is byte-for-byte stock. Qt logs "Host does not advertise VirtualDisplayCapable"; Android shows a toast if Always was chosen. |
-| Driver not ready | Qt and iOS **omit** `virtualDisplay=1` and warn that the default display is used. Android **sends** it and warns "may fall back" (finding F3). |
+| Driver not ready | Qt and iOS **omit** `virtualDisplay=1` and warn that the default display is used. Android's interactive launches ask first (`UiHelper.displayVdisplayConfirmationDialog`, `AppView.java` 488/519/822). Launches from a shortcut (`ShortcutTrampoline.java` 402-403) skip that check, send `virtualDisplay=1` and only warn "may fall back" (finding F3). |
 | Clients | Qt `Session` (`m_VirtualDisplayRequest`), Android `NvHTTP.getVirtualDisplayQueryParameters`, iOS `StreamManager resolveVirtualDisplayOptions` + `HttpManager vibeshineLaunchParameters`. |
 
 ### SL-1: host sleep (power actions v1)
@@ -139,7 +139,7 @@ Sunshine `738edb64` for what hosts send. Rule ids (PW-1, ...) are referenced fro
 |---|---|
 | Rule | Read `clientWarning` (+ optional `clientWarningMessage`) only from a successful `/launch` or `/resume` that started a stream. The known code `virtual_display_disabled_by_client` gets local text. Host text is shown as plain text, at most 512 UTF-8 bytes. |
 | Stock behaviour | The fields are absent, so nothing is shown. |
-| Clients | Qt `LaunchWarning::parse` (also rejects duplicates, DTDs and responses > 16 KiB). Android reads the fields in `NvHTTP.launchApp` without a size limit (finding F7). iOS `StreamManager handleClientWarningInResponse` (512-byte limit). |
+| Clients | Qt `LaunchWarning::parse` (also rejects duplicates, DTDs and responses > 16 KiB). Android reads the fields in `NvHTTP.launchApp` without response-size, duplicate or `gamesession` checks, and `Game.displayClientWarning` strips Cc/Cf characters, collapses whitespace and truncates to 300 characters + "…" (finding F7). iOS `StreamManager handleClientWarningInResponse` (512-byte limit). |
 
 ### Other launch parameters (no gate: ignored by stock hosts)
 
@@ -184,13 +184,13 @@ fixed.
 |---|---|---|---|
 | F1 | PW-1 PyroWave advertised | Android uses `SCM & (0x01000000\|0x04000000)`: it ignores the PyroWave* serverinfo keys and does not require `SCM_PYROWAVE`. Qt/iOS: `SCM_PYROWAVE && (key \|\| unambiguous bit)`. A host with the base bit + keys only is "no PyroWave" on Android. A host with a 4:4:4 bit but no base bit is "PyroWave" on Android only. Vibeshine sets all four bits, so this is latent. Also affects Android calibration (PW-3). | `edge-pyrowave-base-bit-with-keys`, `edge-pyrowave-444-bit-only` |
 | F2 | SL-1 sleep | Android parses `SleepSupported`/`SleepAllowed` as booleans (accepts `true`). Qt requires exactly `1`, and iOS `intValue == 1`. Hosts send integers, so this is latent. | `edge-flag-spellings` |
-| F3 | VD-1 driver not ready | With "Always" and `VirtualDisplayDriverReady=false`, Android still sends `virtualDisplay=1` (and warns). Qt and iOS omit it and use the host default. | not covered (launch URL) |
+| F3 | VD-1 driver not ready | Android's interactive paths ask for confirmation first (`UiHelper.displayVdisplayConfirmationDialog` from `AppView.java` 488/519/822). Only `ShortcutTrampoline.java` 402-403 skips it: with the global "Use Virtual Display" preference on and `VirtualDisplayDriverReady=false`, it still sends `virtualDisplay=1` and only warns. Qt and iOS omit it and use the host default. | not covered (launch URL) |
 | F4 | PW-3 calibration | Qt on Windows also requires `PyroWaveUdpHandshakeVersion == 1`. Android/iOS and Qt on other platforms do not. Vibeshine sends it together with the probe version. | (vectors always include it) |
 | F5 | `psmap` | Qt always sends `&psmap=<mask>` (also 0). Android and iOS omit it when 0. Stock hosts ignore it. | not covered (launch URL) |
 | F6 | `clientVrrRequested` | Qt sends it when the user setting is on **or** its VRR pacer is active. Mobile clients send it only for the setting (they have no app-driven VRR pacer). | — |
-| F7 | LW-1 launch warnings | Android has no size limit or sanitising on `clientWarningMessage`. Qt and iOS drop host text over 512 UTF-8 bytes. Qt also strips control/format characters. | not covered (launch response) |
+| F7 | LW-1 launch warnings | Android sanitises the displayed text (`Game.java` 3185-3204 strips Cc/Cf, collapses whitespace) but **truncates** it to 300 characters + "…", whereas Qt and iOS **drop** host text over 512 UTF-8 bytes. `NvHTTP.java` 978-980 has no response-size, duplicate-field or `gamesession` checks (Qt `LaunchWarning::parse` has all three). `NvConnection.java` 505-506 logs the raw message with no length limit. | not covered (launch response) |
 | F8 | PW-2 bitstream id | Qt and iOS log a warning when a non-launch-scoped host advertises a non-v1 or empty bitstream id. Android only logs the id. common-c negotiates PyroWave either way. | `describe/vibeshine-pyrowave-unknown-bitstream` |
-| F9 | Docs vs code | `docs/vibeshine-client-features.md` §0 asks for the rtpmap **and** the bitstream attribute. common-c accepts **either** (`isPyroWaveOfferedBySdp`, deliberate for bitstream-only `s=Amaterasu` hosts). The doc should say "either, with SCM_PYROWAVE". | `describe/*` |
+| F9 | Docs vs code | `docs/vibeshine-client-features.md` §0 asks for the rtpmap **and** the bitstream attribute. common-c accepts **either** (`isPyroWaveOfferedBySdp`, deliberate for bitstream-only `s=Amaterasu` hosts). Fixed in the doc on 2026-11-30 (now "rtpmap or bitstream attribute, with SCM_PYROWAVE"). | `describe/*` |
 | F10 | PW-4 compression | Qt parses `PyroWaveCompressionVersion` but never sets `pyrowaveCompression`. Android/iOS don't parse it. No host advertises it. | — |
 
 ## Vectors and tests

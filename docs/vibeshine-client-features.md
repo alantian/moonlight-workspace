@@ -55,7 +55,9 @@ Consequences:
    or SCM bits `0x01000000|0x04000000`. Upstream does not use those two bits yet, and
    Vibeshine always sets all four PyroWave bits together (`SCM_MASK_PYROWAVE`,
    `src/nvhttp.cpp:4121-4125`).
-2. RTSP DESCRIBE has `a=rtpmap:99 PYROWAVE/90000` **and** `a=x-ss-pyrowave.bitstream:<id>`
+2. RTSP DESCRIBE has `a=rtpmap:99 PYROWAVE/90000` **or** `a=x-ss-pyrowave.bitstream:<id>`,
+   with `SCM_PYROWAVE` set (common-c `isPyroWaveOfferedBySdp`; Vibeshine sends both, bitstream-only
+   hosts such as `s=Amaterasu` send just the attribute)
    (`src/rtsp.cpp:1842-1846`). A stock host sends `a=rtpmap:98 MPV/90000` for MPEG-2 instead.
 
 When you merge upstream common-c, renumber the *client-local* `VIDEO_FORMAT_PYROWAVE*`
