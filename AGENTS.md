@@ -108,6 +108,12 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/building.md` — how to verify compilation.
 
 ## Owner preferences (durable — keep here, not in machine-local memory)
+- **Coherence across clients is the point** (owner, 2026-11-29): most features are adaptations of
+  other forks; our value is integrating them consistently. When a feature or fix lands in one client
+  (Qt / Android / iOS), add backlog rows for the others or mark it n/a with a reason in
+  `docs/PARITY.md` (feature × client matrix — update it on every merge). Use the same gating,
+  defaults, wording and setting names across clients; reuse one design where platforms share code
+  (e.g. native Metal PyroWave for macOS + iOS). Reviews check cross-client consistency too.
 - Wants long autonomous multi-agent runs; don't block on questions with sensible defaults.
 - When you find a problem that's within scope, just fix it (and report what was fixed) rather than
   proposing the fix first. Ask only for real decisions (cost, publishing, upstream PRs, accounts).
