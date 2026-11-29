@@ -9,6 +9,7 @@ TOOLS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$TOOLS/lib/common.sh"
 T="$(mktempdir multidevbox)"
 trap 'rm -rf "$T"' EXIT
+mkdir "$T/tmp"; export TMPDIR="$T/tmp"  # tools' temp files/logs stay inside $T
 FAIL=0
 pass() { echo "PASS $*"; }
 fail() { echo "FAIL $*"; FAIL=$((FAIL + 1)); }
