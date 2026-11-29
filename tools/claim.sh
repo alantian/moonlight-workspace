@@ -1,84 +1,158 @@
 #!/usr/bin/env bash
-# Claim (or release) a docs/backlog.md item for this devbox, so several devboxes don't work on
-# the same item. Shared via the workspace repo on GitHub (ws_commit_push).
-#   tools/claim.sh [--force-takeover] <backlog-id>           # status -> "in-progress @<devbox> <UTC ISO>"
-#   tools/claim.sh [--force-takeover] <backlog-id> release   # status -> "todo"
-# Refuses (exit 1) when another devbox holds a claim younger than CLAIM_TTL_HOURS (72); stale
-# claims and feat/<id> branches already on origin that this devbox didn't push need
-# --force-takeover. Claiming your own item again refreshes the timestamp.
-# Devbox name: $MOONLIGHT_DEVBOX, else a hash of the hostname (tools/lib/common.sh devbox_name).
+# Claim (or release) a docs/backlog.md item so several machines don't work on the same item.
+# Stateless, no machine identity: the claim IS the branch feat/<id> on origin of every fork the
+# row's "repos" column names (CC = mine/moonlight-common-c, Qt = mine/moonlight-qt,
+# And = mine/moonlight-android).
+#   tools/claim.sh <backlog-id> [--force-takeover]   # claim
+#   tools/claim.sh <backlog-id> release              # give it back
+# Claim: per repo `git push --force-with-lease=refs/heads/feat/<id>: origin <origin/vibe sha>:
+# refs/heads/feat/<id>` = create-only (never overwrites; an empty lease means "must not exist";
+# a plain push would fast-forward an existing branch), so of several machines racing exactly
+# one wins. Multi-repo
+# items roll back the branches created here when a later repo refuses. Then the row becomes
+# "in-progress" with branch feat/<id>, shared via ws_commit_push as commit "backlog: claim <id>".
+# Stale claim = newest of (feat/<id> tip commit date, last "backlog: claim <id>" workspace commit)
+# older than CLAIM_TTL_HOURS (72) and the tip not merged into vibe. Only a stale claim can be
+# taken over, and only with --force-takeover: the old tip is kept as stale/<id>-<sha8> (if it has
+# own commits) and feat/<id> is reset to origin/vibe with --force-with-lease=<observed tip>.
+# Release: deletes feat/<id> (with lease) only where it has no commits beyond origin/vibe
+# (otherwise refuses, deleting nothing); row -> todo, branch column cleared.
+# Exit: 0 ok, 1 refused/failed, 2 usage.
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
-usage() { echo "usage: $0 [--force-takeover] <backlog-id> [release]" >&2; exit 2; }
-FORCE=0
-[[ "${1:-}" == --force-takeover ]] && { FORCE=1; shift; }
-ID="${1:-}"; ACTION="${2:-claim}"
+usage() { echo "usage: $0 <backlog-id> [release] [--force-takeover]" >&2; exit 2; }
+ID=""; ACTION=claim; FORCE=0
+for a in "$@"; do
+  case "$a" in
+    --force-takeover) FORCE=1 ;;
+    -*) usage ;;
+    *) if [[ -z "$ID" ]]; then ID="$a"; elif [[ "$a" == release && "$ACTION" == claim ]]; then ACTION=release; else usage; fi ;;
+  esac
+done
 [[ "$ID" =~ ^[a-z0-9][a-z0-9-]{1,48}$ ]] || usage
-[[ "$ACTION" == claim || "$ACTION" == release ]] || usage
-[[ "${3:-}" == --force-takeover ]] && FORCE=1
-ME="$(devbox_name)" || exit 2
 TTL=$(( ${CLAIM_TTL_HOURS:-72} * 3600 ))
 BACKLOG=docs/backlog.md
+FEAT="feat/$ID"
 cd "$WS_ROOT" || exit 1
 BR="$(git symbolic-ref -q --short HEAD)" || die "workspace is on a detached HEAD"
 
 # 1. Start from the latest shared state.
 git pull -q --rebase --autostash origin "$BR" || die "could not update the workspace from origin/$BR"
-
-# 2. Current status of the row (column 4 of "| id | repos | source | status | branch | notes |").
-status_of() { awk -F'|' -v id="$1" '{ f=$2; gsub(/^ +| +$/, "", f) } f == id { s=$5; gsub(/^ +| +$/, "", s); print s; exit }' "$BACKLOG"; }
-STATUS="$(status_of "$ID")"
 grep -qE "^\| $ID \|" "$BACKLOG" || die "no row '$ID' in $BACKLOG"
-HOLDER=""; AGE=-1
+# field N of "| id | repos | source | status | branch | notes |" (awk -F'|' numbering: id = 2)
+field() { awk -F'|' -v id="$ID" -v n="$1" '{ f=$2; gsub(/^ +| +$/, "", f) } f == id { s=$n; gsub(/^ +| +$/, "", s); print s; exit }' "$BACKLOG"; }
+STATUS="$(field 5)"
+REPOS=()
+for tok in $(field 3 | grep -oE 'CC|Qt|And'); do
+  case "$tok" in CC) r=mine/moonlight-common-c ;; Qt) r=mine/moonlight-qt ;; And) r=mine/moonlight-android ;; esac
+  case " ${REPOS[*]+${REPOS[*]}} " in *" $r "*) ;; *) REPOS+=("$r") ;; esac
+done
+[[ ${#REPOS[@]} -gt 0 ]] || die "row '$ID' names no repo (CC/Qt/And) in its repos column"
+for r in "${REPOS[@]}"; do
+  git -C "$r" remote get-url origin >/dev/null 2>&1 || die "$r: no clone with an origin remote (run tools/bootstrap.sh)"
+done
 case "$STATUS" in
-  in-progress\ @*)
-    HOLDER="$(echo "$STATUS" | awk '{ sub(/^@/, "", $2); print $2 }')"
-    WHEN="$(echo "$STATUS" | awk '{ print $3 }')"
-    if E="$(iso_utc_to_epoch "$WHEN")"; then AGE=$(( $(date +%s) - E )); fi ;;
-  in-progress*) HOLDER="(unknown)" ;;  # legacy claim without devbox/date: treat as stale
+  done*|rejected*) echo "refused: $ID is already '$STATUS'." >&2; exit 1 ;;
 esac
 
-if [[ -n "$HOLDER" && "$HOLDER" != "$ME" ]]; then
-  if [[ $AGE -ge 0 && $AGE -lt $TTL ]]; then
-    echo "refused: $ID is claimed by $HOLDER since $WHEN ($((AGE / 3600)) h ago, < $((TTL / 3600)) h)." >&2; exit 1
+remote_sha() { git -C "$1" ls-remote origin "refs/heads/$2" | cut -f1; }
+fetch_vibe() { git -C "$1" fetch -q origin "+refs/heads/vibe:refs/remotes/origin/vibe" && git -C "$1" rev-parse -q --verify refs/remotes/origin/vibe; }
+fetch_feat() { git -C "$1" fetch -q origin "+refs/heads/$FEAT:refs/remotes/origin/$FEAT"; }
+# Merged = reachable from origin/vibe but not on its first-parent line (merge-feature merges
+# with --no-ff, so a merged tip is a second parent; a fresh, empty claim sits on the mainline).
+merged() { git -C "$1" merge-base --is-ancestor "$2" refs/remotes/origin/vibe &&
+           ! git -C "$1" rev-list --first-parent refs/remotes/origin/vibe | grep -qx "$2"; }
+claim_epoch() { git log -1 --format=%ct -E --grep="^backlog: claim $ID( |\$)" 2>/dev/null; }
+
+# set_row <status> <branch>: rewrite the status + branch cells of the row (inode kept).
+set_row() {
+  local tmp; tmp="$(mktemp "${TMPDIR:-/tmp}/claim.XXXXXX")" || return 1
+  awk -F'|' -v OFS='|' -v id="$ID" -v st="$1" -v b="$2" \
+    '{ f=$2; gsub(/^ +| +$/, "", f) } f == id && NF >= 7 { $5 = " " st " "; $6 = (b == "" ? " " : " " b " ") } { print }' \
+    "$BACKLOG" > "$tmp" && cat "$tmp" > "$BACKLOG"; rm -f "$tmp"
+  [[ "$(field 5)" == "$1" && "$(field 6)" == "$2" ]]
+}
+# share <message>: commit the row (an empty commit when unchanged, so a takeover still records
+# its time) and push it with ws_commit_push.
+share() {
+  if git diff --quiet -- "$BACKLOG" && git diff --cached --quiet -- "$BACKLOG"; then
+    local c; c="$(git commit-tree "HEAD^{tree}" -p HEAD -m "$1")" && git update-ref "refs/heads/$BR" "$c" || return 1
   fi
-  if (( ! FORCE )); then
-    echo "refused: $ID has a stale claim ('$STATUS'); re-run with --force-takeover to take it over." >&2; exit 1
-  fi
-  echo ">> taking over stale claim of $ID from $HOLDER"
-fi
+  ws_commit_push "$1" "$BACKLOG"; local rc=$?
+  if [[ $rc -ne 0 && "$(git log -1 --format=%s)" == "$1" ]]; then git reset -q --keep HEAD~1; fi
+  return $rc
+}
 
 if [[ "$ACTION" == release ]]; then
-  [[ -z "$HOLDER" ]] && { echo "$ID is not claimed (status: $STATUS); nothing to release."; exit 0; }
-  NEW=todo; MSG="backlog: release $ID ($ME)"
-else
-  case "$STATUS" in
-    done*|rejected*) echo "refused: $ID is already '$STATUS'." >&2; exit 1 ;;
-  esac
-  # 3. feat/<id> already on origin, not pushed from here (no local branch containing it)?
-  if [[ "$HOLDER" != "$ME" ]]; then
-    for r in mine/moonlight-common-c mine/moonlight-qt mine/moonlight-android; do
-      [[ -d "$r/.git" ]] || continue
-      sha="$(git -C "$r" ls-remote origin "refs/heads/feat/$ID" 2>/dev/null | cut -f1)"
-      [[ -n "$sha" ]] || continue
-      if git -C "$r" rev-parse -q --verify "refs/heads/feat/$ID" >/dev/null &&
-         git -C "$r" merge-base --is-ancestor "$sha" "refs/heads/feat/$ID" 2>/dev/null; then continue; fi
-      if (( FORCE )); then echo ">> $r: origin/feat/$ID exists (pushed elsewhere); taking over (fetch and build on it, never force-push)"
-      else echo "refused: $r already has origin/feat/$ID ($sha) pushed by another devbox; use --force-takeover to continue that work." >&2; exit 1; fi
-    done
-  fi
-  NEW="in-progress @$ME $(iso_utc_now)"; MSG="backlog: claim $ID ($ME)"
+  DEL=(); REFUSE=0
+  for r in "${REPOS[@]}"; do
+    fetch_vibe "$r" >/dev/null || die "$r: cannot fetch origin/vibe"
+    tip="$(remote_sha "$r" "$FEAT")"; [[ -n "$tip" ]] || continue
+    fetch_feat "$r" || die "$r: cannot fetch $FEAT"
+    n="$(git -C "$r" rev-list --count "refs/remotes/origin/vibe..$tip")"
+    if [[ "$n" -gt 0 ]]; then
+      echo "refused: $r origin/$FEAT has $n commit(s) beyond origin/vibe; merge it (tools/merge-feature.sh) or delete it by hand." >&2; REFUSE=1
+    else DEL+=("$r $tip"); fi
+  done
+  (( REFUSE )) && exit 1
+  for e in ${DEL[@]+"${DEL[@]}"}; do
+    r="${e%% *}"; tip="${e#* }"
+    git -C "$r" push -q --force-with-lease="refs/heads/$FEAT:$tip" origin ":refs/heads/$FEAT" ||
+      { echo "refused: $r origin/$FEAT moved while releasing; re-run." >&2; exit 1; }
+    git -C "$r" update-ref -d "refs/remotes/origin/$FEAT" 2>/dev/null
+    echo ">> $r: deleted origin/$FEAT"
+  done
+  case "$STATUS" in in-progress*) ;; *) [[ ${#DEL[@]} -eq 0 ]] && { echo "$ID is not claimed (status: $STATUS); nothing to release."; exit 0; } ;; esac
+  set_row todo "" || die "failed to update the $ID row"
+  share "backlog: release $ID" || { echo "!! branches deleted, but sharing the backlog row failed; run tools/ws-commit.sh by hand" >&2; exit 1; }
+  echo "$ID: todo"; exit 0
 fi
 
-# 4. Rewrite only the status column of that row, then share it.
-sed_inplace -E "s/^\| $ID \| ([^|]*) \| ([^|]*) \| [^|]* \| /| $ID | \1 | \2 | $NEW | /" "$BACKLOG"
-[[ "$(status_of "$ID")" == "$NEW" ]] || die "failed to update the $ID row"
-ws_commit_push "$MSG" "$BACKLOG"; rc=$?
-if [[ $rc -eq 3 ]]; then
-  # Lost a race on the same row: drop our claim commit, take theirs, report.
-  if [[ "$(git log -1 --format=%s)" == "$MSG" ]]; then git reset -q --keep HEAD~1; fi
-  git pull -q --rebase --autostash origin "$BR"
-  echo "refused: lost the race for $ID; it is now '$(status_of "$ID")'." >&2; exit 1
-fi
-[[ $rc -eq 0 ]] || exit 1
-echo "$ID: $NEW"
+# 2. Claim: create feat/<id> in every repo (atomic per repo), roll back on partial failure.
+DONE=()  # "<repo> <old sha or -> <new sha>"
+rollback() {
+  local e r old new
+  for e in ${DONE[@]+"${DONE[@]}"}; do
+    r="${e%% *}"; old="${e#* }"; new="${old#* }"; old="${old%% *}"
+    if [[ "$old" == - ]]; then git -C "$r" push -q --force-with-lease="refs/heads/$FEAT:$new" origin ":refs/heads/$FEAT"
+    else git -C "$r" push -q --force-with-lease="refs/heads/$FEAT:$new" origin "$old:refs/heads/$FEAT"; fi ||
+      echo "!! rollback of $r origin/$FEAT failed; check it by hand" >&2
+  done
+}
+refuse() { echo "refused: $*" >&2; rollback; exit 1; }
+TAKEOVER=0; NOW="$(date +%s)"
+for r in "${REPOS[@]}"; do
+  base="$(fetch_vibe "$r")" || refuse "$r: cannot fetch origin/vibe"
+  # Create-only: a plain push would also "succeed" onto an existing branch (same sha = up to
+  # date, or a fast-forward); a lease with an empty expected value makes the server refuse unless
+  # the ref does not exist yet. Count it only if the ref was created ("*" in --porcelain).
+  if git -C "$r" push --porcelain --force-with-lease="refs/heads/$FEAT:" origin "$base:refs/heads/$FEAT" 2>/dev/null |
+       grep -q "^\*	"; then
+    DONE+=("$r - $base"); continue
+  fi
+  tip="$(remote_sha "$r" "$FEAT")"
+  [[ -n "$tip" ]] || refuse "$r: could not push $FEAT (auth/network?)"
+  fetch_feat "$r" || refuse "$r: cannot fetch $FEAT"
+  merged "$r" "$tip" && refuse "$r: $FEAT ($tip) is already merged into vibe; mark the row done (or delete the branch)."
+  last="$(git -C "$r" log -1 --format=%ct "$tip")"; c="$(claim_epoch)"
+  [[ -n "$c" && "$c" -gt "$last" ]] && last="$c"
+  age=$(( NOW - last ))
+  if [[ $age -lt $TTL ]]; then
+    refuse "$ID is already claimed: $r has origin/$FEAT (last activity $((age / 3600)) h ago, < $((TTL / 3600)) h)."
+  fi
+  (( FORCE )) || refuse "$ID has a stale claim ($r origin/$FEAT, last activity $((age / 3600)) h ago); re-run with --force-takeover to take it over."
+  if [[ -n "$(git -C "$r" rev-list -1 "$base..$tip")" ]]; then
+    git -C "$r" push -q origin "$tip:refs/heads/stale/$ID-$(printf '%.8s' "$tip")" 2>/dev/null &&
+      echo ">> $r: kept the stale work as origin/stale/$ID-$(printf '%.8s' "$tip")"
+  fi
+  git -C "$r" push -q --force-with-lease="refs/heads/$FEAT:$tip" origin "$base:refs/heads/$FEAT" ||
+    refuse "$r: lost the race taking over $FEAT."
+  echo ">> $r: took over stale origin/$FEAT (was $tip, now origin/vibe)"
+  DONE+=("$r $tip $base"); TAKEOVER=1
+done
+
+# 3. Record it in the backlog row and share it.
+MSG="backlog: claim $ID"; (( TAKEOVER )) && MSG="$MSG (takeover)"
+set_row in-progress "$FEAT" || refuse "failed to update the $ID row"
+share "$MSG" || { git checkout -q -- "$BACKLOG" 2>/dev/null; refuse "could not share the claim of $ID (workspace push failed); branches rolled back."; }
+echo "$ID: in-progress on $FEAT (${REPOS[*]})"

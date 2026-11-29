@@ -39,11 +39,6 @@ set -e
 if [[ $rc -eq 124 || $rc -eq 143 ]]; then pass "run_with_timeout expires ($rc)"; else fail "run_with_timeout rc=$rc"; fi
 set +e; run_with_timeout 10 sh -c 'exit 7'; rc=$?; set -e
 eq "run_with_timeout passes status" "$rc" 7
-n="$(MOONLIGHT_DEVBOX='' devbox_name)"; if [[ "$n" =~ ^box-[0-9a-f]{6}$ ]]; then pass "devbox_name hashed ($n)"; else fail "devbox_name '$n'"; fi
-eq "devbox_name override" "$(MOONLIGHT_DEVBOX=mac-1 devbox_name)" mac-1
-eq "iso_utc_to_epoch" "$(iso_utc_to_epoch 2000-02-29T23:59:59Z)" 951868799
-eq "iso_utc_to_epoch roundtrip" "$(iso_utc_to_epoch "$(iso_utc_now)")" "$(date +%s)"
-if iso_utc_to_epoch 2026-11-29 >/dev/null; then fail "iso_utc_to_epoch accepts junk"; else pass "iso_utc_to_epoch rejects junk"; fi
 empty=(); cnt() { echo $#; }; eq "empty array under set -u" "$(cnt ${empty[@]+"${empty[@]}"})" 0
 rm -rf "$D"
 

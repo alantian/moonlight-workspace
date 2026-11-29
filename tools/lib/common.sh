@@ -105,51 +105,13 @@ sync_submodules() {
 
 # ---------------------------------------------------------------------------------------------
 # Multiple devboxes (see docs/SETUP.md "Multiple devboxes"): several machines share the same
-# GitHub repos; shared state lives only on GitHub, everything else is machine-local.
-
-# sha256 of stdin as lowercase hex.
-sha256_hex() {
-    if have sha256sum; then sha256sum | cut -d' ' -f1
-    elif have shasum; then shasum -a 256 | cut -d' ' -f1
-    else openssl dgst -sha256 | sed 's/^.* //'; fi
-}
-
-# Short, publishable name of this machine: $MOONLIGHT_DEVBOX if set (letters, digits, . _ -),
-# else "box-" + first 6 hex of sha256(hostname) — never the raw hostname.
-devbox_name() {
-    if [ -n "${MOONLIGHT_DEVBOX:-}" ]; then
-        case "$MOONLIGHT_DEVBOX" in
-            *[!A-Za-z0-9._-]*) die "MOONLIGHT_DEVBOX='$MOONLIGHT_DEVBOX': use only letters, digits, . _ -" ;;
-        esac
-        printf '%s\n' "$MOONLIGHT_DEVBOX"; return
-    fi
-    local h
-    h="$(hostname 2>/dev/null || uname -n)"
-    printf 'box-%s\n' "$(printf '%s' "$h" | sha256_hex | cut -c1-6)"
-}
-
-# UTC timestamp "YYYY-MM-DDTHH:MM:SSZ" and its inverse (pure arithmetic: no GNU/BSD date
-# parsing differences). iso_utc_to_epoch prints nothing and fails on malformed input.
-iso_utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
-iso_utc_to_epoch() {
-    case "$1" in
-        [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z) ;;
-        *) return 1 ;;
-    esac
-    local y=$((10#${1:0:4})) m=$((10#${1:5:2})) d=$((10#${1:8:2}))
-    local H=$((10#${1:11:2})) M=$((10#${1:14:2})) S=$((10#${1:17:2})) era yoe doy doe
-    # days_from_civil (H. Hinnant)
-    [ "$m" -le 2 ] && y=$((y - 1))
-    era=$((y / 400)); yoe=$((y - era * 400))
-    if [ "$m" -gt 2 ]; then doy=$(((153 * (m - 3) + 2) / 5 + d - 1)); else doy=$(((153 * (m + 9) + 2) / 5 + d - 1)); fi
-    doe=$((yoe * 365 + yoe / 4 - yoe / 100 + doy))
-    echo $(((era * 146097 + doe - 719468) * 86400 + H * 3600 + M * 60 + S))
-}
+# GitHub repos. Stateless: no machine identity anywhere; shared state lives only in git on GitHub
+# (workspace repo, feat/<id> claim branches), everything else is machine-local.
 
 # ws_commit_push "<message>" <paths...>
 # Commit only <paths> in the workspace repo ($WS_REPO, default $WS_ROOT) on the current branch,
-# then `git pull --rebase --autostash` + push, retrying up to 5 times with backoff when another
-# devbox pushed in between. Never force-pushes. Returns 0 on success (also when there was
+# then `git pull --rebase --autostash` + push, retrying up to 5 times with backoff when someone
+# else pushed in between. Never force-pushes. Returns 0 on success (also when there was
 # nothing to commit or push), 3 on a real rebase conflict (rebase aborted, the local commit is
 # kept unpushed), 1 on other failures.
 ws_commit_push() {
@@ -166,7 +128,7 @@ ws_commit_push() {
             if [ -d "$(git -C "$repo" rev-parse --absolute-git-dir)/rebase-merge" ] ||
                [ -d "$(git -C "$repo" rev-parse --absolute-git-dir)/rebase-apply" ]; then
                 git -C "$repo" rebase --abort >/dev/null 2>&1
-                echo "!! ws_commit_push: conflict rebasing onto origin/$br (another devbox changed the same lines)." >&2
+                echo "!! ws_commit_push: conflict rebasing onto origin/$br (someone else changed the same lines)." >&2
                 echo "!! Rebase aborted; your commit is kept locally, unpushed. Resolve with:" >&2
                 echo "!!   git -C $repo pull --rebase origin $br   # fix conflicts, then: git push origin $br" >&2
                 return 3
