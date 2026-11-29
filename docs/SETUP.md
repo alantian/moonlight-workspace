@@ -71,26 +71,34 @@ current directory, so it works from any clone path. See [WORKFLOW.md](WORKFLOW.m
 The workspace may be cloned on several machines at once (this Linux box, several Macs), all
 pushing to the same GitHub repos. Rules (also in `AGENTS.md`):
 
-- **Name each devbox** (optional, recommended): put `export MOONLIGHT_DEVBOX=mac-studio` (letters,
-  digits, `.`, `_`, `-`) in your shell profile. Without it, tools use `box-` + the first 6 hex of
-  sha256(hostname) — the raw hostname is never written into the repo. Check with
-  `bash -c '. tools/lib/common.sh; devbox_name'`.
+- **Stateless — nothing to configure per machine**: no devbox names or ids; everything is derived
+  from git/GitHub state.
 - **Shared state lives only on GitHub**: the workspace repo (docs, backlog, tools) and the
-  `alantian/*` forks. **Machine-local, never shared**: `.sync-state/`, `build/`, `worktrees/`,
+  `alantian/*` forks (incl. `feat/<id>` claim branches). **Machine-local, never shared**: `build/`, `worktrees/`,
   `mine/`/`ref-repos/` working state, `tools/qt|jdk`, Claude memory.
-- **Claim before working**: `tools/claim.sh <backlog-id>` sets the row to
-  `in-progress @<devbox> <UTC time>` and pushes it; it refuses items another devbox claimed less
-  than 72 h ago, and items whose `feat/<id>` is already on origin from elsewhere (stale claims /
-  branches: `--force-takeover`). `tools/claim.sh <id> release` puts it back to `todo`.
+- **Claim before working**: `tools/claim.sh <backlog-id>` creates `feat/<id>` at `origin/vibe` on
+  origin of every repo the backlog row lists, with a create-only push
+  (`--force-with-lease=refs/heads/feat/<id>:` — never overwrites; a plain push would
+  fast-forward an existing branch). If the branch already exists the item is taken (exit 1);
+  of two machines racing, exactly one wins; multi-repo items roll back on partial failure. Then
+  the row becomes `in-progress` with the branch column set (pushed as commit
+  `backlog: claim <id>`). Work starts from `origin/feat/<id>`.
+- **Stale claims**: newest of (`feat/<id>` tip commit date, last `backlog: claim <id>` commit)
+  older than 72 h (`CLAIM_TTL_HOURS`) and not merged into `vibe` → `tools/claim.sh <id>
+  --force-takeover` keeps the old tip as `stale/<id>-<sha8>` and resets `feat/<id>` to
+  `origin/vibe` (`--force-with-lease` against the observed sha).
+- `tools/claim.sh <id> release` deletes `feat/<id>` only if it has no commits beyond
+  `origin/vibe` (otherwise refuses) and puts the row back to `todo`.
 - **Workspace commits** go through `tools/ws-commit.sh "<msg>" <paths...>` (`ws_commit_push` in
   `tools/lib/common.sh`): commits only those paths, `git pull --rebase`, pushes, retries up to 5
   times; exit 3 = a real conflict (rebase aborted, commit kept locally — resolve by hand).
 - **Merges serialize through non-fast-forward rejection + retry**: `tools/merge-feature.sh`
-  fast-forwards to `origin/vibe`, builds, pushes; if another devbox pushed first it merges
+  fast-forwards to `origin/vibe`, builds, pushes; if someone else pushed first it merges
   `origin/vibe` (no rebase), rebuilds and retries (max 3). **Never force-push `vibe`/`master`.**
-- `worktrees/<…>` and `feat/<id>` branches are per task: one devbox per item (the claim).
-- Sync reports are per devbox (`docs/sync-log/<date>-<devbox>.md`); each box's `.sync-state/`
-  remembers what *it* last saw.
+- `tools/sync-refs.sh` keeps no state: it reports what this run's fetch brought in, upstream
+  commits not yet in `vibe`, and commits since the last-reviewed shas in
+  `docs/vibeshine-client-features.md` / `docs/forks-*.md` (stdout + `build/sync-report.md`,
+  ignored). Triage updates those shas — the only persisted "what was reviewed" state.
 - Self-test (temporary bare remotes under `$TMPDIR`, never GitHub): `tools/tests/multi-devbox.sh`.
 
 ## Notes

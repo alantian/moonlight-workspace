@@ -33,9 +33,9 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `ref-repos/libs/*` | libraries (pyrowave) | no |
 | `repos.tsv` | **manifest of every repo** (path, url, role, notes). Add new refs here. | yes |
 | `tools/bootstrap.sh` | recreate `mine/` + `ref-repos/` on a fresh machine | yes |
-| `tools/sync-refs.sh` | clone-missing + fetch all + write `docs/sync-log/<date>-<devbox>.md` | yes |
-| `tools/merge-feature.sh` | merge reviewed `feat/*` into `vibe`, build, push only if green (retries if another devbox pushed) | yes |
-| `tools/claim.sh`, `tools/ws-commit.sh` | claim/release a backlog item for this devbox / commit+push workspace paths safely | yes |
+| `tools/sync-refs.sh` | clone-missing + fetch all + report what's new (stdout + `build/sync-report.md`, stateless) | yes |
+| `tools/merge-feature.sh` | merge reviewed `feat/*` into `vibe`, build, push only if green (retries if someone else pushed) | yes |
+| `tools/claim.sh`, `tools/ws-commit.sh` | claim/release a backlog item (creates/deletes `feat/<id>` on origin) / commit+push workspace paths safely | yes |
 | `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
 | `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
 | `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |
@@ -105,7 +105,6 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/upstreamable.md` — fixes kept PR-ready for upstream (`upstream-fix/*` branches).
 - `docs/backlog.md` — feature backlog & status per repo (source of truth for "what's done").
 - `docs/building.md` — how to verify compilation.
-- `docs/sync-log/` — dated per-devbox reports of what changed upstream.
 
 ## Owner preferences (durable — keep here, not in machine-local memory)
 - Wants long autonomous multi-agent runs; don't block on questions with sensible defaults.
@@ -117,15 +116,20 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   check with `gh run list -R alantian/moonlight-qt`). Android has no CI (local build only).
 
 ## Multiple devboxes (several machines push to the same repos — details in docs/SETUP.md)
-- Shared state lives **only on GitHub** (workspace repo + `alantian/*`). Machine-local state —
-  `.sync-state/`, `build/`, `worktrees/`, Claude memory — is never shared or committed.
-- **Claim before working**: `tools/claim.sh <backlog-id>` (refuses items held by another devbox
-  < 72 h; `release` when done/abandoned). Don't work on rows `in-progress @<other devbox>`.
+- **Stateless, no machine identity**: shared state lives only in git on GitHub (workspace repo,
+  `alantian/*` branches). Machine-local state — `build/` (incl. `build/sync-report.md`),
+  `worktrees/`, Claude memory — is never shared or committed.
+- **Claim before working**: `tools/claim.sh <backlog-id>` creates `feat/<id>` from `origin/vibe`
+  on origin of each repo in the row (create-only push: if it exists, the item is taken) and sets
+  the row `in-progress`. Start work from that `origin/feat/<id>`. Stale (tip and last claim
+  commit > 72 h old, not merged): `--force-takeover`. `release` deletes the branch only if it has
+  no commits beyond `origin/vibe`.
+- "What was reviewed" is persisted only as the last-reviewed shas in
+  `docs/vibeshine-client-features.md` / `docs/forks-*.md`; triage must update them.
 - Workspace commits: `tools/ws-commit.sh "<msg>" <paths...>` (only those paths; pull --rebase + push, retried).
 - Merges into `vibe` serialize through non-fast-forward rejection + retry (`tools/merge-feature.sh`:
   merge `origin/vibe`, rebuild, push again). **Never force-push `vibe` or `master`.**
-- `worktrees/` and `feat/<id>` branches are per task (one devbox per claimed item).
-- Devbox name: `$MOONLIGHT_DEVBOX`, else a hash of the hostname — never commit raw hostnames.
+- `worktrees/` are per task; one claimant per `feat/<id>`.
 
 ## Rules
 - This repo is meant to be publishable: never commit personal debug artifacts (owner logs,

@@ -193,7 +193,7 @@ All tracked common-c forks are unchanged since the survey (origin branch tip = r
 Nonary master `0577df8`; ClassicOldSong master `c999436`; jlobue10 pyrowave `45bc817`; karsyboy master `3264a53`;
 qiin2333 mic `45c997f`; MoonCastDev mooncast-android `f71557e`; andygrundman andyg.xbox-oct-2026 `8d665ce`.
 (Several local clones have a different checked-out HEAD, e.g. upstream commits; compare against `origin/<branch>`.)
-The "new commits" lines for MoonCastDev/qiin2333 in `docs/sync-log/2026-11-29.md` are upstream commits seen through a moved local HEAD, not fork work.
+The "new commits" lines for MoonCastDev/qiin2333 in the 2026-11-29 sync report were upstream commits seen through a moved local HEAD, not fork work.
 
 Note for client ports: upstream **Sunshine** sends control packet **0x5504 = set player indicator LEDs**
 (`ref-repos/servers/sunshine/src/stream.cpp:72`); MoreOrLessSoftware's common-c/Android (`423694dd`) consume it.
