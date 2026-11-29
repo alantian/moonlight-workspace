@@ -23,5 +23,5 @@ for r in common-c qt android; do
   echo "Top authors: $(git -C "$d" log --format=%an $R | sort | uniq -c | sort -rn | head -6 | awk '{c=$1; $1=""; sub(/^ /,""); printf "%s (%s), ", $0, c}' | sed 's/, $//')"
   echo
 done
-} > docs/INTEGRATED.md
+} | write_atomic docs/INTEGRATED.md  # interrupted run keeps the old file intact
 echo "wrote docs/INTEGRATED.md"

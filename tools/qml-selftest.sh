@@ -42,6 +42,7 @@ set +e
 if [[ "$MODE" == native ]]; then
     # Fresh HOME so the test never reads/writes the user's real Moonlight settings.
     FAKEHOME="$(mktempdir qmltest)"
+    trap 'rm -rf "$FAKEHOME"' EXIT   # also when interrupted
     HOME="$FAKEHOME" QT_QPA_PLATFORM=offscreen MOONLIGHT_QML_SELFTEST=1 \
         run_with_timeout "$TIMEOUT" "$BIN" 2>"$LOG"
     RC=$?

@@ -16,6 +16,8 @@
 #                   (override CI's version), UNIVERSAL=1 (macOS x86_64+arm64 like CI; default
 #                   host arch only), DEPLOY=1 (macOS: run macdeployqt on the bundle)
 # Output: build/qt-<checkout-name>/app/moonlight (Linux) or .../app/Moonlight.app (macOS).
+# Re-run safe: make/qmake resume an interrupted build (CLEAN=1 for a from-scratch one); the
+# aqtinstall Qt and the macOS prebuilt deps count as installed only via a success stamp.
 set -euo pipefail
 
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
@@ -88,7 +90,9 @@ find_qt_macos() {
     local ver prefix venv
     ver="${QT_VERSION:-$(ci_qt_version)}"
     prefix="$WS_TOOLS/qt/$ver/macos"
-    if [[ ! -x "$prefix/bin/qmake" ]]; then
+    # .workspace-complete is written only after a successful install: an interrupted aqt run can
+    # leave bin/qmake without the rest of Qt, so qmake alone does not prove a complete install.
+    if [[ ! -x "$prefix/bin/qmake" || ! -f "$prefix/.workspace-complete" ]]; then
         have python3 || die "python3 is required to install Qt via aqtinstall"
         venv="$WS_TOOLS/qt/.venv"
         if [[ ! -x "$venv/bin/aqt" ]]; then
@@ -100,6 +104,7 @@ find_qt_macos() {
         echo ">> installing Qt $ver (mac desktop clang_64) into $WS_TOOLS/qt" >&2
         "$venv/bin/aqt" install-qt mac desktop "$ver" clang_64 -O "$WS_TOOLS/qt" >&2
         [[ -x "$prefix/bin/qmake" ]] || die "Qt install finished but $prefix/bin/qmake is missing"
+        touch "$prefix/.workspace-complete"
     fi
     echo "$prefix"
 }
@@ -110,6 +115,7 @@ ensure_mac_deps() {
     tag="$(sed -nE 's/^TAG[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$SRC/setup-deps.py" | head -1)"
     if [[ -d "$SRC/libs/mac" && -f "$stamp" && "$(cat "$stamp")" == "$tag" ]]; then return; fi
     echo ">> fetching prebuilt macOS dependencies ($tag) into $SRC/libs/mac"
+    rm -f "$stamp"   # written back only on success, so an interrupted fetch is redone
     ( cd "$SRC" && python3 setup-deps.py )
     echo "$tag" > "$stamp"
 }

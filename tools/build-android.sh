@@ -5,6 +5,7 @@
 # Env:   ANDROID_HOME (default: ~/Android/Sdk on Linux, ~/Library/Android/sdk on macOS, or the
 #        Homebrew android-commandlinetools prefix), JAVA_HOME (auto: JDK >= 17), JDK_DOWNLOAD=1
 #        (force a Temurin 21 download into tools/jdk/), CLEAN=1 (run 'clean' first), GRADLE_ARGS
+# Re-run safe: Gradle resumes interrupted builds; the JDK download is extracted atomically.
 set -euo pipefail
 
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
@@ -52,11 +53,15 @@ pick_jdk() {
     case "$OS" in macos) os=mac ;; *) os=linux ;; esac
     case "$(uname -m)" in arm64|aarch64) arch=aarch64 ;; *) arch=x64 ;; esac
     echo ">> downloading Temurin JDK 21 ($os/$arch) into $ROOT/tools/jdk" >&2
-    tmp="$(mktempdir jdk)"; mkdir -p "$ROOT/tools/jdk"
+    tmp="$(mktempdir jdk)"; mkdir -p "$ROOT/tools/jdk" "$tmp/x"
     curl -fsSL -o "$tmp/jdk.tar.gz" "https://api.adoptium.net/v3/binary/latest/21/ga/$os/$arch/jdk/hotspot/normal/eclipse"
-    tar -xzf "$tmp/jdk.tar.gz" -C "$ROOT/tools/jdk"; rm -rf "$tmp"
+    # extract to a temp dir, then move into place: an interrupted download/extract never leaves a
+    # half JDK under tools/jdk (re-run just downloads again)
+    tar -xzf "$tmp/jdk.tar.gz" -C "$tmp/x"
     # shellcheck disable=SC2012
-    top="$(cd "$ROOT/tools/jdk" && ls -d jdk-21* | sort | tail -1)"
+    top="$(cd "$tmp/x" && ls -d jdk-21* | sort | tail -1)"
+    [[ -n "$top" ]] || die "unexpected JDK archive layout"
+    rm -rf "${ROOT:?}/tools/jdk/$top"; mv "$tmp/x/$top" "$ROOT/tools/jdk/$top"; rm -rf "$tmp"
     # macOS tarballs are bundles: jdk-21.x/Contents/Home
     [[ -d "$ROOT/tools/jdk/$top/Contents/Home" ]] && top="$top/Contents/Home"
     ln -sfn "$top" "$ROOT/tools/jdk/current"
