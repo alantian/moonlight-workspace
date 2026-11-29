@@ -54,7 +54,8 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 - Builds are incremental (build dir is kept). Use `CLEAN=1` after switching branches if anything looks stale.
 - After a successful build, `tools/qml-selftest.sh <build dir>` runs the binary in the container with
   `MOONLIGHT_QML_SELFTEST=1 QT_QPA_PLATFORM=offscreen` (compiles every `qrc:/gui/*.qml`, instantiates
-  SettingsView standalone and inside main.qml; no network). `RESULT : OK` requires it to pass
+  SettingsView standalone and inside main.qml; no network) and the shared capability vectors
+  (`CapabilitySelfTest`, `docs/capability-spec.md`). `RESULT : OK` requires it to pass
   (`qmltest:` line in the summary). `SKIP_QML_SELFTEST=1` skips it; checkouts without the self-test
   (pre `feat/qt-debug-mode`) are skipped automatically. Output: `build/qt-<name>/qml-selftest.{txt,log}`.
   QML errors are runtime-only, so this is what catches a page that silently fails to load.
@@ -78,7 +79,9 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
   (Linux) or `/usr/libexec/java_home -v 17+` / Android Studio's JBR / Homebrew openjdk (macOS).
   Gradle 9.7.1 + AGP 9.4 build fine with the host JDK 17. `JDK_DOWNLOAD=1` downloads Temurin 21
   (linux/mac, x64/aarch64) into `tools/jdk/` (gitignored) and uses it.
-- Default task `assembleNonRootDebug` (flavor dimension `root`: `root`/`nonRoot`; build types debug/release).
+- Default task `assembleNonRootDebug` (flavor dimension `root`: `root`/`nonRoot`; build types debug/release),
+  plus `testNonRootDebugUnitTest` when the checkout has JVM unit tests (`app/src/test`: the shared
+  capability vectors, see `docs/capability-spec.md`).
   Pass other tasks as extra args, e.g. `tools/build-android.sh mine/moonlight-android assembleRootDebug`.
 - Writes `local.properties` (`sdk.dir=…`, gitignored upstream) into the checkout if missing.
 - Env: `CLEAN=1` (adds `clean`), `GRADLE_ARGS="--offline"` etc. Log: `build/android-<name>/build.log`.

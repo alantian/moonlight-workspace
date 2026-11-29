@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build a moonlight-android checkout (clone or git worktree) on the host (Linux or macOS).
 # Usage: tools/build-android.sh [path-to-moonlight-android] [gradle task...]
-#        default task: assembleNonRootDebug
+#        default tasks: assembleNonRootDebug, plus testNonRootDebugUnitTest when the checkout
+#        has JVM unit tests (app/src/test, e.g. the shared capability vectors)
 # Env:   ANDROID_HOME (default: ~/Android/Sdk on Linux, ~/Library/Android/sdk on macOS, or the
 #        Homebrew android-commandlinetools prefix), JAVA_HOME (auto: JDK >= 17), JDK_DOWNLOAD=1
 #        (force a Temurin 21 download into tools/jdk/), CLEAN=1 (run 'clean' first), GRADLE_ARGS
@@ -12,8 +13,12 @@ set -euo pipefail
 ROOT="$WS_ROOT"
 OS="$(os_name)"
 SRC="${1:-$ROOT/mine/moonlight-android}"; shift || true
-TASKS=("$@"); [[ ${#TASKS[@]} -eq 0 ]] && TASKS=(assembleNonRootDebug)
+TASKS=("$@")
 SRC="$(cd "$SRC" && pwd)"
+if [[ ${#TASKS[@]} -eq 0 ]]; then
+    TASKS=(assembleNonRootDebug)
+    if [[ -d "$SRC/app/src/test" ]]; then TASKS+=(testNonRootDebugUnitTest); fi
+fi
 refuse_ref_repo "$SRC"
 [[ -x "$SRC/gradlew" && -f "$SRC/app/build.gradle" ]] || die "$SRC is not a moonlight-android checkout"
 
