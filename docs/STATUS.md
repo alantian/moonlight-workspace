@@ -1,4 +1,4 @@
-# Status (updated 2026-11-29 ~10:35 JST)
+# Status (updated 2026-11-29 ~16:00 JST)
 
 All three `alantian/*` forks have a pushed `vibe` branch. Every merged feature was
 reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
@@ -43,6 +43,11 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 - DualSense haptic PCM on the voice coils (USB; port of Delos), rumble de-duplication (Moonlight X).
 - PyroWave follows a host-side resolution cap (Sunshine `max_stream_resolution`) — also on Qt.
 
+## Latest release
+- moonlight-qt `v6.2.0-vibe.3`: Vulkan deadlock fix (upstream bug, owner-verified on macOS), macOS PyroWave
+  (owner-verified), debug mode + log export, QML self-test, `scripts/install-macos.sh`.
+- moonlight-android `v12.2-vibe.1`, moonlight-common-c `vibe.1`.
+
 ## In flight / next
 - The `moonlight-catchup` workflow was exercised end to end (dry run + implement run: 3 items
   triaged from new fork/upstream commits, implemented, reviewed, merged).
@@ -53,6 +58,9 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
   common-c auto-enables capture timing on canary hosts — covered by tests, untested live.
 
 ## Needs the owner
+- Mac signing: Apple Developer ID ($99/yr, removes prompts + keeps permissions across updates) — optional.
+- Workspace repo is public-ready (audited, history cleaned); making it public is the owner's call.
+- Metal renderer HDR: owner reports SDR-like colours; needs a debug-mode HDR log to check.
 1. ~~Enable GitHub Actions~~ — done. moonlight-qt CI on vibe `c01602dd`: Windows (MSVC,
    Qt 6.12.1), macOS (Qt 6.11.3), AppImage, Steam Link all **green** (run 46207553817).
    Installers are downloadable as artifacts from the Actions page. Android CI mirrors upstream's
