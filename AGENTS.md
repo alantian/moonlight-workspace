@@ -4,7 +4,10 @@ This directory is the **workspace repo** `alantian/moonlight-workspace` (private
 only the *control plane*: agent notes, docs, the repo manifest, tools and Claude workflows.
 The actual code repos live inside it as **untracked nested clones** (`mine/`, `ref-repos/`,
 listed in `repos.tsv`) to build the owner's (GitHub: `alantian`) personal Moonlight clients.
-Fresh machine: `git clone git@github.com:alantian/moonlight-workspace.git && tools/bootstrap.sh`.
+Fresh machine (macOS or Linux): `git clone git@github.com:alantian/moonlight-workspace.git && tools/bootstrap.sh`,
+then `tools/doctor.sh` — step-by-step in **[docs/SETUP.md](docs/SETUP.md)**. Tools are host-independent
+(bash 3.2/BSD-safe, helpers in `tools/lib/common.sh`); Claude memory is machine-local, so
+durable notes belong in this file or `docs/`.
 Commit and push changes to notes/docs/tools here like any repo (branch `master`).
 
 ## Goals (in priority order)
@@ -33,7 +36,8 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `tools/sync-refs.sh` | clone-missing + fetch all + write `docs/sync-log/<date>.md` | yes |
 | `tools/merge-feature.sh` | merge reviewed `feat/*` into `vibe`, build, push only if green | yes |
 | `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
-| `tools/build-qt.sh`, `tools/build-android.sh` | containerised / SDK build checks | yes |
+| `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
+| `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |
 | `docs/` | research + plans (see below) | yes |
 | `build/` | build outputs (ignored) | — |
 

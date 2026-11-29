@@ -5,15 +5,36 @@ summary block ending in `RESULT : OK|FAILED` plus the artifact path.
 
 | Command | Default checkout | Output |
 |---|---|---|
-| `tools/build-qt.sh [path] [-- qmake args]` | `mine/moonlight-qt` | `build/qt-<basename>/app/moonlight` |
+| `tools/build-qt.sh [path] [-- qmake args]` | `mine/moonlight-qt` | Linux: `build/qt-<basename>/app/moonlight`; macOS: `build/qt-<basename>/app/Moonlight.app` |
 | `tools/build-android.sh [path] [gradle tasks…]` | `mine/moonlight-android` | `<path>/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk` |
 
 Both accept a plain clone or a `git worktree` checkout. Missing submodules get
 initialized automatically with `git submodule update --init --recursive`.
 
+New host setup: [SETUP.md](SETUP.md). `BUILD_MODE` selects how Qt is built: `container`
+(default on Linux) or `native` (default on macOS; also usable on Linux with system Qt 6 +
+pkg-config deps). Both write `<build dir>/.build-mode` so `tools/qml-selftest.sh` runs the
+self-test the same way.
+
+## moonlight-qt (macOS, native)
+
+Mirrors the fork's CI (`.github/workflows/build-win-mac.yml` + `scripts/generate-dmg.sh`):
+- Qt: the version from the workflow's macOS matrix entry (6.11.3 as of 2026-11), installed with
+  aqtinstall (same pinned source as CI) into `tools/qt/<ver>/macos` (gitignored; venv in
+  `tools/qt/.venv`). `QT_DIR=<prefix with bin/qmake>` uses an existing Qt instead (e.g.
+  `$(brew --prefix qt)`), `QT_VERSION=` overrides the version.
+- Deps: `python3 setup-deps.py` (prebuilt FFmpeg/SDL2/openssl/opus/MoltenVK… into
+  `<checkout>/libs/mac`), re-run only when its `TAG` changes (stamp `libs/mac/.workspace-deps-tag`).
+- `qmake <src>/moonlight-qt.pro CONFIG+=release QMAKE_APPLE_DEVICE_ARCHS=<host arch>` then
+  `make -j<ncpu> release`. `UNIVERSAL=1` → `"x86_64 arm64"` like CI. No LTO/dmg/signing (CI-only).
+- `DEPLOY=1` runs `macdeployqt … -qmldir=app/gui -appstore-compliant`. Without it the bundle
+  links Qt from `tools/qt` via rpath — fine for local runs.
+- QML self-test runs the bundle's binary directly (offscreen, throwaway `HOME`).
+- Needs Xcode command line tools (full Xcode recommended) and python3; `tools/doctor.sh` checks.
+
 ## moonlight-qt (Linux, Qt 6, containerized)
 
-The host has only Qt 5.15, so the build runs in a rootless podman container:
+The build runs in a rootless podman (or docker) container, independent of the host's Qt:
 `tools/containers/qt-linux/Containerfile` (Arch Linux: Qt 6 base/declarative/svg/wayland,
 FFmpeg, ffnvcodec, SDL2 (sdl2-compat) + SDL2_ttf, libplacebo, Vulkan headers/loader,
 glslang/shaderc/SPIRV-Tools (ready for PyroWave), libva, libvdpau, libdrm, opus,
@@ -24,7 +45,7 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 - The source is mounted **read-only** at its host path; the build dir is mounted at its
   host path (`build/qt-<basename-of-checkout>`, out-of-tree). For worktrees the
   repo's git common dir is also mounted read-only.
-- Runs `qmake6 <src>/moonlight-qt.pro CONFIG+=release` then `make -j$(nproc)`. Log: `build/qt-<name>/build.log`.
+- Runs `qmake6 <src>/moonlight-qt.pro CONFIG+=release` then `make -j<ncpu>`. Log: `build/qt-<name>/build.log`.
   Enabled features (qmake `Project MESSAGE:` lines) are listed in the summary; on upstream master
   that is FFmpeg, VAAPI (X11/Wayland/DRM), VDPAU, DRM + master hooks, EGL, libplacebo Vulkan, Wayland.
   CUDA is opt-in upstream: pass `-- CONFIG+=enable-cuda`.
@@ -39,12 +60,14 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 
 ## moonlight-android (host build)
 
-- SDK: `ANDROID_HOME` (default `~/Android/Sdk`). Reads `ndkVersion` and `compileSdk` from
+- SDK: `ANDROID_HOME` (default `~/Android/Sdk` on Linux, `~/Library/Android/sdk` or the Homebrew
+  `android-commandlinetools` prefix on macOS). Reads `ndkVersion` and `compileSdk` from
   `app/build.gradle` and installs missing `ndk;<ver>` / `platforms;android-<n>` via `sdkmanager`
   (licenses auto-accepted). Native code uses ndk-build, so no SDK CMake is needed.
-- JDK: uses `$JAVA_HOME`, else `tools/jdk/current`, else system `java-21`/`java-17`-openjdk.
+- JDK (≥ 17): uses `$JAVA_HOME`, else `tools/jdk/current`, else system `java-21`/`java-17`-openjdk
+  (Linux) or `/usr/libexec/java_home -v 17+` / Android Studio's JBR / Homebrew openjdk (macOS).
   Gradle 9.7.1 + AGP 9.4 build fine with the host JDK 17. `JDK_DOWNLOAD=1` downloads Temurin 21
-  into `tools/jdk/` (gitignored) and uses it.
+  (linux/mac, x64/aarch64) into `tools/jdk/` (gitignored) and uses it.
 - Default task `assembleNonRootDebug` (flavor dimension `root`: `root`/`nonRoot`; build types debug/release).
   Pass other tasks as extra args, e.g. `tools/build-android.sh mine/moonlight-android assembleRootDebug`.
 - Writes `local.properties` (`sdk.dir=…`, gitignored upstream) into the checkout if missing.
