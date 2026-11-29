@@ -1,4 +1,4 @@
-# Status (updated 2026-11-29 ~04:40 JST)
+# Status (updated 2026-11-29 ~10:35 JST)
 
 All three `alantian/*` forks have a pushed `vibe` branch. Every merged feature was
 reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
@@ -60,7 +60,8 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 2. Live testing against your Vibeshine host: PyroWave (Qt Linux Vulkan path; Android Vulkan
    renderer), virtual display, haptics, Dolby passthrough (Android).
 3. ~~Default branch~~ — done: `integration` renamed to **`vibe`** (default on all three forks), fork
-   README sections added, CI on all three.
+   README sections added, CI green on all three; first tags `v6.2.0-vibe.1` (qt),
+   `v12.2-vibe.1` (android), `vibe.1` (common-c).
 4. Small doc decisions from the vibe-audit: Android `jni/pyrowave/VENDOR.txt` mentions
    scripts not in the repo; `docs/STEAM_CONTROLLER.md` names a wrong settings section; Qt
    "Reconnect automatically" lives under UI Settings (could move to Advanced).
