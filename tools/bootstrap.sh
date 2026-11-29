@@ -2,7 +2,7 @@
 # Recreate the full workspace on a fresh machine after cloning alantian/moonlight-workspace:
 #   git clone git@github.com:alantian/moonlight-workspace.git moonlight && cd moonlight && tools/bootstrap.sh
 # Clones every repo in repos.tsv (mine/ + ref-repos/), adds `upstream` remotes to mine/ clones
-# (from the notes column "upstream=owner/repo"), checks out `integration`, inits submodules.
+# (from the notes column "upstream=owner/repo"), checks out `vibe`, inits submodules.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 mkdir -p mine ref-repos/official ref-repos/servers ref-repos/forks ref-repos/libs worktrees
@@ -14,7 +14,7 @@ while IFS=$'\t' read -r path url role notes; do
     git -C "$path" remote add upstream "https://github.com/$up.git"
     git -C "$path" fetch -q upstream
   fi
-  git -C "$path" checkout -q integration 2>/dev/null || true
+  git -C "$path" checkout -q vibe 2>/dev/null || true
   git -C "$path" submodule update -q --init --recursive
   echo "ready: $path ($(git -C "$path" branch --show-current))"
 done < repos.tsv

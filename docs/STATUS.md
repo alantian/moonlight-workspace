@@ -1,11 +1,11 @@
 # Status (updated 2026-11-29 ~04:40 JST)
 
-All three `alantian/*` forks have a pushed `integration` branch. Every merged feature was
+All three `alantian/*` forks have a pushed `vibe` branch. Every merged feature was
 reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 `tools/build-android.sh`; common-c builds standalone and its ctest suite passes).
 **Nothing has been run against a live host or on a device yet.**
 
-## On `integration`
+## On `vibe`
 ### moonlight-common-c (`ed4e0d9`)
 - Real merge of Nonary/moonlight-common-c (PyroWave, DualSense haptics/speaker PCM, Steam
   Controller, capture timing). PyroWave's local format bits moved off upstream's new MPEG-2/H.263+
@@ -53,14 +53,15 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
   common-c auto-enables capture timing on canary hosts — covered by tests, untested live.
 
 ## Needs the owner
-1. ~~Enable GitHub Actions~~ — done. moonlight-qt CI on integration `c01602dd`: Windows (MSVC,
+1. ~~Enable GitHub Actions~~ — done. moonlight-qt CI on vibe `c01602dd`: Windows (MSVC,
    Qt 6.12.1), macOS (Qt 6.11.3), AppImage, Steam Link all **green** (run 46207553817).
    Installers are downloadable as artifacts from the Actions page. Android CI mirrors upstream's
    AppVeyor steps (being merged).
 2. Live testing against your Vibeshine host: PyroWave (Qt Linux Vulkan path; Android Vulkan
    renderer), virtual display, haptics, Dolby passthrough (Android).
-3. Decide whether `integration` should become the default branch on the GitHub forks.
-4. Small doc decisions from the integration audit: Android `jni/pyrowave/VENDOR.txt` mentions
+3. ~~Default branch~~ — done: `integration` renamed to **`vibe`** (default on all three forks), fork
+   README sections added, CI on all three.
+4. Small doc decisions from the vibe-audit: Android `jni/pyrowave/VENDOR.txt` mentions
    scripts not in the repo; `docs/STEAM_CONTROLLER.md` names a wrong settings section; Qt
    "Reconnect automatically" lives under UI Settings (could move to Advanced).
 

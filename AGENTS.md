@@ -15,7 +15,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 2. **PyroWave** codec support (Themaister/pyrowave, Vulkan wavelet codec) on both clients.
 3. Port good functionality from important third-party forks.
 4. Stay continuously caught up with: official upstreams, Vibeshine, Sunshine, the tracked forks.
-5. Everything on the integration branches must **compile** (see `docs/building.md`).
+5. Everything on the vibe branches must **compile** (see `docs/building.md`).
 
 ## Layout
 | Path | What | May I edit? |
@@ -31,7 +31,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `repos.tsv` | **manifest of every repo** (path, url, role, notes). Add new refs here. | yes |
 | `tools/bootstrap.sh` | recreate `mine/` + `ref-repos/` on a fresh machine | yes |
 | `tools/sync-refs.sh` | clone-missing + fetch all + write `docs/sync-log/<date>.md` | yes |
-| `tools/merge-feature.sh` | merge reviewed `feat/*` into `integration`, build, push only if green | yes |
+| `tools/merge-feature.sh` | merge reviewed `feat/*` into `vibe`, build, push only if green | yes |
 | `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
 | `tools/build-qt.sh`, `tools/build-android.sh` | containerised / SDK build checks | yes |
 | `docs/` | research + plans (see below) | yes |
@@ -48,16 +48,23 @@ SunshineStream/Sunshine ──fork──> Nonary/vibeshine (host; pins Nonary/mo
 third-party client forks (see docs/forks-*.md) ──cherry-pick/port──> alantian/*
 ```
 Submodule paths: qt `moonlight-common-c/moonlight-common-c`; android
-`app/src/main/jni/moonlight-core/moonlight-common-c`. On `integration` branches these
+`app/src/main/jni/moonlight-core/moonlight-common-c`. On `vibe` branches these
 submodules point at `https://github.com/alantian/moonlight-common-c.git`.
 common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on upstream.
 
 ## Branch model (in each `mine/*` repo)
 - `master` — pristine mirror of upstream master (fast-forward only, never commit).
-- `integration` — the product branch: upstream + all my features. Must always build.
-- `feat/<topic>` — one per feature / port; merged into `integration` after it builds.
-- Upstream catch-up: `git merge upstream/master` into `integration` (merge, don't rebase —
-  integration is published).
+- `vibe` — the product branch and **GitHub default branch**: upstream + all my features.
+  Must always build. (Renamed from `integration` on 2026-11-29; GitHub redirects the old name.)
+- Tags: tested snapshots on `vibe` are tagged `v<upstream-version>-vibe.<n>` (e.g. qt
+  `v6.2.0-vibe.1`, android `v12.2-vibe.1`, common-c `vibe.<n>` — upstream has no versions).
+  Bump `<n>` per tag; reset to 1 when the upstream version changes.
+- Each fork's README on `vibe` starts with a fork section (what it adds, with sources for
+  cherry-picked items, CI badge/links, branch model) above the untouched upstream README.
+  **Update that feature list whenever a feature is merged.**
+- `feat/<topic>` — one per feature / port; merged into `vibe` after it builds.
+- Upstream catch-up: `git merge upstream/master` into `vibe` (merge, don't rebase —
+  vibe is published).
 - **Porting policy — preserve the original commits, adapt on top (don't rewrite):**
   1. Want (nearly) a whole fork branch → `git merge` it (e.g. Nonary/moonlight-common-c).
   2. Want a feature subset → `git cherry-pick -x <orig shas>` in original order, keeping the
@@ -79,7 +86,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/vibeshine-client-features.md` — what Vibeshine adds over Sunshine for clients.
 - `docs/forks-moonlight-{qt,android,common-c}.md` — fork surveys + port ratings.
 - `docs/STATUS.md` — current state summary + things needing the owner.
-- `docs/INTEGRATED.md` — generated inventory of what is on each integration branch (`tools/inventory.sh`).
+- `docs/INTEGRATED.md` — generated inventory of what is on each vibe branch (`tools/inventory.sh`).
 - `docs/backlog.md` — feature backlog & status per repo (source of truth for "what's done").
 - `docs/building.md` — how to verify compilation.
 - `docs/sync-log/` — dated reports of what changed upstream.

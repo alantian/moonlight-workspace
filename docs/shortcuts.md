@@ -1,6 +1,6 @@
-# In-stream shortcuts (integration branches)
+# In-stream shortcuts (vibe branches)
 
-Audited 2026-11-29 on `feat/integration-audit-fixes` (qt 094a14be + fixes, android 7804b0eb + fixes).
+Audited 2026-11-29 on `feat/vibe-audit-fixes` (qt 094a14be + fixes, android 7804b0eb + fixes).
 No collisions: every key combo maps to exactly one action per client.
 
 ## moonlight-qt — keyboard (all Ctrl+Alt+Shift+key; SDL keycode first, then scancode fallback)

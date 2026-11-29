@@ -75,6 +75,6 @@ Set `KEEP_SUBMODULES=1` to build an uncommitted submodule checkout (prints a war
 ## Android: match upstream CI
 Upstream moonlight-android CI (appveyor.yml) runs `gradlew build connectedCheck` on JDK 25:
 all variants + **Android lint** (fails on errors) + unit tests. Our GitHub Actions workflow
-(`.github/workflows/build.yml` on `integration`) mirrors it, and `tools/merge-feature.sh android`
+(`.github/workflows/build.yml` on `vibe`) mirrors it, and `tools/merge-feature.sh android`
 runs the same tasks locally (`tools/build-android.sh <path> build connectedCheck`).
 The quick default (`assembleNonRootDebug`) skips lint — fine for iteration, not for merging.

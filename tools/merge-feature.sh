@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Merge a reviewed feat branch into integration, build-verify, push, clean up.
+# Merge a reviewed feat branch into vibe, build-verify, push, clean up.
 #   tools/merge-feature.sh <qt|android|common-c> <feat-branch> [backlog-id] [merge message]
 # Aborts (leaving the merge in progress for manual resolution) on conflicts.
-# Pushes integration only if the build prints "RESULT : OK".
+# Pushes vibe only if the build prints "RESULT : OK".
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 case "$1" in
@@ -14,8 +14,8 @@ esac
 BR="$2"; ID="${3:-}"; MSG="${4:-Merge $BR}"
 cd "$ROOT"
 git -C "$REPO" fetch -q origin || exit 1
-git -C "$REPO" checkout -q integration || exit 1
-git -C "$REPO" merge -q --ff-only origin/integration 2>/dev/null
+git -C "$REPO" checkout -q vibe || exit 1
+git -C "$REPO" merge -q --ff-only origin/vibe 2>/dev/null
 if ! git -C "$REPO" merge -q --no-ff "origin/$BR" -m "$MSG"; then
   echo "!! merge conflicts in $REPO — resolve manually (merge left in progress)"; exit 1
 fi
@@ -28,12 +28,12 @@ else
 fi
 tail -3 "$LOG"
 if ! grep -q "RESULT : OK" "$LOG"; then
-  echo "!! build failed; integration NOT pushed (local merge commit kept; 'git reset --hard origin/integration' to drop). log: $LOG"; exit 1
+  echo "!! build failed; vibe NOT pushed (local merge commit kept; 'git reset --hard origin/vibe' to drop). log: $LOG"; exit 1
 fi
-git -C "$REPO" push -q origin integration || exit 1
+git -C "$REPO" push -q origin vibe || exit 1
 WT="$ROOT/worktrees/${BR#feat/}"
 [[ -d "$WT" ]] && git -C "$REPO" worktree remove --force "$WT"
 if [[ -n "$ID" ]]; then
   sed -i "s/^| $ID | \(.*\) | \(review\|todo\|in-progress\) | /| $ID | \1 | done | /" docs/backlog.md
 fi
-echo "merged $BR into $REPO integration: $(git -C "$REPO" log --oneline -1)"
+echo "merged $BR into $REPO vibe: $(git -C "$REPO" log --oneline -1)"

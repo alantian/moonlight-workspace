@@ -9,12 +9,12 @@ Saved workflow: `.claude/workflows/moonlight-catchup.js`. In Claude Code, from t
 > run the moonlight-catchup workflow                       (routine catch-up)
 > run moonlight-catchup with request "add X"               (owner asks for a feature)
 
-args: `{request?, maxItems? (default 4), implement? (default true), pushIntegration? (default true; false = human merge gate)}`.
+args: `{request?, maxItems? (default 4), implement? (default true), pushVibe? (default true; false = human merge gate)}`.
 Ref-repo content is treated as untrusted data (no executing fork scripts; ports are read-and-reapply with review; item ids validated).
 
 Phases:
 1. **Sync** — `tools/sync-refs.sh` (clone-missing, fetch, ff ref clones, write
-   `docs/sync-log/<date>.md`), merge `upstream/master` into each `integration`, bump the
+   `docs/sync-log/<date>.md`), merge `upstream/master` into each `vibe`, bump the
    common-c submodule in clients, build both clients, push if green.
 2. **Triage** — parallel agents per source:
    - *vibeshine*: new host↔client surface changes since the last-reviewed sha in
@@ -27,12 +27,12 @@ Phases:
 3. **Implement** — top-N items; each on `feat/<id>` in a git worktree under `worktrees/`,
    common-c items first (serially) since clients depend on them; build-verified; pushed.
 4. **Review** — skeptical compat review per feature, then **serial** merges into
-   `integration` (common-c first, submodule bumps), rebuild, push.
+   `vibe` (common-c first, submodule bumps), rebuild, push.
 
 ## Manual equivalents
 ```sh
 tools/sync-refs.sh                       # what's new everywhere -> docs/sync-log/
-cd mine/moonlight-qt && git checkout integration && git merge upstream/master
+cd mine/moonlight-qt && git checkout vibe && git merge upstream/master
 tools/build-qt.sh mine/moonlight-qt      # must pass before pushing
 tools/build-android.sh mine/moonlight-android
 tools/merge-feature.sh <qt|android|common-c> feat/<id> <backlog-id> "msg"   # merge reviewed branch, build, push
