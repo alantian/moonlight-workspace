@@ -39,9 +39,28 @@ tools/sync-refs.sh                       # what's new everywhere -> stdout + bui
 cd mine/moonlight-qt && git checkout vibe && git merge upstream/master
 tools/build-qt.sh mine/moonlight-qt      # must pass before pushing
 tools/build-android.sh mine/moonlight-android
-tools/claim.sh <backlog-id>              # creates feat/<id> on origin = the claim (release: tools/claim.sh <id> release)
+tools/claim.sh <backlog-id>              # creates feat/<id> on origin = the claim; prints CLAIM_TOKEN=<tok>
+tools/claim.sh <id> --token <tok>        # re-run: no-op success while that claim is still yours (release: tools/claim.sh <id> release --token <tok>)
 tools/merge-feature.sh <qt|android|common-c> feat/<id> <backlog-id> "msg"   # merge reviewed branch, build, push
 ```
+
+## Re-run safety
+Every tool may simply be run again — after success, after a failure, or after being killed
+midway (Ctrl-C, `kill -9`, lost SSH session). What a re-run does (tests:
+`tools/tests/multi-devbox.sh`, `tools/tests/portability.sh`). The tools do not guard against two
+copies running at the same time in the same checkout; don't do that.
+
+| Script | Re-run after success | Re-run after a failure / interruption |
+|---|---|---|
+| `bootstrap.sh` | no-op apart from fetching (remotes/clones only added when missing) | finishes the job: half clones repaired via `sync-refs.sh`; `upstream` fetched whenever its refs are missing; exits 1 with "re-run" until complete |
+| `sync-refs.sh` | fetches again; report reflects only this run | clones are atomic (temp dir + rename; leftovers removed); an invalid clone dir is re-cloned (ref repos) or moved to `<path>.broken-<time>` (`mine/`); stale git `*.lock` files are reported and the repo skipped; report written atomically |
+| `build-qt.sh`, `build-android.sh` | incremental rebuild (`CLEAN=1` for a full one) | make/Gradle resume; aqtinstall Qt and macOS prebuilt deps count as installed only with a success stamp; JDK download extracted to a temp dir then moved |
+| `qml-selftest.sh` | runs again (read-only on the build) | temp HOME removed on exit/interrupt |
+| `merge-feature.sh` | **no-op**: "already merged", only re-does the (idempotent) backlog `done` update | **resumes**: local `vibe` ahead of `origin/vibe` only by the merge of the same `origin/feat/<id>` tip (+ `origin/vibe` retry merges) → skips the merge, builds, pushes (with the usual fetch/merge/retry). Anything else, or an unfinished merge, is refused with a fix hint (`reset --hard origin/vibe`, or finish/abort the merge) |
+| `claim.sh` | without token: refused (already claimed, unchanged behaviour). With `--token <tok>` from the successful run: no-op success while that claim is current (latest claim commit, `feat/<id>` present + unmerged) | failures roll back created branches. Killed between branch creation and the workspace commit (no token was printed): `claim.sh <id> release`, then claim again |
+| `ws-commit.sh` | nothing to commit/push → exit 0 | a commit made but not pushed is pushed by the re-run; an unfinished rebase is never auto-aborted (exit 1 with instructions) |
+| `inventory.sh` | regenerates `docs/INTEGRATED.md` | output written atomically (old file kept on interrupt) |
+| `doctor.sh` | read-only | read-only |
 
 ## Bookkeeping that makes the loop incremental
 - `docs/vibeshine-client-features.md` and each `docs/forks-*.md` record a

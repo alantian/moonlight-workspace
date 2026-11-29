@@ -129,6 +129,9 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - "What was reviewed" is persisted only as the last-reviewed shas in
   `docs/vibeshine-client-features.md` / `docs/forks-*.md`; triage must update them.
 - Workspace commits: `tools/ws-commit.sh "<msg>" <paths...>` (only those paths; pull --rebase + push, retried).
+- **Re-run, don't repair by hand**: every `tools/*.sh` is safe to re-run after success or an
+  interruption (`merge-feature.sh` resumes / says "already merged"; `claim.sh <id> --token <tok>`
+  with the `CLAIM_TOKEN` it printed is a no-op while the claim is yours) — table in docs/WORKFLOW.md.
 - Merges into `vibe` serialize through non-fast-forward rejection + retry (`tools/merge-feature.sh`:
   merge `origin/vibe`, rebuild, push again). **Never force-push `vibe` or `master`.**
 - `worktrees/` are per task; one claimant per `feat/<id>`.
