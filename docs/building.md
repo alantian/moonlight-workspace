@@ -88,6 +88,11 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 - Linux devboxes can't build iOS: the fork's GitHub Actions workflow builds the same IPAs on
   every push (artifacts) and attaches them to releases on tags — keep its xcodebuild flags in
   sync with this script. `tools/merge-feature.sh ios …` builds locally, so run iOS merges on a Mac.
+- Launch smoke test: `tools/smoke-ios-sim.sh [path] [ios|tvos|all]` builds Debug for the iOS /
+  tvOS Simulator, launches the app and checks it is still running after `SMOKE_SECONDS` (10);
+  on a crash it prints the crashing frames. Catches launch crashes a build can't, e.g. the iOS 27
+  SDK's mandatory UIScene lifecycle (apps without it trap at launch). Note: CI runners still use
+  Xcode 26.x, so a crash that only appears with the 27 SDK shows up locally first.
 
 ## Reference timings (32 cores, upstream master, 2026-11-29)
 
