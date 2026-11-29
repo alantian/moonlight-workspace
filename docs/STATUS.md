@@ -6,89 +6,106 @@ common-c ctest). Owner-verified on real hardware so far: Qt macOS PyroWave and t
 fix. **Most other features have not been run against a live host or on a device yet.**
 
 ## On `vibe`
-### moonlight-common-c (`b3206481`)
+### moonlight-common-c (`285ee2b1`)
 - Nonary/moonlight-common-c merged: PyroWave (local format bits off MPEG-2/H.263+, negotiated only
   with the host's DESCRIBE markers), DualSense haptics/speaker PCM, Steam Controller, capture timing.
 - Opt-in AC-3/E-AC-3 audio negotiation; canary hardening (capture-timing tests, FEC fix for
   host-capped `packetsize`, `MOONLIGHT_CAPTURE_TIMING=0`).
-- Since `vibe.1`: fresher capture-clock bound (Nonary f0de13c), PyroWave v1 bitstream family accepted.
+- Since `vibe.1`: fresher capture-clock bound (Nonary f0de13c), PyroWave v1 bitstream family accepted,
+  shared host-capability test vectors, stock-codec bitrate when PyroWave isn't negotiated, one shared
+  DESCRIBE decision used by all clients.
 
-### moonlight-pyrowave (`dbd6fb6a`)
+### moonlight-pyrowave (`805795f4`)
 - Shared PyroWave client stack used as a submodule by Qt, Android, iOS: codec pinned to upstream
   pyrowave a32b05e (bitstream v1, corpus-gated) + forward-ported patches (incl. Delos 0101 and the
   Metal 0012 hang fix), shared hold-last-frame policy core, tests, Android ndk-build and Xcode glue,
-  shared user guide.
+  shared user guide (aligned codec labels).
 
-### moonlight-qt (`f2615062`)
+### moonlight-qt (`f98d5a52` = `v6.2.0-vibe.6`)
 - Vibeshine launch params (clientName, VRR request, virtual display/scale, psmap, clientWarning, ArtVersion cache).
 - PyroWave (shared stack; Vulkan + native Metal on macOS), UDP link calibration, Hold Last Good Frame,
-  packet-loss warning, host resolution cap.
-- DualSense waveform haptics + speaker PCM (Windows/Linux; **macOS since `f2615062`**, hardware test
-  pending); controller rumble intensity + Haptic rumble feel (Delos).
-- Host actions: sleep, runtime bitrate (hotkeys, above 500 Mbps on canary), hardware metrics, frame
-  limiter; gamepad in-stream menu (Select+L1+R1+A).
+  packet-loss warning, host resolution cap, stock-codec fallback at the stock bitrate.
+- DualSense waveform haptics + speaker PCM (Windows/Linux/macOS; macOS hardware test pending);
+  controller rumble intensity + Haptic rumble feel (Delos).
+- Host actions: sleep, runtime bitrate, hardware metrics, frame limiter, in-stream Resolution…/Frame
+  Rate… (Vibeshine hosts); gamepad in-stream menu (Select+L1+R1+A).
 - Remote Monitor / Remote Input tiles; VRR frame pacer and Video Super Resolution (both off by default).
-- Auto-reconnect; `moonlight://stream` deep links, hardened to the mobile rules (`5416bbb5`).
-- Debug mode + redacted log export, QML self-test, `scripts/install-macos.sh`.
+- Auto-reconnect; `moonlight://stream` deep links (mobile rules); aligned setting/overlay labels
+  (docs/glossary.md); capability self-test from the shared common-c vectors.
+- Debug mode + redacted log export (MAC addresses too), QML self-test, `scripts/install-macos.sh`.
 
-### moonlight-android (`23625791`)
+### moonlight-android (`e11ee201` = `v12.2-vibe.4`)
 - Same Vibeshine launch params; PyroWave via the shared stack + Moonlight X Vulkan renderer, link
-  calibration + wired-link/pace hints, Hold Last Good Frame, packet-loss warning, resolution cap.
-- **Separate PyroWave bitrate** (`pyroWaveBitrate`, 100–800, default 150; `23625791`).
-- Host actions; in-stream Back menu with the same labels/presets as iOS/Qt (`2ae64a3d`).
+  calibration + wired-link/pace hints, Hold Last Good Frame, packet-loss warning, resolution cap,
+  separate PyroWave bitrate, stock-codec fallback; Moonlight X GPU boost (opt-in) + decoder-stall recovery.
+- Host actions; in-stream Back menu aligned with iOS/Qt, incl. Resolution…/Frame Rate….
+- Qt/iOS host-capability rules (PyroWave detection, sleep, virtual display only when the driver is
+  ready, launch warnings) with capability unit tests; aligned labels.
 - Auto-reconnect, `moonlight://stream` links, real client uniqueid for non-GFE hosts (upstream-fix).
 - Dolby AC-3/E-AC-3 passthrough, Steam Controller 2026, vendor low-latency keys + AAudio (all opt-in);
-  HDR-capable display mode on Android 14+; DualSense haptic PCM (USB), rumble de-duplication.
-- Remote Monitor / Remote Input tiles; frame limiter + glass-to-glass latency in the stats overlay.
+  HDR-capable display mode on Android 14+; DualSense haptic PCM + speaker audio (USB), rumble de-duplication.
+- Remote Monitor / Remote Input tiles; frame limiter + glass-to-glass latency in the stats overlay;
+  debug logging + redacted log export.
 
-### moonlight-ios (`661a43a8`, iPhone/iPad/Apple TV)
-- Vibeshine launch params, host actions (edge-swipe / Play-Pause menu), runtime bitrate, auto-reconnect.
-- PyroWave via the shared stack (native Metal), separate PyroWave bitrate, Hold Last Good Frame,
-  packet-loss warning; controller rumble intensity + Haptic rumble feel; `moonlight://stream` links;
-  UIScene lifecycle fix (iOS/tvOS 27 SDK). See docs/ios-plan.md.
+### moonlight-ios (`7dbd01c4` = `v9.0.2-vibe.5`, iPhone/iPad/Apple TV)
+- Vibeshine launch params, host actions (edge-swipe / Play-Pause menu; Resolution…/Frame Rate… hidden
+  on host-control sessions), runtime bitrate, auto-reconnect.
+- PyroWave via the shared stack (native Metal), separate PyroWave bitrate, stock-codec fallback, Hold
+  Last Good Frame, packet-loss warning; controller rumble intensity + Haptic rumble feel;
+  `moonlight://stream` links; aligned labels; UIScene lifecycle fix (iOS/tvOS 27 SDK).
+- Debug logging + redacted log export (share sheet); pairing PIN / launch secrets no longer logged
+  (upstream-fix). See docs/ios-plan.md.
 
 ## Latest release
-- moonlight-qt **`v6.2.0-vibe.5`**: shared PyroWave stack (a32b05e, v1 bitstream family), Hold Last
-  Good Frame, packet-loss warning, rumble intensity + Haptic rumble feel, gamepad in-stream menu,
-  shared PyroWave user guide. Merged since: deep-link hardening (`5416bbb5`), macOS DualSense
-  haptics (`f2615062`).
-- moonlight-android **`v12.2-vibe.3`**: PyroWave calibration + wired-link/pace hints, Hold Last Good
-  Frame, packet-loss warning, v1 bitstream family, auto-reconnect, deep links, real client uniqueid,
-  frame limiter + latency stats, user guide. Merged since: menu alignment (`2ae64a3d`), separate
-  PyroWave bitrate (`23625791`).
-- moonlight-ios **`v9.0.2-vibe.4`**: shared hold-last-frame core, packet-loss warning, v1 bitstream
-  family, rumble intensity + Haptic rumble feel, deep links, user guide. Nothing merged since.
-- moonlight-common-c `vibe.1` (3 merges since; next tag with the next client batch).
+All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing merged since):
+- moonlight-qt **`v6.2.0-vibe.6`** (`f98d5a52`): macOS DualSense haptics + speaker, hardened deep links,
+  PyroWave stock-codec fallback, in-stream Resolution…/Frame Rate…, MAC redaction in log export,
+  aligned labels, capability self-test.
+- moonlight-android **`v12.2-vibe.4`** (`e11ee201`): aligned in-stream menu + Resolution…/Frame Rate…,
+  separate PyroWave bitrate, stock-codec fallback, DualSense speaker (USB), GPU boost + decoder-stall
+  recovery, debug log export, shared host-capability rules, aligned labels.
+- moonlight-ios **`v9.0.2-vibe.5`** (`7dbd01c4`): debug log export, no secrets in logs, stock-codec
+  fallback, aligned labels, Resolution…/Frame Rate… hidden on host-control sessions.
+- moonlight-common-c `vibe.1` (5 merges since, all shipped inside the client tags above; a `vibe.2`
+  tag is due).
 
 ## In flight / next
-- **In progress:** `pyrowave-stock-fallback-bitrate` (CC+Qt+And+iOS) — a host that advertises PyroWave
-  but omits the DESCRIBE markers should fall back to a stock codec at the stock bitrate instead of
-  failing the handshake; `mobile-debug-log-export` (And+iOS) — debug toggle + redacted log export
-  like Qt (carries `upstream-fix/ios-log-secrets`).
-- **Top todo:** `capability-spec-vectors` (shared host-capability rules + test vectors),
-  `stats-overlay-glossary` (one setting/stat vocabulary across clients), `ios-inline-resolution-parity`,
-  `and-dualsense-speaker-pcm`, `and-mlx-pyrowave-2`, `pyrowave-metal-backend` / `pyrowave-sync-process`,
-  `pyrowave-adreno-patch-shared`, `qt-steam-controller`. Full list: docs/backlog.md; parity: docs/PARITY.md.
+- **In progress:** nothing claimed.
+- **Top todo:** `pyrowave-metal-backend` (one native Metal decoder for macOS + iOS/tvOS),
+  `pyrowave-sync-process` (route PyroWave updates into the shared repo), `pyrowave-adreno-patch-shared`,
+  `ios-pyrowave-deadline`, `and-pyrowave-444`, `qt-steam-controller`; research spikes
+  `ios-dualsense-haptics`, `ios-steam-controller`; watch item `editing-keycodes-undo-cut-copy-paste`.
+  Full list: docs/backlog.md; parity: docs/PARITY.md.
 
 ## Needs the owner
-1. **Hardware test — macOS DualSense haptics** with a real DualSense, over USB and Bluetooth
-   (checklist: `mine/moonlight-qt` `tests/haptics/README.md`, macOS section).
+1. **Hardware tests:** macOS DualSense haptics + speaker with a real DualSense, over USB and Bluetooth
+   (checklist: `mine/moonlight-qt` `tests/haptics/README.md`, macOS section); Android DualSense
+   speaker audio over USB.
 2. **Live-host tests** against Vibeshine: Android PyroWave calibration, auto-reconnect, deep links;
-   the Qt in-stream menu with a gamepad. Still untested too: Qt Linux Vulkan PyroWave, virtual
-   display, Android Dolby passthrough, capture timing on canary hosts.
-3. **Upstream-fix branches ready to submit** (docs/upstreamable.md; agents never open PRs):
-   qt `upstream-fix/plvk-colorspace-hint-deadlock` (owner-verified), qt `upstream-fix/vt-metal-displaylink`,
-   ios `upstream-fix/stats-drop-percent`, android `upstream-fix/true-uid`, android
-   `upstream-fix/shortcut-trampoline-browsable`, ios `upstream-fix/ios-log-secrets`, pyrowave patches
-   0002/0003 + Metal 0012 (all but the plvk one after your own verification). Not to submit: ios
-   `upstream-fix/uiscene` (already upstream PRs #729/#719); qt pacer watchdog is parked.
-4. **Decision — Qt PyroWave bitrate drift:** iOS and Android have a separate PyroWave bitrate; Qt
-   instead widens the Video bitrate slider to 5–3000 Mbps while PyroWave is chosen. Align Qt
-   (separate setting) or keep it?
+   the Qt in-stream menu with a gamepad; in-stream resolution/FPS change (Qt, Android, iOS). Still
+   untested too: Qt Linux Vulkan PyroWave, virtual display, Android Dolby passthrough, capture timing
+   on canary hosts.
+3. **Upstream-fix branches ready to submit** (docs/upstreamable.md; agents never open PRs; all now
+   merged into `vibe`): qt `upstream-fix/plvk-colorspace-hint-deadlock` (owner-verified), qt
+   `upstream-fix/vt-metal-displaylink`, ios `upstream-fix/stats-drop-percent`, ios
+   `upstream-fix/ios-log-secrets`, android `upstream-fix/true-uid`, android
+   `upstream-fix/shortcut-trampoline-browsable`, pyrowave patches 0002/0003 + Metal 0012 (all but the
+   plvk one after your own verification). Not to submit: ios `upstream-fix/uiscene` (already upstream
+   PRs #729/#719); qt pacer watchdog is parked.
+4. **Setting decisions** (docs/glossary.md, "Owner decisions"; nothing changed yet):
+   1. Android virtual display: checkbox → three-way list like Qt/iOS (key migration)?
+   2. Host display scale range: 50–200 in 25% steps everywhere (Android would clamp below 50)?
+   3. PyroWave bitrate: Qt widens the video slider (5–3000 Mbps) instead of a separate
+      `pyroWaveBitrate` like Android/iOS. Align Qt or keep it?
+   4. PyroWave pace / calibration: Qt global "Packet speed" + wizard vs per-host calibration on mobile.
+   5. Locations: virtual display, display scale and auto-reconnect all under Host Settings?
+   6. One PyroWave overlay stat for all clients (suggest iOS's "frames with missing packets: n/m")?
+   7. iOS-only "Bitrate" overlay line: add to Qt and Android, or drop?
+   8. DualSense haptics default on (Qt + Android; capability-gated) — confirm the exception to
+      "default off".
 5. Metal renderer HDR: SDR-like colours reported; needs a debug-mode HDR log to check.
 6. Mac signing: Apple Developer ID ($99/yr; removes prompts, keeps permissions across updates) — optional.
-7. Small doc decisions: Android `docs/STEAM_CONTROLLER.md` names a wrong settings section; Qt
-   "Reconnect automatically" lives under UI Settings (could move to Advanced).
+7. Small doc decision: Android `docs/STEAM_CONTROLLER.md` names a wrong settings section.
 
 ## How to continue
 See docs/WORKFLOW.md — run the `moonlight-catchup` workflow for routine catch-up, or with
