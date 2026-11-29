@@ -167,3 +167,4 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - Commit/push only to `alantian/*` repos. Never open PRs/issues against upstreams or forks
   unless the owner explicitly asks (see upstream-first fixes).
 - Keep `docs/backlog.md` updated when a feature lands or is rejected.
+  Implementers leave their row `in-progress`; only `tools/merge-feature.sh` sets `done` (on merge).
