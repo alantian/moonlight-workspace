@@ -76,7 +76,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Partial / lost-packet frames | ✅ (Nonary) | ✅ `f27a616a` | ✅ (PyroWaveRenderer `BUFFER_TYPE_LOST`) | = | |
 | Late-frame reassembly deadline (`LiSetVideoReassemblyDeadlineCallback`) | ✅ (session.cpp, VRR pacer) | ✅ `f27a616a` | ❌ no row | ❌ | |
 | Vulkan 1.1 devices | n/a | ✅ `f27a616a` (Port 0268990f) | n/a (MoltenVK) | n/a | |
-| UDP link calibration (VS§3) + `pyrowavePaceMbps` | ✅ `29c07372` | ✅ `4cc10fb2` | ✅ `03b502a` | = | Android follows iOS (per-host pace, same strings; "your bitrate" since Android has no separate PyroWave bitrate). Qt drift: global editable pace + calibrate from Settings, link hint also for remote streams. |
+| UDP link calibration (VS§3) + `pyrowavePaceMbps` | ✅ `29c07372` | ✅ `4cc10fb2` | ✅ `03b502a` | = | Android follows iOS (per-host pace, same strings; "your PyroWave bitrate" (separate setting since `23625791`)). Qt drift: global editable pace + calibrate from Settings, link hint also for remote streams. |
 | Host resolution cap (`max_stream_resolution`) | ✅ `c01602dd` | ✅ `30124086` | ❌ no row (`pyrowaveframing.cpp` still rejects "differs from the stream") | ❌ same | Black screen on capped hosts. |
 | LZ4 compression (`pyrowaveCompression`) | ✅ (only if `PyroWaveCompressionVersion`) | ❌ no row | ❌ no row | ❌ | Watch item: no host advertises it (Vibeshine doesn't). |
 | Robustness follow-ups (MLX 627ce0cf, 5dc2aaa4, 8a55d50d, 0268990f) | n/a | ✅ already in `f27a616a`; 🚧 and-pyrowave-followups duplicates it | n/a | n/a | See the report below. |
@@ -124,11 +124,12 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 |---|---|---|---|---|---|
 | Auto-reconnect after transport failure | ✅ `43b083d9` (default on) | ✅ `75146140` (default on) | ✅ ios-reconnect | ✅ | Qt: fresh RI key per attempt, bitrate state reset `0593f902`. |
 | `moonlight://stream?host=&app=` deep links | ✅ `43b083d9` | ✅ `ba48c7c6` | ✅ `661a43a` | ✅ `661a43a` | Mobile: confirmation shows resolved names, refused during a stream, host controls excluded, UUID→name→address, ambiguous matches refused. Qt follows the same rules since `5416bbb5` (cross-process stream lock). |
-| In-stream menu (bitrate, disconnect) | ✅ `0fc616f4` (Select+L1+R1+A; also on stock hosts with stock items only, + Quit App and Exit) | ✅ `725535d0` (Back; labels/presets differ → and-stream-menu-align) | ✅ `20ec846` (edge swipe) | ✅ (Play/Pause) | Qt/iOS: Increase/Decrease/Set Bitrate…, presets 5–1000 capped at host max, opens on Cancel (Qt). |
+| In-stream menu (bitrate, disconnect) | ✅ `0fc616f4` (Select+L1+R1+A; also on stock hosts with stock items only, + Quit App and Exit) | ✅ `725535d0` + `2ae64a3d` (Back; same items/presets as iOS/Qt + Toggle keyboard) | ✅ `20ec846` (edge swipe) | ✅ (Play/Pause) | Qt/iOS: Increase/Decrease/Set Bitrate…, presets 5–1000 capped at host max, opens on Cancel (Qt). |
 | Readable stream warnings before connect; coarse bitrate editing | 🚧 qt-nonary-ux | — | — | — | Follow-ups after it lands. |
 | Wake-on-LAN | ✅ stock | ✅ stock | ✅ stock; fixes 🚧 ios-small-prs (#668) | = | |
 | PyroWave "Hold Last Good PyroWave Frame" (off, ≤100 ms) | ✅ `a1a2a360` | ✅ `4caa9b26` (not applied to late-frame cuts) | ✅ `9f404b5` | ✅ `9f404b5` | Shared core `core/pyrowaveholdlastframe.h` (pyrowave `48bbe10`); same key/label/help. |
 | PyroWave severe packet-loss warning | ✅ (Nonary) `a1a2a360` | ✅ `4caa9b26` | ✅ `9f404b5` | ✅ `9f404b5` | Unified rule: shown whenever the stock poor-connection warning would be, same switch (Qt connectionWarnings, And !disableWarnings, iOS always), alongside the stock text. |
+| Separate PyroWave bitrate | ❌ drift: Video bitrate slider widens to 5–3000 Mbps while PyroWave is chosen | ✅ `23625791` (`pyroWaveBitrate`, 100–800, default 150) | ✅ "PyroWave Bitrate" | ✅ | All clients request PyroWave alone when chosen; stock fallback is [`pyrowave-stock-fallback-bitrate`]. |
 | Real client uniqueid for non-GFE hosts | ✅ upstream 170801ba | ✅ `d8eca6fc` (upstream-fix/true-uid; decided per serverinfo, cancel/applist keep the placeholder) | ✅ ios-small-prs (#715) | ✅ | GFE keeps `0123456789ABCDEF`. |
 | tvOS bitrate up to 500 Mbps, per-install client UID | n/a | n/a | 🚧 ios-small-prs (#715) | 🚧 ios-small-prs (#712) | |
 | Debug mode + redacted log export | ✅ `6bd65cf8`, `57d01efb` | ❌ no row | ❌ no row | ❌ | |
@@ -215,7 +216,7 @@ Backlog ids in brackets.
 | Stats overlay content/order | ❌ per client | same lines, labels, order [`stats-overlay-glossary`] |
 | Setting names / defaults / ranges | ⚠️ aligned by hand; names differ (Request VRR …, Sleep Host/PC, Auto vs Host Decides) | settings glossary in docs, one name per setting [`stats-overlay-glossary`] |
 | Messages / translations | ⚠️ same English by copying; iOS English-only | shared message catalog reused by Qt .ts / Android strings.xml / iOS |
-| In-stream menu | ✅ all clients; Android wording/presets still differ | [`and-stream-menu-align`] |
+| In-stream menu | ✅ all clients, same bitrate items/presets | — |
 | Auto-reconnect / deeplinks | ✅ all clients, same rules | — |
 | Rendering / pacing | ❌ Qt Nonary VRR pacer; mobile own | share rules where platforms allow; Metal shared macOS/iOS |
 | Local check scripts | ⚠️ build-qt (+QML self-test), build-android, check-ios (+sim launch) | uniform `check-<client>.sh` |
