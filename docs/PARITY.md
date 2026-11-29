@@ -41,8 +41,8 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 
 | Feature | Qt | Android | iOS | tvOS | Notes |
 |---|---|---|---|---|---|
-| VS§4 `clientVrrRequested` (VRR capture request) | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | n/a (no VRR output) | Off by default everywhere. Labels differ: Qt "Request VRR from host", And "Request VRR capture", iOS "Request VRR Capture". |
-| VS§5 `virtualDisplay` + `scaleFactor` (gated on `VirtualDisplayCapable`) | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = (Settings.bundle) | Labels differ: Qt Auto/Always/Never, iOS Host Decides/Always/Never, And tri-state pref + per-launch menu (iOS also has a long-press menu, Qt does not). |
+| VS§4 `clientVrrRequested` (VRR capture request) | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | n/a (no VRR output) | Off by default everywhere. Labels unified as "Request VRR from host" (iOS "…from Host") on 🚧 `feat/stats-overlay-glossary` (see docs/glossary.md). |
+| VS§5 `virtualDisplay` + `scaleFactor` (gated on `VirtualDisplayCapable`) | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = (Settings.bundle) | Label unified as "Use a virtual display on the host" (Qt "Automatic (host decides)"/Always/Never, iOS Automatic/Always/Never) and Android "Host display scale" on 🚧 `feat/stats-overlay-glossary`. Android is still a checkbox (on = Always, off = host decides) + per-launch menu; iOS also has a long-press menu, Qt does not. Range and tri-state: owner decisions in docs/glossary.md. |
 | VS§5 `clientName` (+ user override) | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | ✅ (no override field) | tvOS override not done (noted in ios-launch-params). |
 | VS§6 `clientWarning`(+Message) toast | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = | |
 | VS§7 Remote Monitor / Input tiles (UUID `9a1c5a25-…`) | ✅ `3271dcde` | ✅ `110a1bca` | ✅ `20ec846` (e4fd9c1) | = | Android has no label strip over host art. `appuuid` is sent only for host-control `/launch` in all three clients. Normal launches still use `appid` only (ok per VS§22). |
@@ -50,7 +50,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | VS§8 Runtime bitrate (`/bitrate` after `/api/abr/capabilities`) | ✅ `e8d6c8fd` (hotkeys) | ✅ `725535d0` (Back menu + hotkeys) | ✅ `20ec846` (edge-swipe sheet + hotkeys) | ✅ (Play/Pause sheet) | Ctrl+Alt+Shift+Up/Down on all. No client ABR loop anywhere. |
 | VS§25.3 Runtime bitrate above 500 Mbps | ✅ `5c978bac` | ✅ `9acc0abc` | ✅ `20ec846` | = | Same rule: `max_bitrate_kbps` > 500000 or a probe applied above 500 Mbps raises the cap to 2 Gbps. |
 | VS§9 Frame-limiter info (read-only) | ✅ `e8d6c8fd` | ✅ `e50cc324` | ✅ `20ec846` (b024a2d) | = | Same wording everywhere ("Host frame limiter: …" overlay, "Host Frame Limiter" details). |
-| VS§10 Sleep host (`/power-actions/v1`) | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | Labels differ: "Sleep Host" / "Sleep host" / "Sleep PC". |
+| VS§10 Sleep host (`/power-actions/v1`) | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | "Sleep Host" on all three on 🚧 `feat/stats-overlay-glossary` (was "Sleep host" / "Sleep PC"). |
 | VS§11 Hardware metrics overlay | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | Same polling rule (≥max(2 s, interval_ms); stop on 403/409; back off on 503). |
 | VS§12 DualSense waveform haptics (PCM `0x5601`) | ✅ `f0b81c2d`, lazy open `8025f33a`; macOS `f2615062` (CoreAudio USB, IOHID BT; hardware test pending) | ✅ `9ca69f60` (USB, 4-ch audio) | ❌ ios-dualsense-haptics (spike) | ❌ same | Lazy open + FIFO like Qt UsbPlayback on Android since `afcbeb87`. |
 | VS§13 DualSense speaker PCM (`0x5602`) | ✅ `f0b81c2d` (Win/Linux), macOS `f2615062` | ✅ `afcbeb87` (USB ch 1-2, PS-typed haptics owner only; hardware test pending) | ❌ ios-dualsense-haptics | ❌ same | |
@@ -216,8 +216,8 @@ Backlog ids in brackets.
 | PyroWave GPU backends | ⚠️ 4 paths | Vulkan (Linux/Windows/Android) + native Metal (macOS/iOS) [`qt-macos-andyg`, `ios-metal-pyrowave`] |
 | PyroWave quality options | ✅ hold-last-good-frame on all clients from the shared core (`PyroWaveHoldLastFrame`) | done: `pyrowave-shared-features` |
 | Capture-latency stat | ✅ all clients (Qt label "N/A", iOS/Android "unavailable … (to display submit)") | done: `and-capture-latency-stat` |
-| Stats overlay content/order | ❌ per client | same lines, labels, order [`stats-overlay-glossary`] |
-| Setting names / defaults / ranges | ⚠️ aligned by hand; names differ (Request VRR …, Sleep Host/PC, Auto vs Host Decides) | settings glossary in docs, one name per setting [`stats-overlay-glossary`] |
+| Stats overlay content/order | ⚠️ fork lines in one order on all three (stock → PyroWave → pacing → Glass to Glass → host CPU/GPU → frame limiter); labels unified on 🚧 `feat/stats-overlay-glossary`; PyroWave stat and iOS-only Bitrate line differ (owner decisions) | docs/glossary.md [`stats-overlay-glossary`] |
+| Setting names / defaults / ranges | ⚠️ docs/glossary.md; names unified on 🚧 `feat/stats-overlay-glossary`; open: Android virtual-display tri-state, host display scale range, PyroWave bitrate/pace, setting locations | one name per setting, docs/glossary.md [`stats-overlay-glossary`] |
 | Messages / translations | ⚠️ same English by copying; iOS English-only | shared message catalog reused by Qt .ts / Android strings.xml / iOS |
 | In-stream menu | ✅ all clients, same bitrate items/presets | — |
 | Auto-reconnect / deeplinks | ✅ all clients, same rules | — |
