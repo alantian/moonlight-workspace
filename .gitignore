@@ -19,3 +19,9 @@ worktrees/
 !.claude/agents/
 !.claude/commands/
 !.claude/settings.json
+
+# Personal debug artifacts (logs, samples, exports) — never commit
+*.log
+*sample*.txt
+Moonlight-logs-*.zip
+owner-logs/
