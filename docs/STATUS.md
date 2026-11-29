@@ -108,5 +108,6 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
 7. Small doc decision: Android `docs/STEAM_CONTROLLER.md` names a wrong settings section.
 
 ## How to continue
+Agents run `tools/devbox.sh status` at session start and `tools/devbox.sh handoff` before stopping (AGENTS.md, "Devbox continuity"), so any devbox can pick up from here.
 See docs/WORKFLOW.md — run the `moonlight-catchup` workflow for routine catch-up, or with
 `request "…"` for new functionality. docs/backlog.md is the source of truth.

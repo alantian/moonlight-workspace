@@ -40,6 +40,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `tools/claim.sh`, `tools/ws-commit.sh` | claim/release a backlog item (creates/deletes `feat/<id>` on origin) / commit+push workspace paths safely | yes |
 | `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
 | `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
+| `tools/devbox.sh` | `status` (session start: pull + report) / `handoff` (session end: verify all pushed) | yes |
 | `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |
 | `docs/` | research + plans (see below) | yes |
 | `build/` | build outputs (ignored) | — |
@@ -149,6 +150,20 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - Merges into `vibe` serialize through non-fast-forward rejection + retry (`tools/merge-feature.sh`:
   merge `origin/vibe`, rebuild, push again). **Never force-push `vibe` or `master`.**
 - `worktrees/` are per task; one claimant per `feat/<id>`.
+- **Devbox continuity is automatic — the owner never has to manage it** (owner, 2026-11-30). The
+  owner switches machines and restarts sessions without warning, and Claude memory doesn't travel.
+  So, without being asked:
+  1. **First thing every session**, before any other work or a status answer: run
+     `tools/devbox.sh status`. It pulls the workspace, fetches and fast-forwards `mine/*`, and shows
+     vibe heads + CI, tags, open `feat/*` claims and in-progress rows. Then read docs/STATUS.md.
+     Bootstrap if repos are missing. Treat an unmerged claim with a tip less than 72 h old as
+     possibly live on another box. Leave it alone unless it is clearly abandoned.
+  2. **Keep the restart point current as you go**, not at the end. Push `feat/*` work at each
+     milestone, and update docs/STATUS.md ("In flight / next", with what's done and next for each
+     half-finished claim) after every merge or tag and whenever work stops mid-item.
+  3. **Before ending a turn in which you changed anything** (and always when the owner mentions
+     stopping, restarting or another machine): run `tools/devbox.sh handoff` and fix every `!` line
+     until it prints OK. Never by force-pushing or pushing to vibe/master by hand.
 
 ## Rules
 - Tool-writing pitfalls (bitten 2026-11-29/30): under `set -o pipefail` never use `cmd | grep -q …`
