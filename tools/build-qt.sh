@@ -44,11 +44,14 @@ sync_submodules "$SRC"
 [[ -n "${CLEAN:-}" ]] && rm -rf "$BUILD_DIR"
 # A build dir belongs to one source checkout: qmake keeps existing sub-Makefiles ("test -e Makefile"),
 # so reusing it for another checkout would silently rebuild the old source. Start over if it changed.
-if [[ -f "$BUILD_DIR/.source" && "$(cat "$BUILD_DIR/.source")" != "$SRC" ]]; then
-    echo ">> $BUILD_DIR was built from $(cat "$BUILD_DIR/.source"); wiping it for $SRC"
+# The same goes for the configuration: qmake re-runs only the top-level Makefile, sub-projects keep
+# theirs, so a changed CONFIG+=… (e.g. disable-pyrowave) or config name would silently not apply.
+BUILD_KEY="$SRC | $CONFIG_NAME | ${UNIVERSAL:-} | ${EXTRA_QMAKE_ARGS[*]-}"
+if [[ -f "$BUILD_DIR/.source" && "$(cat "$BUILD_DIR/.source")" != "$BUILD_KEY" ]]; then
+    echo ">> $BUILD_DIR was configured for [$(cat "$BUILD_DIR/.source")]; wiping it for [$BUILD_KEY]"
     rm -rf "$BUILD_DIR"
 fi
-mkdir -p "$BUILD_DIR" && printf '%s\n' "$SRC" > "$BUILD_DIR/.source"
+mkdir -p "$BUILD_DIR" && printf '%s\n' "$BUILD_KEY" > "$BUILD_DIR/.source"
 mkdir -p "$BUILD_DIR"
 echo "$BUILD_MODE" > "$BUILD_DIR/.build-mode"   # read by tools/qml-selftest.sh
 
