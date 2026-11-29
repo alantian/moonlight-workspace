@@ -11,11 +11,12 @@ durable notes belong in this file or `docs/`.
 Commit and push changes to notes/docs/tools here like any repo (branch `master`).
 
 ## Goals (in priority order)
-1. My clients (`alantian/moonlight-qt`, `alantian/moonlight-android`) support every
+1. My clients (`alantian/moonlight-qt`, `alantian/moonlight-android`, and — planned —
+   `alantian/moonlight-ios` for iPhone/iPad/Apple TV, see `docs/ios-plan.md`) support every
    client-visible feature that **Vibeshine** (the host the owner actually runs) adds on top
    of stock **Sunshine** — while staying **backward-compatible** with stock Sunshine / GFE
    (feature-detect, never assume).
-2. **PyroWave** codec support (Themaister/pyrowave, Vulkan wavelet codec) on both clients.
+2. **PyroWave** codec support (Themaister/pyrowave, Vulkan wavelet codec) on all clients.
 3. Port good functionality from important third-party forks.
 4. Stay continuously caught up with: official upstreams, Vibeshine, Sunshine, the tracked forks.
 5. Everything on the vibe branches must **compile** (see `docs/building.md`).
