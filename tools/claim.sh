@@ -50,7 +50,9 @@ cd "$WS_ROOT" || exit 1
 BR="$(git symbolic-ref -q --short HEAD)" || die "workspace is on a detached HEAD"
 
 # 1. Start from the latest shared state.
-git pull -q --rebase --autostash origin "$BR" || die "could not update the workspace from origin/$BR"
+ws_lock "$WS_ROOT" || die "could not lock the workspace checkout"
+git pull -q --rebase --autostash origin "$BR" || { ws_unlock "$WS_ROOT"; die "could not update the workspace from origin/$BR"; }
+ws_unlock "$WS_ROOT"
 grep -qE "^\| $ID \|" "$BACKLOG" || die "no row '$ID' in $BACKLOG"
 # field N of "| id | repos | source | status | branch | notes |" (awk -F'|' numbering: id = 2)
 field() { awk -F'|' -v id="$ID" -v n="$1" '{ f=$2; gsub(/^ +| +$/, "", f) } f == id { s=$n; gsub(/^ +| +$/, "", s); print s; exit }' "$BACKLOG"; }

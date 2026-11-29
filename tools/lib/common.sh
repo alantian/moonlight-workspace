@@ -150,6 +150,29 @@ sync_submodules() {
 # GitHub repos. Stateless: no machine identity anywhere; shared state lives only in git on GitHub
 # (workspace repo, feat/<id> claim branches), everything else is machine-local.
 
+# ws_lock <repo> / ws_unlock <repo>
+# Machine-local mutex for git operations in one checkout: parallel agents sharing the same
+# workspace checkout otherwise race on FETCH_HEAD/index ("Cannot rebase onto multiple branches",
+# autostash conflicts). mkdir is atomic; a lock whose owner pid is gone is taken over.
+ws_lock() {
+    local d; d="$(git -C "$1" rev-parse --absolute-git-dir)/ws-tools.lock" || return 1
+    local waited=0 pid
+    until mkdir "$d" 2>/dev/null; do
+        pid="$(cat "$d/pid" 2>/dev/null || true)"
+        if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+            rm -rf "$d"; continue
+        fi
+        [ "$waited" -ge 300 ] && { echo "!! ws_lock: $d held for 300 s (pid ${pid:-?}); giving up" >&2; return 1; }
+        sleep 1; waited=$((waited + 1))
+    done
+    echo "$$" > "$d/pid"
+}
+ws_unlock() {
+    local d; d="$(git -C "$1" rev-parse --absolute-git-dir)/ws-tools.lock" || return 0
+    [ "$(cat "$d/pid" 2>/dev/null)" = "$$" ] && rm -rf "$d"
+    return 0
+}
+
 # ws_commit_push "<message>" <paths...>
 # Commit only <paths> in the workspace repo ($WS_REPO, default $WS_ROOT) on the current branch,
 # then `git pull --rebase --autostash` + push, retrying up to 5 times with backoff when someone
@@ -158,6 +181,13 @@ sync_submodules() {
 # kept unpushed), 1 on other failures.
 ws_commit_push() {
     [ $# -ge 2 ] || die "usage: ws_commit_push <message> <path>..."
+    local _repo="${WS_REPO:-$WS_ROOT}" _rc
+    ws_lock "$_repo" || return 1
+    _ws_commit_push_locked "$@"; _rc=$?
+    ws_unlock "$_repo"
+    return $_rc
+}
+_ws_commit_push_locked() {
     local msg="$1" repo="${WS_REPO:-$WS_ROOT}" br try=1 delay=1
     shift
     local op; op="$(git_inprogress "$repo")"
