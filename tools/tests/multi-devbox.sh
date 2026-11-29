@@ -32,6 +32,7 @@ printf '/build/\n/mine/\n/ref-repos/\n/worktrees/\n' > "$T/seed/.gitignore"
   echo '|---|---|---|---|---|---|'
   for i in a b c d e g h; do echo "| item-$i | Qt | test | todo | | note $i |"; done
   echo '| item-m | CC+Qt | test | todo | | multi-repo |'
+  for i in r s t; do echo "| item-$i | CC | test | review | | resume $i |"; done
   echo '| item-f | Qt | test | done | feat/item-f | finished |'
 } > "$T/seed/docs/backlog.md"
 echo base > "$T/seed/docs/shared.md"
@@ -114,6 +115,32 @@ eq "release deletes feat/item-b" "$(rsha qt feat/item-b)" ""
 eq "release row" "$(remote_field item-b 5)|$(remote_field item-b 6)" "todo|"
 chk "released item can be claimed again" inB tools/claim.sh item-b >/dev/null 2>&1
 
+# claim tokens: same token -> idempotent no-op; no/wrong token -> refused as before
+inA tools/claim.sh item-d > "$T/o" 2>&1; rc=$?
+eq "token: claim item-d" "$rc" 0
+tok="$(sed -n 's/^CLAIM_TOKEN=//p' "$T/o")"
+ishex32() { [[ "$1" =~ ^[0-9a-f]{32}$ ]]; }
+chk "token: CLAIM_TOKEN=<32 hex> printed" ishex32 "$tok"
+eq "token: recorded in the claim commit" "$(git -C "$T/ws-remote.git" log -1 --format=%s master)" "backlog: claim item-d token=$tok"
+ws_before="$(git -C "$T/ws-remote.git" rev-parse master)"; feat_before="$(rsha qt feat/item-d)"
+inA tools/claim.sh item-d --token "$tok" > "$T/o" 2>&1; rc=$?
+eq "token: re-run with the same token succeeds" "$rc" 0
+chk "token: re-run says nothing to do" grep -q 'already claimed with this token' "$T/o"
+eq "token: re-run prints the same token" "$(sed -n 's/^CLAIM_TOKEN=//p' "$T/o")" "$tok"
+eq "token: re-run made no workspace commit" "$(git -C "$T/ws-remote.git" rev-parse master)" "$ws_before"
+eq "token: re-run left feat/item-d alone" "$(rsha qt feat/item-d)" "$feat_before"
+chk "token: same token works from another clone too (no identity)" inB tools/claim.sh item-d --token="$tok" >/dev/null
+if inB tools/claim.sh item-d > "$T/o" 2>&1; then fail "token: claimed without token"; else chk "token: other clone without token refused" grep -q 'already claimed' "$T/o"; fi
+if inB tools/claim.sh item-d --token 0123456789abcdef > "$T/o" 2>&1; then fail "token: wrong token accepted"; else chk "token: wrong token refused" grep -q 'already claimed' "$T/o"; fi
+if inB tools/claim.sh item-d release --token 0123456789abcdef > "$T/o" 2>&1; then fail "token: release with wrong token"; else chk "token: release with wrong token refused" grep -q 'does not match' "$T/o"; fi
+chk "token: feat/item-d survives" [ -n "$(rsha qt feat/item-d)" ]
+chk "token: release with the right token" inB tools/claim.sh item-d release --token "$tok" >/dev/null
+eq "token: release deleted feat/item-d" "$(rsha qt feat/item-d)" ""
+if inA tools/claim.sh item-d --token "$tok" > "$T/o" 2>&1; then
+  chk "token: stale token after release = a normal fresh claim" [ "$(sed -n 's/^CLAIM_TOKEN=//p' "$T/o")" != "$tok" ]
+else fail "token: re-claim after release"; cat "$T/o"; fi
+if inA tools/claim.sh item-d --token zz > /dev/null 2>&1; then fail "token: non-hex token accepted"; else pass "token: non-hex token is a usage error"; fi
+
 # --- ws_commit_push races ----------------------------------------------------------------------
 race() { local d="$1" tag="$2" k; for k in 1 2 3 4; do echo "$tag $k" >> "$d/docs/$tag.md"; (cd "$d" && tools/ws-commit.sh "race $tag $k" "docs/$tag.md") >/dev/null 2>&1 || echo "rc$? $tag $k" >> "$T/racefail"; done; }
 : > "$T/racefail"
@@ -164,6 +191,67 @@ chk "merge-feature stops on real conflict (rc=$rc)" grep -q 'conflicts merging o
 eq "origin/vibe untouched by A on conflict" "$(git -C "$T/cc.git" log -1 --format=%s vibe)" "B conflicting"
 [[ "$before" != "$(rsha cc vibe)" ]] || fail "test setup: B did not push"
 
+# --- merge-feature.sh re-run safety: interrupted merge, failed build -> resume, no-op re-run -----
+ACC="$A/mine/moonlight-common-c"
+push_feat cc feat/item-r now; tip_r="$(rsha cc feat/item-r)"
+# A still has the conflicted merge from the test above in progress
+inA env MERGE_BUILD_CMD='echo "RESULT : OK"' tools/merge-feature.sh common-c feat/item-r item-r > "$T/mf" 2>&1; rc=$?
+eq "merge-feature refuses while a merge is in progress" "$rc" 1
+chk "in-progress refusal has a fix hint" grep -q 'merge is in progress.*then re-run' "$T/mf"
+git -C "$ACC" merge --abort; git -C "$ACC" reset -q --hard origin/vibe
+v0="$(rsha cc vibe)"
+inA env MERGE_BUILD_CMD='echo "RESULT : FAILED"; exit 1' tools/merge-feature.sh common-c feat/item-r item-r > "$T/mf" 2>&1; rc=$?
+eq "resume: failing build exits 1" "$rc" 1
+eq "resume: failing build pushed nothing" "$(rsha cc vibe)" "$v0"
+eq "resume: local vibe holds the merge" "$(git -C "$ACC" rev-parse vibe^2)" "$tip_r"
+inA env MERGE_BUILD_CMD='echo "RESULT : OK"' tools/merge-feature.sh common-c feat/item-r item-r > "$T/mf" 2>&1; rc=$?
+eq "resume: re-run after fixing the build exits 0" "$rc" 0
+chk "resume: skipped the merge" grep -q 'resuming: local vibe already has the merge' "$T/mf" || cat "$T/mf"
+eq "resume: exactly one merge of feat/item-r on vibe" "$(git -C "$T/cc.git" log --first-parent --format='%P' "$v0..vibe" | grep -c " $tip_r\$")" 1
+eq "resume: origin/vibe = merge on top of the old vibe" "$(git -C "$T/cc.git" rev-parse vibe^1)" "$v0"
+eq "resume: backlog item-r done" "$(remote_field item-r 5)" "done"
+v1="$(rsha cc vibe)"; ws1="$(git -C "$T/ws-remote.git" rev-parse master)"
+inA env MERGE_BUILD_CMD='echo "BUILD MUST NOT RUN"; exit 1' tools/merge-feature.sh common-c feat/item-r item-r > "$T/mf" 2>&1; rc=$?
+eq "no-op re-run after success exits 0" "$rc" 0
+chk "no-op re-run says already merged" grep -q 'already merged' "$T/mf"
+eq "no-op re-run pushed nothing" "$(rsha cc vibe)" "$v1"
+eq "no-op re-run made no workspace commit" "$(git -C "$T/ws-remote.git" rev-parse master)" "$ws1"
+# killed (SIGKILL) during the build -> re-run resumes
+push_feat cc feat/item-s now; tip_s="$(rsha cc feat/item-s)"
+export KPID="$T/kpid" KSTART="$T/kstart"
+# shellcheck disable=SC2016  # expanded by bash -c in merge-feature.sh
+inA env MERGE_BUILD_CMD='echo $PPID > "$KPID"; touch "$KSTART"; exec sleep 60' tools/merge-feature.sh common-c feat/item-s item-s > "$T/mf" 2>&1 &
+bg=$!
+for _ in $(seq 1 100); do [[ -e "$KSTART" ]] && break; sleep 0.1; done
+chk "kill: build started" [ -e "$KSTART" ]
+pkill -KILL -P "$(cat "$KPID")" 2>/dev/null; kill -KILL "$(cat "$KPID")" 2>/dev/null  # children first (no orphans)
+wait "$bg" 2>/dev/null
+eq "kill: nothing pushed" "$(rsha cc vibe)" "$v1"
+inA env MERGE_BUILD_CMD='echo "RESULT : OK"' tools/merge-feature.sh common-c feat/item-s item-s > "$T/mf" 2>&1; rc=$?
+eq "kill: re-run resumes and exits 0" "$rc" 0
+chk "kill: re-run skipped the merge" grep -q 'resuming' "$T/mf"
+chk "kill: feat/item-s merged" git -C "$T/cc.git" merge-base --is-ancestor "$tip_s" vibe
+# local vibe ahead by something else -> refused with a fix hint
+push_feat cc feat/item-t now
+git -C "$ACC" checkout -q vibe; git -C "$ACC" reset -q --hard origin/vibe
+echo stray > "$ACC/stray"; git -C "$ACC" add stray; git -C "$ACC" commit -qm "stray local commit"
+inA env MERGE_BUILD_CMD='echo "RESULT : OK"' tools/merge-feature.sh common-c feat/item-t item-t > "$T/mf" 2>&1; rc=$?
+eq "foreign local commit: refused" "$rc" 1
+chk "foreign local commit: fix hint" grep -q 'reset --hard origin/vibe' "$T/mf"
+git -C "$ACC" reset -q --hard origin/vibe
+
+# --- ws_commit_push never auto-aborts an unfinished rebase -------------------------------------
+(cd "$A" && git pull -q --rebase origin master); (cd "$B" && git pull -q --rebase origin master)
+echo "A2" > "$A/docs/shared.md"; (cd "$A" && tools/ws-commit.sh "A2" docs/shared.md) >/dev/null 2>&1
+echo "B2" > "$B/docs/shared.md"; git -C "$B" commit -qam "B2"; git -C "$B" fetch -q origin
+git -C "$B" rebase -q origin/master >/dev/null 2>&1
+chk "setup: rebase stopped on conflict" [ -d "$B/.git/rebase-merge" -o -d "$B/.git/rebase-apply" ]
+(cd "$B" && tools/ws-commit.sh "more" docs/shared.md) > "$T/o" 2>&1; rc=$?
+eq "ws_commit_push with a rebase in progress exits 1" "$rc" 1
+chk "ws_commit_push explains the unfinished rebase" grep -q 'rebase is in progress' "$T/o"
+chk "unfinished rebase left untouched" [ -d "$B/.git/rebase-merge" -o -d "$B/.git/rebase-apply" ]
+git -C "$B" rebase --abort; git -C "$B" reset -q --hard origin/master
+
 # --- stateless sync report ---------------------------------------------------------------------
 bare "$T/vs.git"; bare "$T/fork.git"; bare "$T/up.git"
 for r in vs fork up; do
@@ -193,6 +281,31 @@ chk "sync --no-fetch: nothing new this run" not grep -q "this run" "$T/s3"
 chk "sync: no .sync-state" not test -e "$A/.sync-state"
 chk "sync: no docs/sync-log" not test -e "$A/docs/sync-log"
 eq "sync: report is not tracked/untracked in git (build/ ignored)" "$(git -C "$A" status --porcelain -- build)" ""
+
+# --- sync-refs re-run safety: killed mid-clone, broken clone dir, stale git locks -------------
+FK="$A/ref-repos/forks/Foo__moonlight-qt"
+printf '#!/bin/sh\ntouch "%s"\nsleep 60\nshift\nexec sh -c "$*"\n' "$T/slowmark" > "$T/fakessh"; chmod +x "$T/fakessh"
+printf 'ref-repos/libs/slow\tssh://localhost%s\tlib\t\n' "$T/vs.git" >> "$A/repos.tsv"
+set -m  # own process group, so the whole run (git clone, ssh) can be killed at once
+(cd "$A" && GIT_SSH_VARIANT=simple GIT_SSH_COMMAND="$T/fakessh" exec tools/sync-refs.sh) > "$T/s4" 2>&1 &
+bg=$!; set +m
+for _ in $(seq 1 100); do [[ -e "$T/slowmark" ]] && break; sleep 0.1; done
+chk "sync kill: clone was in flight" [ -e "$T/slowmark" ]
+kill -KILL -- "-$bg" 2>/dev/null; wait "$bg" 2>/dev/null
+chk "sync kill: no half clone at the target path" not test -e "$A/ref-repos/libs/slow"
+inA env GIT_SSH_VARIANT=simple GIT_SSH_COMMAND="sh -c 'shift; exec sh -c \"\$*\"' ssh" tools/sync-refs.sh > "$T/s5" 2>&1
+chk "sync kill: re-run clones it" git_valid_clone "$A/ref-repos/libs/slow"
+eq "sync kill: temp clone dirs cleaned up" "$(find "$A/ref-repos/libs" -name 'slow.clone-tmp.*' | wc -l | tr -d ' ')" 0
+rm -rf "$FK"; mkdir -p "$FK"; git -C "$FK" init -q   # half clone left by an older tool version
+inA tools/sync-refs.sh > "$T/s6" 2>&1
+chk "sync: invalid clone dir detected" grep -q 'Foo__moonlight-qt was not a valid clone' "$T/s6"
+chk "sync: invalid clone dir re-cloned" git_valid_clone "$FK"
+touch "$FK/.git/index.lock"
+inA tools/sync-refs.sh > "$T/s7" 2>&1
+chk "sync: stale git lock reported" grep -q 'has git lock files' "$T/s7"
+rm -f "$FK/.git/index.lock"
+inA tools/sync-refs.sh > "$T/s8" 2>&1
+chk "sync: clean after removing the lock" not grep -q '^!!' "$T/s8"
 
 echo
 if [[ $FAIL -eq 0 ]]; then echo "multi-devbox: all checks passed"; else echo "multi-devbox: $FAIL failure(s)"; exit 1; fi
