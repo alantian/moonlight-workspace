@@ -106,6 +106,8 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/STATUS.md` — current state summary + things needing the owner.
 - `docs/INTEGRATED.md` — generated inventory of what is on each vibe branch (`tools/inventory.sh`).
 - `docs/upstreamable.md` — fixes kept PR-ready for upstream (`upstream-fix/*` branches).
+- `docs/glossary.md` — canonical setting / overlay names per client (check before adding a setting).
+- `docs/capability-spec.md` — host-capability gating rules + shared test vectors.
 - `docs/backlog.md` — feature backlog & status per repo (source of truth for "what's done").
 - `docs/building.md` — how to verify compilation.
 

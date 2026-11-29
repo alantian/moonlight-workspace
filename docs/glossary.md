@@ -81,7 +81,7 @@ network latency / Host processing latency min/max/avg). Fork lines come after it
 | 3 | **Glass to Glass Latency (estimate): median / p95 / ±bound ms** | capture timing negotiated (Qt also with VRR pacing) | "… ms" (to the actual present); without capture timing "… N ms (to Present)" | "… ms (to display submit)" | "… ms (to display submit)" | ✅ label; suffix is the honest platform measuring point |
 | 3a | …unavailable | no samples yet | "Glass to Glass Latency (estimate): N/A" | was ": unavailable" → ": N/A" | was ": unavailable" → ": N/A" | 🔧 |
 | 4 | **Host CPU usage: N%** | `HardwareMetricsVersion=1`, overlay on | same | same | same | ✅ |
-| 5 | **Host GPU (name): N% load, N% encoder, N °C, VRAM N MB (N%)** | same | was "N C" → "N °C" | "N °C" | was "N C" → "N °C" | 🔧 |
+| 5 | **Host GPU (name): N% load, N% encoder, N °C, VRAM N MB (N%)** | same | "N C" kept: the overlay font ModeSeven has no ° glyph ⚠️ | "N °C" | was "N C" → "N °C" | 🔧 |
 | 6 | **Host frame limiter: …** | host reports a frame limiter | same | same | same | ✅ |
 
 The order (stock → 1 → 2 → 3 → 4 → 5 → 6) is the same on all three clients. Fork additions on one client only:

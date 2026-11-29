@@ -215,7 +215,7 @@ Backlog ids in brackets.
 | PyroWave calibration / policy | ✅ all clients (Qt: global pace, iOS/Android: per host) | done: `and-pyrowave-calibration` (incl. link hint) |
 | PyroWave GPU backends | ⚠️ 4 paths | Vulkan (Linux/Windows/Android) + native Metal (macOS/iOS) [`qt-macos-andyg`, `ios-metal-pyrowave`] |
 | PyroWave quality options | ✅ hold-last-good-frame on all clients from the shared core (`PyroWaveHoldLastFrame`) | done: `pyrowave-shared-features` |
-| Capture-latency stat | ✅ all clients (Qt label "N/A", iOS/Android "unavailable … (to display submit)") | done: `and-capture-latency-stat` |
+| Capture-latency stat | ✅ all clients (all show "N/A" until mapped; mobile suffix "(to display submit)") | done: `and-capture-latency-stat` |
 | Stats overlay content/order | ⚠️ fork lines in one order on all three (stock → PyroWave → pacing → Glass to Glass → host CPU/GPU → frame limiter); labels unified on 🚧 `feat/stats-overlay-glossary`; PyroWave stat and iOS-only Bitrate line differ (owner decisions) | docs/glossary.md [`stats-overlay-glossary`] |
 | Setting names / defaults / ranges | ⚠️ docs/glossary.md; names unified on 🚧 `feat/stats-overlay-glossary`; open: Android virtual-display tri-state, host display scale range, PyroWave bitrate/pace, setting locations | one name per setting, docs/glossary.md [`stats-overlay-glossary`] |
 | Messages / translations | ⚠️ same English by copying; iOS English-only | shared message catalog reused by Qt .ts / Android strings.xml / iOS |
