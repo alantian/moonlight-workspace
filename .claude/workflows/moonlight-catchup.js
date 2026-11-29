@@ -58,7 +58,10 @@ await agent(`${RULES}\nMerge these triaged items into docs/backlog.md (dedupe ag
 
 const chosen = items.slice(0, MAX)
 if (items.length > MAX) log(`implementing top ${MAX} of ${items.length}; rest left as todo in docs/backlog.md`)
-if (!IMPLEMENT || chosen.length === 0) return { sync, items, implemented: [] }
+if (!IMPLEMENT || chosen.length === 0) {
+  await agent(`${RULES}\nIn the workspace repo root (${ROOT}), commit tracked changes (docs/, repos.tsv) from this triage run and push to origin master. Return the commit sha or "nothing to commit".`, { label: 'workspace-commit', phase: 'Triage' })
+  return { sync, items, implemented: [] }
+}
 
 // common-c items must land before client items that depend on them -> run common-c-touching items first, serially.
 const cc = chosen.filter(i => i.repos.includes('moonlight-common-c'))
@@ -92,5 +95,8 @@ for (let k = 0; k < ready.length; k++) {
   merged.push(await agent(`${RULES}\nMerge feat/${d.id} into integration in each touched mine/* repo (common-c first, then bump submodules in clients), rebuild both clients, ${PUSH_INTEGRATION ? 'push integration only if green' : 'do NOT push integration (human gate)'}, mark item done in docs/backlog.md, remove its worktrees. Return a one-line result.`,
     { label: `merge:${d.id}`, phase: 'Review' }))
 }
+
+await agent(`${RULES}\nFinal bookkeeping: update docs/STATUS.md (what landed this run, what needs the owner), then in the workspace repo root (${ROOT}, remote alantian/moonlight-workspace) commit all changes to tracked files (docs/, repos.tsv, tools/, AGENTS.md, .claude/workflows/) with a summary message and push to origin master. Return the commit sha.`,
+  { label: 'workspace-commit', phase: 'Review' })
 
 return { sync, items, implemented: done, merged }
