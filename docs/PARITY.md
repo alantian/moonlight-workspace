@@ -49,7 +49,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | VS§25.6 Multiple Remote Monitor screens | ✅ `5c978bac` | n/a (one stream per app) | n/a (one stream per app) | n/a | All three show the host's `/launch` 409/403 message as-is (iOS through the stock `launchFailed:`). |
 | VS§8 Runtime bitrate (`/bitrate` after `/api/abr/capabilities`) | ✅ `e8d6c8fd` (hotkeys) | ✅ `725535d0` (Back menu + hotkeys) | ✅ `20ec846` (edge-swipe sheet + hotkeys) | ✅ (Play/Pause sheet) | Ctrl+Alt+Shift+Up/Down on all. No client ABR loop anywhere. |
 | VS§25.3 Runtime bitrate above 500 Mbps | ✅ `5c978bac` | ✅ `9acc0abc` | ✅ `20ec846` | = | Same rule: `max_bitrate_kbps` > 500000 or a probe applied above 500 Mbps raises the cap to 2 Gbps. |
-| VS§9 Frame-limiter info (read-only) | ✅ `e8d6c8fd` | ❌ no row | ✅ `20ec846` (b024a2d) | = | Android never parses `FrameLimiter*`. |
+| VS§9 Frame-limiter info (read-only) | ✅ `e8d6c8fd` | ✅ `e50cc324` | ✅ `20ec846` (b024a2d) | = | Same wording everywhere ("Host frame limiter: …" overlay, "Host Frame Limiter" details). |
 | VS§10 Sleep host (`/power-actions/v1`) | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | Labels differ: "Sleep Host" / "Sleep host" / "Sleep PC". |
 | VS§11 Hardware metrics overlay | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | Same polling rule (≥max(2 s, interval_ms); stop on 403/409; back off on 503). |
 | VS§12 DualSense waveform haptics (PCM `0x5601`) | ✅ `f0b81c2d`, lazy open `8025f33a` (Win/Linux only) | ✅ `9ca69f60` (USB, 4-ch audio) | ❌ ios-dualsense-haptics (spike) | ❌ same | Qt macOS is not compiled in (`dualsensehaptics.cpp` guards on `__linux__`/`_WIN32`). |
@@ -58,7 +58,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | VS§15 Steam Controller 2026 (`LI_CTYPE_STEAM` caps, `0x5504/0x5505`) | ❌ no row (stock typing only; Nonary e6cd0ce7 skipped) | ✅ `313abe06` (USB + opt-in BLE) | ❌ ios-steam-controller (spike, BLE only) | ❌ same | CC API `LiStartConnectionWithSteamController` is on vibe. |
 | VS§16 AC-3 / E-AC-3 audio | n/a (SDL audio has no bitstream passthrough; decoding to PCM gains nothing over Opus) | ✅ `f9903186` (passthrough, opt-in, API 29+) | ❌ ios-dolby-audio (likely reject) | ❌ ios-dolby-audio | CC opt-in `supportedAudioCodecs` (`a52c49c`). |
 | VS§17 Capture-timing metadata (CC negotiation) | ✅ (CC `dd0bf6d`) | ✅ (CC `dd0bf6d`) | ✅ (CC `dd0bf6d`) | = | Canary-only on the host. Opt-out `MOONLIGHT_CAPTURE_TIMING=0`. |
-| VS§17 Capture→display latency stat | ✅ (`pacer/capturelatency`, plvk) | ❌ no row (noted as remaining in canary-capture-timing-verify) | ✅ `08eabe7` | = | Matched / conservative latency: 🚧 qt-nonary-calib-latency, 🚧 ios-calib-latency-fixes. |
+| VS§17 Capture→display latency stat | ✅ (`pacer/capturelatency`, plvk) | ✅ `805ed66b` (iOS label, "to display submit") | ✅ `08eabe7` | = | Matched / conservative latency: 🚧 qt-nonary-calib-latency, 🚧 ios-calib-latency-fixes. |
 | VS§25.4 RTSP 400 "pacing limit" hint | ✅ `5c978bac` | ✅ `9acc0abc` | ✅ `08eabe7` | = | Heuristic: any RTSP 400 on a non-GFE host. A CC `LiGetLastRtspFailure()` to narrow it to ANNOUNCE is not done. |
 | VS§20 `ArtVersion` box-art cache key | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = | |
 | VS§18/19/21 FEC-status pacing, `gcpersist`, input geometry | ✅ stock | ✅ stock | ✅ stock | = | No client work. |
@@ -68,7 +68,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 
 | Feature | Qt | Android | iOS | tvOS | Notes |
 |---|---|---|---|---|---|
-| Decoder + renderer | ✅ `29c07372` (D3D11, plvk) + macOS MoltenVK/Metal `13629125` | ✅ `50ac62a4` (Vulkan, MLX) | ✅ `e1a471b` (MoltenVK, CPU readback, iPhone/iPad) | ✅ `e1a471b` (aixile origin) | All use bitstream 186f0393. |
+| Decoder + renderer | ✅ `29c07372` (D3D11, plvk) + macOS MoltenVK/Metal `13629125` | ✅ `50ac62a4` (Vulkan, MLX) | ✅ `e1a471b` (MoltenVK, CPU readback, iPhone/iPad) | ✅ `e1a471b` (aixile origin) | All accept the v1 bitstream family (host 186f0393; common-c `LiIsPyroWaveBitstreamCompatible`, CC `b320648`; Qt `b0bf84af`, iOS `d2ef1b4`, And `76689377`). |
 | Offered only on unambiguous advertisement (§0 collision rule) | ✅ | ✅ | ✅ (89f20b4) | = | CC `LiIsHostPyroWaveCapable`, `SCM_MASK_PYROWAVE_UNAMBIGUOUS`. |
 | Native Metal decode (no MoltenVK / readback) | 🚧 qt-macos-andyg | n/a | 🚧 ios-metal-pyrowave | 🚧 ios-metal-pyrowave | Should share one design (AGENTS.md). |
 | HDR10 (10-bit) | ✅ | ✅ (`VIDEO_FORMAT_PYROWAVE_10BIT`) | ❌ 8-bit 4:2:0 only → 🚧 ios-metal-pyrowave | = | |
@@ -109,7 +109,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 |---|---|---|---|---|---|
 | DualSense haptics / speaker PCM | see VS§12/13 | | | | |
 | Steam Controller 2026 | see VS§15 | | | | |
-| Rumble intensity + "Haptic" feel | ❌ (after And lands) | 🚧 and-rumble-intensity | ❌ (after And lands) | ❌ | Default = stock. |
+| Rumble intensity + "Haptic" feel | ✅ `2e2c6ab0` | ✅ `33e167b8` | 🚧 ios-rumble-intensity | 🚧 ios-rumble-intensity | Default = stock. Qt help says "Does not change native DualSense haptics" (no device-vibration fallback). |
 | Rumble only on strength change | n/a (SDL; the bug is in Android's vibrator binder) | ✅ `b0889346` | n/a | n/a | |
 | Xbox USB rumble before first input | n/a | ✅ `c1cc062d` | n/a | n/a | Android's own USB driver. |
 | Native touch passthrough | ✅ stock | ✅ stock | 🚧 ios-native-touch-pencil | n/a | iOS stock sends pen events only. |
@@ -127,6 +127,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | In-stream menu (bitrate, disconnect) | ❌ no row (hotkeys only) | ✅ `725535d0` (Back) | ✅ `20ec846` (edge swipe) | ✅ (Play/Pause) | |
 | Readable stream warnings before connect; coarse bitrate editing | 🚧 qt-nonary-ux | — | — | — | Follow-ups after it lands. |
 | Wake-on-LAN | ✅ stock | ✅ stock | ✅ stock; fixes 🚧 ios-small-prs (#668) | = | |
+| Real client uniqueid for non-GFE hosts | ✅ upstream 170801ba | ✅ `d8eca6fc` (upstream-fix/true-uid; decided per serverinfo, cancel/applist keep the placeholder) | ✅ ios-small-prs (#715) | ✅ | GFE keeps `0123456789ABCDEF`. |
 | tvOS bitrate up to 500 Mbps, per-install client UID | n/a | n/a | 🚧 ios-small-prs (#715) | 🚧 ios-small-prs (#712) | |
 | Debug mode + redacted log export | ✅ `6bd65cf8`, `57d01efb` | ❌ no row | ❌ no row | ❌ | |
 | Server-commands overlay | n/a | n/a | n/a | n/a | Rejected (qt-server-commands-overlay): Vibeshine has no support. |
@@ -208,7 +209,7 @@ Backlog ids in brackets.
 | PyroWave calibration / policy | ✅ all clients (Qt: global pace, iOS/Android: per host) | done: `and-pyrowave-calibration` (incl. link hint) |
 | PyroWave GPU backends | ⚠️ 4 paths | Vulkan (Linux/Windows/Android) + native Metal (macOS/iOS) [`qt-macos-andyg`, `ios-metal-pyrowave`] |
 | PyroWave quality options | ⚠️ hold-last-good-frame iOS only | same option/name/default everywhere [`pyrowave-hold-last-frame`] |
-| Capture-latency stat | ⚠️ Android missing | same rules + labels [`and-capture-latency-stat`] |
+| Capture-latency stat | ✅ all clients (Qt label "N/A", iOS/Android "unavailable … (to display submit)") | done: `and-capture-latency-stat` |
 | Stats overlay content/order | ❌ per client | same lines, labels, order [`stats-overlay-glossary`] |
 | Setting names / defaults / ranges | ⚠️ aligned by hand; names differ (Request VRR …, Sleep Host/PC, Auto vs Host Decides) | settings glossary in docs, one name per setting [`stats-overlay-glossary`] |
 | Messages / translations | ⚠️ same English by copying; iOS English-only | shared message catalog reused by Qt .ts / Android strings.xml / iOS |
