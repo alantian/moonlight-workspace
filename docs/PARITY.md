@@ -127,6 +127,8 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | In-stream menu (bitrate, disconnect) | ❌ no row (hotkeys only) | ✅ `725535d0` (Back) | ✅ `20ec846` (edge swipe) | ✅ (Play/Pause) | |
 | Readable stream warnings before connect; coarse bitrate editing | 🚧 qt-nonary-ux | — | — | — | Follow-ups after it lands. |
 | Wake-on-LAN | ✅ stock | ✅ stock | ✅ stock; fixes 🚧 ios-small-prs (#668) | = | |
+| PyroWave "Hold Last Good PyroWave Frame" (off, ≤100 ms) | ✅ `a1a2a360` | ✅ `4caa9b26` (not applied to late-frame cuts) | ✅ `9f404b5` | ✅ `9f404b5` | Shared core `core/pyrowaveholdlastframe.h` (pyrowave `48bbe10`); same key/label/help. |
+| PyroWave severe packet-loss warning | ✅ (Nonary) `a1a2a360` | ✅ `4caa9b26` | ✅ `9f404b5` | ✅ `9f404b5` | Unified rule: shown whenever the stock poor-connection warning would be, same switch (Qt connectionWarnings, And !disableWarnings, iOS always), alongside the stock text. |
 | Real client uniqueid for non-GFE hosts | ✅ upstream 170801ba | ✅ `d8eca6fc` (upstream-fix/true-uid; decided per serverinfo, cancel/applist keep the placeholder) | ✅ ios-small-prs (#715) | ✅ | GFE keeps `0123456789ABCDEF`. |
 | tvOS bitrate up to 500 Mbps, per-install client UID | n/a | n/a | 🚧 ios-small-prs (#715) | 🚧 ios-small-prs (#712) | |
 | Debug mode + redacted log export | ✅ `6bd65cf8`, `57d01efb` | ❌ no row | ❌ no row | ❌ | |
@@ -208,7 +210,7 @@ Backlog ids in brackets.
 | PyroWave framing | ❌ Qt (Nonary, latest), iOS (older Nonary copy), Android (Moonlight X re-impl) | Nonary everywhere [`ios-pyrowave-framing-update`, `and-pyrowave-nonary-framing`] |
 | PyroWave calibration / policy | ✅ all clients (Qt: global pace, iOS/Android: per host) | done: `and-pyrowave-calibration` (incl. link hint) |
 | PyroWave GPU backends | ⚠️ 4 paths | Vulkan (Linux/Windows/Android) + native Metal (macOS/iOS) [`qt-macos-andyg`, `ios-metal-pyrowave`] |
-| PyroWave quality options | ⚠️ hold-last-good-frame iOS only | same option/name/default everywhere [`pyrowave-hold-last-frame`] |
+| PyroWave quality options | ✅ hold-last-good-frame on all clients from the shared core (`PyroWaveHoldLastFrame`) | done: `pyrowave-shared-features` |
 | Capture-latency stat | ✅ all clients (Qt label "N/A", iOS/Android "unavailable … (to display submit)") | done: `and-capture-latency-stat` |
 | Stats overlay content/order | ❌ per client | same lines, labels, order [`stats-overlay-glossary`] |
 | Setting names / defaults / ranges | ⚠️ aligned by hand; names differ (Request VRR …, Sleep Host/PC, Auto vs Host Decides) | settings glossary in docs, one name per setting [`stats-overlay-glossary`] |
