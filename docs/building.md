@@ -30,6 +30,12 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
   CUDA is opt-in upstream: pass `-- CONFIG+=enable-cuda`.
 - Env: `JOBS`, `CONFIG_NAME=debug`, `CLEAN=1`, `BUILD_DIR=…`, `CONTAINER_ENGINE=docker`.
 - Builds are incremental (build dir is kept). Use `CLEAN=1` after switching branches if anything looks stale.
+- After a successful build, `tools/qml-selftest.sh <build dir>` runs the binary in the container with
+  `MOONLIGHT_QML_SELFTEST=1 QT_QPA_PLATFORM=offscreen` (compiles every `qrc:/gui/*.qml`, instantiates
+  SettingsView standalone and inside main.qml; no network). `RESULT : OK` requires it to pass
+  (`qmltest:` line in the summary). `SKIP_QML_SELFTEST=1` skips it; checkouts without the self-test
+  (pre `feat/qt-debug-mode`) are skipped automatically. Output: `build/qt-<name>/qml-selftest.{txt,log}`.
+  QML errors are runtime-only, so this is what catches a page that silently fails to load.
 
 ## moonlight-android (host build)
 

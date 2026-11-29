@@ -3,7 +3,7 @@
 # Usage: tools/build-qt.sh [path-to-moonlight-qt] [-- extra qmake args]
 # Env:   JOBS (default nproc), CONFIG_NAME (release|debug, default release),
 #        CLEAN=1 (wipe build dir first), REBUILD_IMAGE=1, CONTAINER_ENGINE (podman|docker),
-#        BUILD_DIR (override output dir)
+#        BUILD_DIR (override output dir), SKIP_QML_SELFTEST=1 (skip the QML self-test)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -66,6 +66,23 @@ echo "time   : ${ELAPSED}s"
 grep -E "^Project MESSAGE:" "$BUILD_DIR/build.log" | sort -u | sed 's/^/feature: /' || true
 if [[ $RC -ne 0 || ! -x "$BIN" ]]; then
     echo "RESULT : FAILED (exit $RC)"; [[ $RC -ne 0 ]] && exit $RC || exit 1
+fi
+# QML pages are only compiled at runtime, so a broken page still builds. Run the
+# app's QML self-test (tools/qml-selftest.sh) before declaring success.
+if [[ -n "${SKIP_QML_SELFTEST:-}" ]]; then
+    echo "qmltest: SKIPPED (SKIP_QML_SELFTEST set)"
+elif ! grep -q MOONLIGHT_QML_SELFTEST "$SRC/app/main.cpp"; then
+    echo "qmltest: SKIPPED (checkout predates the QML self-test)"
+else
+    if CONTAINER_ENGINE="$ENGINE" "$ROOT/tools/qml-selftest.sh" "$BUILD_DIR" > "$BUILD_DIR/qml-selftest.txt"; then
+        echo "qmltest: PASSED ($(grep -c '^PASS' "$BUILD_DIR/qml-selftest.txt") checks)"
+    else
+        echo "qmltest: FAILED"
+        grep -E '^(FAIL|QML self-test)' "$BUILD_DIR/qml-selftest.txt" | sed 's/^/qmltest: /' || true
+        echo "qmltest: details in $BUILD_DIR/qml-selftest.txt and $BUILD_DIR/qml-selftest.log"
+        echo "RESULT : FAILED (QML self-test)"
+        exit 1
+    fi
 fi
 echo "RESULT : OK"
 echo "binary : $BIN"
