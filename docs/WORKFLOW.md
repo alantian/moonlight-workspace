@@ -61,6 +61,7 @@ copies running at the same time in the same checkout; don't do that.
 | `ws-commit.sh` | nothing to commit/push → exit 0 | a commit made but not pushed is pushed by the re-run; an unfinished rebase is never auto-aborted (exit 1 with instructions) |
 | `inventory.sh` | regenerates `docs/INTEGRATED.md` | output written atomically (old file kept on interrupt) |
 | `doctor.sh` | read-only | read-only |
+| `scripts/install-macos.sh` (in the qt fork) | re-install of the same build is a no-op swap | stages the new app beside the old one and swaps; an app set aside by an interrupted run is restored first |
 
 ## Bookkeeping that makes the loop incremental
 - `docs/vibeshine-client-features.md` and each `docs/forks-*.md` record a
