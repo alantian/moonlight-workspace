@@ -4,10 +4,11 @@
 # Clones every repo in repos.tsv (mine/ + ref-repos/), adds `upstream` remotes to mine/ clones
 # (from the notes column "upstream=owner/repo"), checks out `vibe`, inits submodules.
 set -uo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+ROOT="$WS_ROOT"; cd "$ROOT" || exit 1
 mkdir -p mine ref-repos/official ref-repos/servers ref-repos/forks ref-repos/libs worktrees
 tools/sync-refs.sh >/dev/null            # clones everything missing, fetches the rest
-while IFS=$'\t' read -r path url role notes; do
+while IFS=$'\t' read -r path _ role notes; do
   [[ -z "$path" || "$path" == \#* || "$role" != mine ]] && continue
   up=$(grep -o 'upstream=[^;[:space:]]*' <<<"$notes" | cut -d= -f2)
   if [[ -n "$up" ]] && ! git -C "$path" remote | grep -qx upstream; then
@@ -18,4 +19,4 @@ while IFS=$'\t' read -r path url role notes; do
   git -C "$path" submodule update -q --init --recursive
   echo "ready: $path ($(git -C "$path" branch --show-current))"
 done < repos.tsv
-echo "Workspace ready. Read AGENTS.md; build with tools/build-qt.sh / tools/build-android.sh."
+echo "Workspace ready. Next: tools/doctor.sh (prerequisites), then read AGENTS.md / docs/SETUP.md."

@@ -4,15 +4,17 @@
 # Aborts (leaving the merge in progress for manual resolution) on conflicts.
 # Pushes vibe only if the build prints "RESULT : OK".
 set -uo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-case "$1" in
-  qt) REPO=mine/moonlight-qt; BUILD=(tools/build-qt.sh) ; BUILD_ARGS=() ;;
-  android) REPO=mine/moonlight-android; BUILD=(tools/build-android.sh) ; BUILD_ARGS=(build connectedCheck) ;;
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+ROOT="$WS_ROOT"
+case "${1:-}" in
+  qt) REPO=mine/moonlight-qt; BUILD=("$WS_TOOLS/build-qt.sh") ; BUILD_ARGS=() ;;
+  android) REPO=mine/moonlight-android; BUILD=("$WS_TOOLS/build-android.sh") ; BUILD_ARGS=(build connectedCheck) ;;
   common-c) REPO=mine/moonlight-common-c; BUILD=() ; BUILD_ARGS=() ;;
   *) echo "usage: $0 <qt|android|common-c> <branch> [backlog-id] [msg]"; exit 2 ;;
 esac
+[[ -n "${2:-}" ]] || { echo "usage: $0 <qt|android|common-c> <branch> [backlog-id] [msg]"; exit 2; }
 BR="$2"; ID="${3:-}"; MSG="${4:-Merge $BR}"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 git -C "$REPO" fetch -q origin || exit 1
 git -C "$REPO" checkout -q vibe || exit 1
 git -C "$REPO" merge -q --ff-only origin/vibe 2>/dev/null
@@ -24,7 +26,7 @@ LOG=$(mktemp)
 if [[ ${#BUILD[@]} -gt 0 ]]; then
   "${BUILD[@]}" "$REPO" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} > "$LOG" 2>&1
 else
-  B=$(mktemp -d); { cmake -S "$REPO" -B "$B" -DBUILD_ABI_REGRESSION_TESTS=ON && cmake --build "$B" -j"$(nproc)" && (cd "$B" && ctest) && echo "RESULT : OK"; } > "$LOG" 2>&1
+  B=$(mktemp -d); { cmake -S "$REPO" -B "$B" -DBUILD_ABI_REGRESSION_TESTS=ON && cmake --build "$B" -j"$(ncpu)" && (cd "$B" && ctest) && echo "RESULT : OK"; } > "$LOG" 2>&1
 fi
 tail -3 "$LOG"
 if ! grep -q "RESULT : OK" "$LOG"; then
@@ -34,6 +36,6 @@ git -C "$REPO" push -q origin vibe || exit 1
 WT="$ROOT/worktrees/${BR#feat/}"
 [[ -d "$WT" ]] && git -C "$REPO" worktree remove --force "$WT"
 if [[ -n "$ID" ]]; then
-  sed -i "s/^| $ID | \(.*\) | \(review\|todo\|in-progress\) | /| $ID | \1 | done | /" docs/backlog.md
+  sed_inplace -E "s/^\| $ID \| (.*) \| (review|todo|in-progress) \| /| $ID | \1 | done | /" docs/backlog.md
 fi
 echo "merged $BR into $REPO vibe: $(git -C "$REPO" log --oneline -1)"

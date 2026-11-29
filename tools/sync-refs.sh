@@ -6,13 +6,14 @@
 # branch (they must never carry local edits). mine/ clones are only fetched (origin+upstream).
 # A report is written to docs/sync-log/<date>.md and state to .sync-state/.
 set -uo pipefail
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$ROOT"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+ROOT="$WS_ROOT"
+cd "$ROOT" || exit 1
 FETCH=1; [[ "${1:-}" == "--no-fetch" ]] && FETCH=0
 STATE="$ROOT/.sync-state"; mkdir -p "$STATE" "$ROOT/docs/sync-log"
 REPORT="$ROOT/docs/sync-log/$(date +%F).md"
 {
-echo "# Sync report $(date -Iseconds)"
+echo "# Sync report $(iso_now)"
 echo
 } > "$REPORT.tmp"
 
@@ -54,7 +55,7 @@ sync_one() {
   fi
 }
 
-while IFS=$'\t' read -r path url role notes; do
+while IFS=$'\t' read -r path url role _; do
   [[ -z "$path" || "$path" == \#* ]] && continue
   sync_one "$path" "$url" "$role" > "$STATE/out.$(echo "$path" | tr '/' '_')" 2>&1 &
   # limit parallelism

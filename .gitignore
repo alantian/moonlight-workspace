@@ -2,6 +2,7 @@
 build/
 tools/jdk/
 tools/jdk*
+tools/qt/
 *.apk
 *.zip
 *.tar.gz
