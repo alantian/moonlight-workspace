@@ -66,7 +66,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   `v6.2.0-vibe.1`, android `v12.2-vibe.1`, common-c `vibe.<n>` — upstream has no versions).
   Bump `<n>` per tag; reset to 1 when the upstream version changes.
 - Each fork's README on `vibe` starts with a fork section (what it adds, with sources for
-  cherry-picked items, CI badge/links, branch model) above the untouched upstream README.
+  cherry-picked items, CI badge/links, branch model, a link to this public workspace repo) above the untouched upstream README.
   **Update that feature list whenever a feature is merged.**
 - `feat/<topic>` — one per feature / port; merged into `vibe` after it builds.
 - Upstream catch-up: `git merge upstream/master` into `vibe` (merge, don't rebase —
