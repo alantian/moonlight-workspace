@@ -1,0 +1,222 @@
+# Client parity matrix
+
+Feature × client matrix for the owner's Moonlight clients: `alantian/moonlight-qt` (Qt),
+`alantian/moonlight-android` (Android), `alantian/moonlight-ios` (iOS + tvOS), all built on
+`alantian/moonlight-common-c` (CC). This is the matrix the AGENTS.md rule *"Coherence across
+clients"* refers to. When a feature lands in one client, the other clients get a backlog row or an
+`n/a` with a reason here.
+
+**Update this file on every merge into a `vibe` branch**, in the same change that updates
+`docs/backlog.md`. Cells were verified against the code on each fork's `origin/vibe`, not just
+copied from the backlog.
+
+Snapshot: 2026-11-29. Qt vibe `8b8b9dd9`, Android vibe `0d3ecf70`, iOS vibe `6bca286`, CC vibe
+`dd0bf6d`. All three clients pin CC `dd0bf6d`, so `cc-capture-clock-bound` is done everywhere.
+
+Legend:
+- ✅ done: vibe merge sha and/or backlog id
+- 🚧 in progress: the `feat/` branch. The branches claimed this round have **no commits yet**
+  (each tip == `origin/vibe`).
+- ❌ gap: backlog id if a row exists, otherwise "no row". Proposed rows are listed under
+  [Gaps worth closing](#gaps-worth-closing).
+- n/a: not applicable, with a one-line reason
+- ? unverified
+- tvOS column: `=` means the same as iOS.
+
+Merge shas used below: Qt `0891ba55` launch-params, `e8d6c8fd` host-actions, `f0b81c2d`
+dualsense-haptics, `8025f33a` haptics-lazy-audio, `29c07372` pyrowave, `5583cb39` vrr-pacer,
+`43b083d9` reconnect-deeplinks, `3271dcde` remote-session-ux, `094a14be` vsr, `5c978bac`
+canary-client-items, `c01602dd` pyrowave-host-resolution-cap, `13629125` macos-pyrowave,
+`6bd65cf8` debug-mode. Android `a6d01ce5` launch-params, `725535d0` host-actions, `50ac62a4`
+pyrowave, `f27a616a` pyrowave-robustness, `f9903186` dolby, `313abe06` steam-controller, `c1cc062d`
+xbox-early-rumble, `55899a05` latency-audio, `110a1bca` remote-session-ux, `7804b0eb` hdr-routing,
+`9acc0abc` canary-client-items, `9ca69f60` dualsense-haptics-pcm, `b0889346` rumble-dedupe,
+`30124086` pyrowave-host-resolution-cap, `25587765` android-ci. iOS `60aee15` vibe-base, `252895d`
+uiscene, `6f330a1` launch-params, `e1a471b` pyrowave, `20ec846` host-actions, `08eabe7`
+canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
+
+---
+
+## Vibeshine host features (by VS§ in docs/vibeshine-client-features.md)
+
+| Feature | Qt | Android | iOS | tvOS | Notes |
+|---|---|---|---|---|---|
+| VS§4 `clientVrrRequested` (VRR capture request) | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | n/a (no VRR output) | Off by default everywhere. Labels differ: Qt "Request VRR from host", And "Request VRR capture", iOS "Request VRR Capture". |
+| VS§5 `virtualDisplay` + `scaleFactor` (gated on `VirtualDisplayCapable`) | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = (Settings.bundle) | Labels differ: Qt Auto/Always/Never, iOS Host Decides/Always/Never, And tri-state pref + per-launch menu (iOS also has a long-press menu, Qt does not). |
+| VS§5 `clientName` (+ user override) | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | ✅ (no override field) | tvOS override not done (noted in ios-launch-params). |
+| VS§6 `clientWarning`(+Message) toast | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = | |
+| VS§7 Remote Monitor / Input tiles (UUID `9a1c5a25-…`) | ✅ `3271dcde` | ✅ `110a1bca` | ✅ `20ec846` (e4fd9c1) | = | Android has no label strip over host art. `appuuid` is sent only for host-control `/launch` in all three clients. Normal launches still use `appid` only (ok per VS§22). |
+| VS§25.6 Multiple Remote Monitor screens | ✅ `5c978bac` | n/a (one stream per app) | n/a (one stream per app) | n/a | All three show the host's `/launch` 409/403 message as-is (iOS through the stock `launchFailed:`). |
+| VS§8 Runtime bitrate (`/bitrate` after `/api/abr/capabilities`) | ✅ `e8d6c8fd` (hotkeys) | ✅ `725535d0` (Back menu + hotkeys) | ✅ `20ec846` (edge-swipe sheet + hotkeys) | ✅ (Play/Pause sheet) | Ctrl+Alt+Shift+Up/Down on all. No client ABR loop anywhere. |
+| VS§25.3 Runtime bitrate above 500 Mbps | ✅ `5c978bac` | ✅ `9acc0abc` | ✅ `20ec846` | = | Same rule: `max_bitrate_kbps` > 500000 or a probe applied above 500 Mbps raises the cap to 2 Gbps. |
+| VS§9 Frame-limiter info (read-only) | ✅ `e8d6c8fd` | ❌ no row | ✅ `20ec846` (b024a2d) | = | Android never parses `FrameLimiter*`. |
+| VS§10 Sleep host (`/power-actions/v1`) | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | Labels differ: "Sleep Host" / "Sleep host" / "Sleep PC". |
+| VS§11 Hardware metrics overlay | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | Same polling rule (≥max(2 s, interval_ms); stop on 403/409; back off on 503). |
+| VS§12 DualSense waveform haptics (PCM `0x5601`) | ✅ `f0b81c2d`, lazy open `8025f33a` (Win/Linux only) | ✅ `9ca69f60` (USB, 4-ch audio) | ❌ ios-dualsense-haptics (spike) | ❌ same | Qt macOS is not compiled in (`dualsensehaptics.cpp` guards on `__linux__`/`_WIN32`). |
+| VS§13 DualSense speaker PCM (`0x5602`) | ✅ `f0b81c2d` (Win/Linux) | ❌ no row (follow-up noted in and-dualsense-haptics-pcm) | ❌ ios-dualsense-haptics | ❌ same | |
+| VS§14 `psmap` PlayStation hint | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = | |
+| VS§15 Steam Controller 2026 (`LI_CTYPE_STEAM` caps, `0x5504/0x5505`) | ❌ no row (stock typing only; Nonary e6cd0ce7 skipped) | ✅ `313abe06` (USB + opt-in BLE) | ❌ ios-steam-controller (spike, BLE only) | ❌ same | CC API `LiStartConnectionWithSteamController` is on vibe. |
+| VS§16 AC-3 / E-AC-3 audio | n/a (SDL audio has no bitstream passthrough; decoding to PCM gains nothing over Opus) | ✅ `f9903186` (passthrough, opt-in, API 29+) | ❌ ios-dolby-audio (likely reject) | ❌ ios-dolby-audio | CC opt-in `supportedAudioCodecs` (`a52c49c`). |
+| VS§17 Capture-timing metadata (CC negotiation) | ✅ (CC `dd0bf6d`) | ✅ (CC `dd0bf6d`) | ✅ (CC `dd0bf6d`) | = | Canary-only on the host. Opt-out `MOONLIGHT_CAPTURE_TIMING=0`. |
+| VS§17 Capture→display latency stat | ✅ (`pacer/capturelatency`, plvk) | ❌ no row (noted as remaining in canary-capture-timing-verify) | ✅ `08eabe7` | = | Matched / conservative latency: 🚧 qt-nonary-calib-latency, 🚧 ios-calib-latency-fixes. |
+| VS§25.4 RTSP 400 "pacing limit" hint | ✅ `5c978bac` | ✅ `9acc0abc` | ✅ `08eabe7` | = | Heuristic: any RTSP 400 on a non-GFE host. A CC `LiGetLastRtspFailure()` to narrow it to ANNOUNCE is not done. |
+| VS§20 `ArtVersion` box-art cache key | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = | |
+| VS§18/19/21 FEC-status pacing, `gcpersist`, input geometry | ✅ stock | ✅ stock | ✅ stock | = | No client work. |
+| Client mic / clipboard | n/a | n/a | n/a | n/a | Rejected: Vibeshine has neither (mic-passthrough, ios-mic-clipboard). |
+
+## PyroWave
+
+| Feature | Qt | Android | iOS | tvOS | Notes |
+|---|---|---|---|---|---|
+| Decoder + renderer | ✅ `29c07372` (D3D11, plvk) + macOS MoltenVK/Metal `13629125` | ✅ `50ac62a4` (Vulkan, MLX) | ✅ `e1a471b` (MoltenVK, CPU readback, iPhone/iPad) | ✅ `e1a471b` (aixile origin) | All use bitstream 186f0393. |
+| Offered only on unambiguous advertisement (§0 collision rule) | ✅ | ✅ | ✅ (89f20b4) | = | CC `LiIsHostPyroWaveCapable`, `SCM_MASK_PYROWAVE_UNAMBIGUOUS`. |
+| Native Metal decode (no MoltenVK / readback) | 🚧 qt-macos-andyg | n/a | 🚧 ios-metal-pyrowave | 🚧 ios-metal-pyrowave | Should share one design (AGENTS.md). |
+| HDR10 (10-bit) | ✅ | ✅ (`VIDEO_FORMAT_PYROWAVE_10BIT`) | ❌ 8-bit 4:2:0 only → 🚧 ios-metal-pyrowave | = | |
+| 4:4:4 | ✅ | ❌ no row (Game.java never advertises `_444`) | ❌ → 🚧 ios-metal-pyrowave | = | |
+| Partial / lost-packet frames | ✅ (Nonary) | ✅ `f27a616a` | ✅ (PyroWaveRenderer `BUFFER_TYPE_LOST`) | = | |
+| Late-frame reassembly deadline (`LiSetVideoReassemblyDeadlineCallback`) | ✅ (session.cpp, VRR pacer) | ✅ `f27a616a` | ❌ no row | ❌ | |
+| Vulkan 1.1 devices | n/a | ✅ `f27a616a` (Port 0268990f) | n/a (MoltenVK) | n/a | |
+| UDP link calibration (VS§3) + `pyrowavePaceMbps` | ✅ `29c07372` | ❌ no row | ✅ `03b502a` | = | Calibration fixes: 🚧 qt-nonary-calib-latency, 🚧 ios-calib-latency-fixes. |
+| Host resolution cap (`max_stream_resolution`) | ✅ `c01602dd` | ✅ `30124086` | ❌ no row (`pyrowaveframing.cpp` still rejects "differs from the stream") | ❌ same | Black screen on capped hosts. |
+| LZ4 compression (`pyrowaveCompression`) | ✅ (only if `PyroWaveCompressionVersion`) | ❌ no row | ❌ no row | ❌ | Watch item: no host advertises it (Vibeshine doesn't). |
+| Robustness follow-ups (MLX 627ce0cf, 5dc2aaa4, 8a55d50d, 0268990f) | n/a | ✅ already in `f27a616a`; 🚧 and-pyrowave-followups duplicates it | n/a | n/a | See the report below. |
+
+## Video / rendering
+
+| Feature | Qt | Android | iOS | tvOS | Notes |
+|---|---|---|---|---|---|
+| Client VRR frame pacer (Nonary) | ✅ `5583cb39` (off by default) | n/a (no app-driven VRR swapchain; MLX pacer only for PyroWave) | n/a (OS-managed ProMotion) | n/a | |
+| Video Super Resolution / upscaling | ✅ `094a14be` (RTX VSR / Intel VPE, Linux Lanczos) | n/a (MediaCodec → SurfaceView, no hook for an upscaler) | ❌ no row (MetalFX possible) | ❌ | Optional. |
+| HDR-capable display-mode selection | n/a (OS setting) | ✅ `7804b0eb` (Android 14+) | n/a | n/a | |
+| Vendor low-latency decoder keys / ULL | n/a | ✅ `55899a05` (opt-in) | n/a | n/a | MediaCodec-specific. |
+| macOS EDR + Metal pacing (andygrundman) | 🚧 qt-macos-andyg | n/a | ❌ ios-metal-renderer | ❌ ios-metal-renderer | |
+| Simplified latency / pacing HUD (Nonary) | 🚧 qt-nonary-ux | — | — | — | Follow-ups after it lands (see below). |
+| Stats overlay: drops shown as % bug | n/a | n/a | 🚧 ios-stats-fix | = | iOS-only upstream bug (StreamManager.m). |
+| Vulkan render-thread deadlock fix | ✅ `27964864` (upstream-fix/plvk-colorspace-hint-deadlock) | n/a | n/a | n/a | plvk is Qt-only. |
+| VTMetalRenderer display-link leak fix | ✅ `6f425c8c` (upstream-fix/vt-metal-displaylink) | n/a | n/a | n/a | macOS Qt-only. |
+
+## Audio
+
+| Feature | Qt | Android | iOS | tvOS | Notes |
+|---|---|---|---|---|---|
+| AC-3 / E-AC-3 | see VS§16 | | | | |
+| AAudio low-latency output | n/a | ✅ `55899a05` (opt-in) | n/a | n/a | Android API. |
+| Spatial / multichannel audio | 🚧 qt-macos-andyg (CoreAudio, macOS) | n/a (OS Spatializer handles multichannel AudioTrack) | ❌ ios-spatial-audio | ❌ ios-spatial-audio | |
+
+## Input / controllers
+
+| Feature | Qt | Android | iOS | tvOS | Notes |
+|---|---|---|---|---|---|
+| DualSense haptics / speaker PCM | see VS§12/13 | | | | |
+| Steam Controller 2026 | see VS§15 | | | | |
+| Rumble intensity + "Haptic" feel | ❌ (after And lands) | 🚧 and-rumble-intensity | ❌ (after And lands) | ❌ | Default = stock. |
+| Rumble only on strength change | n/a (SDL; the bug is in Android's vibrator binder) | ✅ `b0889346` | n/a | n/a | |
+| Xbox USB rumble before first input | n/a | ✅ `c1cc062d` | n/a | n/a | Android's own USB driver. |
+| Native touch passthrough | ✅ stock | ✅ stock | 🚧 ios-native-touch-pencil | n/a | iOS stock sends pen events only. |
+| Apple Pencil | n/a | n/a | ✅ stock; improvements 🚧 ios-native-touch-pencil | n/a | |
+| Edit keys Undo/Cut/Copy/Paste | ❌ editing-keycodes-undo-cut-copy-paste | ❌ same | no row | no row | Blocked: needs a positive host signal. |
+| Touch stream menu / two-finger click / momentum scroll | n/a | n/a | ❌ ios-stream-menu-touch | n/a | |
+| Special-keys panel | n/a (physical keyboard) | ❌ and-special-keys-panel (optional) | ? | n/a | |
+
+## Session / UX
+
+| Feature | Qt | Android | iOS | tvOS | Notes |
+|---|---|---|---|---|---|
+| Auto-reconnect after transport failure | ✅ `43b083d9` (default on) | ❌ no row | 🚧 ios-reconnect | 🚧 | Qt: fresh RI key per attempt, bitrate state reset `0593f902`. |
+| `moonlight://stream?host=&app=` deep links | ✅ `43b083d9` | ❌ no row (stock pinned shortcuts only) | ❌ no row (no URL scheme) | ❌ | |
+| In-stream menu (bitrate, disconnect) | ❌ no row (hotkeys only) | ✅ `725535d0` (Back) | ✅ `20ec846` (edge swipe) | ✅ (Play/Pause) | |
+| Readable stream warnings before connect; coarse bitrate editing | 🚧 qt-nonary-ux | — | — | — | Follow-ups after it lands. |
+| Wake-on-LAN | ✅ stock | ✅ stock | ✅ stock; fixes 🚧 ios-small-prs (#668) | = | |
+| tvOS bitrate up to 500 Mbps, per-install client UID | n/a | n/a | 🚧 ios-small-prs (#715) | 🚧 ios-small-prs (#712) | |
+| Debug mode + redacted log export | ✅ `6bd65cf8`, `57d01efb` | ❌ no row | ❌ no row | ❌ | |
+| Server-commands overlay | n/a | n/a | n/a | n/a | Rejected (qt-server-commands-overlay): Vibeshine has no support. |
+
+## Build / distribution
+
+| Feature | Qt | Android | iOS | tvOS | Notes |
+|---|---|---|---|---|---|
+| common-c submodule → alantian vibe | ✅ `dd0bf6d` | ✅ `dd0bf6d` | ✅ `dd0bf6d` (`60aee15`) | = | |
+| CI on GitHub Actions | ✅ Win/macOS/AppImage/SteamLink | ✅ `25587765` (build + release) | ✅ IPA CI | ✅ | CC: ci.yml + codeql. AGENTS.md still says Android has no CI. |
+| Release tags | ✅ `v6.2.0-vibe.3` | ✅ `v12.2-vibe.1` | ✅ `v9.0.2-vibe.2` | = | CC `vibe.1`. |
+| Install path | ✅ macOS script without the Gatekeeper prompt (`5e1ea83a`) | ✅ APK | ✅ AltStore source / Sideloadly (`066baca`) | ✅ atvloadly | |
+| iOS 27 SDK UIScene lifecycle | n/a | n/a | ✅ `252895d` | ✅ | Already open upstream as PRs. |
+| README fork section | ✅ | ✅ | ✅ | = | Qt README doesn't list the capture-latency stat. Android README doesn't list Xbox early rumble. |
+
+## Protocol library (moonlight-common-c, vibe `dd0bf6d`)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Nonary base + PyroWave renumber + DESCRIBE gating | ✅ cc-nonary-base `e8068da` | |
+| AC-3/E-AC-3 negotiation | ✅ `a52c49c` | Opt-in. |
+| Capture timing + canary hardening tests | ✅ `882dea7` | cc-capture-timing row is still `todo` but is superseded. |
+| FEC shard size for host-capped `packetsize` | ✅ `71ae514` | |
+| Fresher capture-clock bound | ✅ `dd0bf6d` (cc-capture-clock-bound) | Bumped in Qt, Android and iOS. |
+| Haptics / speaker PCM, Steam controller API, reassembly deadline | ✅ | |
+| `LiGetLastRtspFailure()` (narrow the 400 hint) | ❌ no row | Noted in announce-400-pacing-hint. |
+
+---
+
+## Gaps worth closing
+
+Each ❌ below is a feature another client already has. These are the coherence follow-ups. Rows
+are in `docs/backlog.md` format. They are proposals and have not been added there.
+
+| id | repos | source | status | branch | notes |
+|---|---|---|---|---|---|
+| and-pyrowave-calibration | And | Port: of iOS 03b502a (PyroWaveLinkCalibrator/PyroWaveUdpProbe) / Qt pyrowaveudpprobe + calibrator (Nonary 92ea3c29, 244779f9) | todo | | VS§3. Gate on `PyroWaveUdpProbeVersion=1` + unambiguous advertisement (same as iOS `pyroWaveCalibrationSupported`). Store the pace per host and send `pyrowavePaceMbps` only when PyroWave is chosen. PC menu entry "Calibrate PyroWave Link". Then apply the qt-nonary-calib-latency / ios-calib-latency-fixes rules. |
+| and-frame-limiter-info | And | Port: of iOS b024a2d / Qt e8d6c8fd (qt-host-actions frame limiter) | todo | | VS§9. Read-only `FrameLimiterSupported`/state line in the perf overlay (and PC details). S. |
+| and-capture-latency-stat | And | Port: of iOS 08eabe7 / Qt 2ae5875d (reduced Nonary 5c716ab4) | todo | | VS§17. Capture→display median/p95 line only when `LiIsCaptureTimingEnabled`. After qt-nonary-calib-latency lands, use its conservative-uncertainty rules. |
+| and-dualsense-speaker-pcm | And | Qt f0b81c2d (Nonary speaker PCM) ; follow-up of and-dualsense-haptics-pcm 9ca69f60 | todo | | VS§13. `0x5602` PCM to channels 1-2 of the USB DualSense 4-ch output. `LI_CCAP_PS_SPEAKER_PCM` only for `LI_CTYPE_PS`, owner binding `0x55000009`. Same opt-in pref as haptics. |
+| and-pyrowave-444 | And | Qt 29c07372 (session.cpp `VIDEO_FORMAT_PYROWAVE_444`/`_HDR10_444` handling) | todo | | Game.java advertises only `PYROWAVE`/`_10BIT`. Needs a 4:4:4 plane path in jni/vulkan. Advertise only when the decoder/renderer probe supports it. |
+| ios-pyrowave-host-resolution-cap | iOS | Port: of Qt b8d83d6e + ca0bd829 / And b422fbb3d | todo | | `Limelight/Stream/pyrowaveframing.cpp` still rejects a smaller sequence header, so a host with `max_stream_resolution` gives a black screen. Follow the size after 3 agreeing frames, recreate decoder/surfaces, request IDR, show an error dialog if unsupported. Coordinate with ios-metal-pyrowave. |
+| ios-pyrowave-deadline | iOS | Port: of And 9914dc98 (MLX 5dc2aaa4/8a55d50d) / Qt session.cpp | todo | | Late-frame cut via `LiSetVideoReassemblyDeadlineCallback`. Could fold into ios-metal-pyrowave. |
+| qt-steam-controller | Qt | Nonary/moonlight-qt@e6cd0ce7 (skipped in qt-dualsense-haptics / qt-vrr-pacer); behaviour reference And 313abe06 (jlobue10) | todo | | VS§15. Caps `0x100..0x4000`, host haptic `0x5504` / settings `0x5505`, attributes `0x55000008`. Opt-in. Today Qt only types Steam pads as `LI_CTYPE_STEAM` (stock). |
+| qt-macos-dualsense-haptics | Qt | Qt f0b81c2d/8025f33a (Win/Linux backends); And 9ca69f60 (USB 4-ch audio approach) | todo | | VS§12/13 on macOS (owner's main platform): CoreAudio 4-ch USB output for wired, IOHID for BT. Today it is compiled out on Darwin. |
+| and-reconnect | And | Port: of Qt 43b083d9 (qiin2333 4f4f8e41, 6792aeed, 747fdb67) + 0593f902; align with ios-reconnect | todo | | Same failure classes (transport only, after the first frame), 5 attempts / 60 s, fresh RI key, `/resume`, cancelable countdown, runtime-bitrate state reset. Same default and wording as Qt. |
+| mobile-deeplinks | And+iOS | Port: of Qt 43b083d9 (MrOz59/Hestia@fbfe1dab) | todo | | `moonlight://stream?host=&app=` for paired hosts only, behind a confirm. Pair/quit links rejected. Android intent-filter → existing shortcut/Game path. iOS `CFBundleURLSchemes` + scene `openURLContexts`. |
+| qt-in-stream-menu | Qt | design of And 725535d0 (8ade87d1) / iOS 20ec846 (bc544e8); Nonary console UI not ported | todo | | Gamepad-reachable overlay (bitrate ±/presets, disconnect) for couch/Steam Deck use. Only on hosts with `runtime_bitrate`; hotkeys stay. Default off or gamepad-chord only. |
+| mobile-debug-log-export | And+iOS | Qt 6bd65cf8 (a9bee417, 56da22f6) + 57d01efb (db24eef4, 1260a08c) | todo | | Debug toggle + log export with uniqueid/token redaction, never logs forwarded keys. Same setting name as Qt. |
+| ios-metalfx-upscale | iOS | design of Qt 094a14be (qt-vsr-hdr10plus) | todo | | Optional, low priority. Opt-in MetalFX spatial upscaler. Better done after ios-metal-renderer / ios-metal-pyrowave. |
+| pyrowave-compression-mobile | And+iOS | Qt pyrowaveframing compression path (Nonary) | todo | | Watch only: no host advertises `PyroWaveCompressionVersion`. Port when one does. |
+
+Already covered by existing rows (not new): iOS DualSense haptics/speaker (ios-dualsense-haptics),
+iOS Steam Controller (ios-steam-controller), iOS Dolby (ios-dolby-audio, likely reject), iOS
+spatial audio (ios-spatial-audio), iOS/tvOS PyroWave HDR10 + 4:4:4 (🚧 ios-metal-pyrowave), iOS
+auto-reconnect (🚧 ios-reconnect).
+
+**Follow-ups to add once the in-progress branches merge:**
+- and-rumble-intensity → rows for Qt and iOS (setting name, default = stock).
+- qt-nonary-ux → And/iOS rows for readable pre-connect warnings, coarse bitrate editing and the
+  simplified latency HUD.
+- qt-nonary-calib-latency / ios-calib-latency-fixes → fold into and-pyrowave-calibration /
+  and-capture-latency-stat.
+- qt-macos-andyg ↔ ios-metal-pyrowave → keep one shared native-Metal PyroWave design. EDR → ios-metal-renderer.
+- ios-reconnect → align with and-reconnect (one behaviour, one wording).
+
+## Unification layers (beyond feature parity)
+
+Where the three clients still implement the same thing differently. ✅ unified · ⚠️ partly · ❌ divergent.
+Backlog ids in brackets.
+
+| Layer | Status | Direction |
+|---|---|---|
+| Protocol library (common-c) | ✅ one fork, same pin in all clients | bump all three together (catch-up); drift check |
+| Host capability rules (serverinfo keys → features) | ⚠️ same rules re-implemented in C++/Java/ObjC | one written spec + shared serverinfo test vectors every client passes [`capability-spec-vectors`] |
+| Host HTTP APIs (sleep, /bitrate, ABR caps, hw metrics, session tiles) | ⚠️ three HostRuntimeControl classes | one constants table (poll/backoff/caps/status handling) in the spec [`capability-spec-vectors`] |
+| PyroWave codec revision + patches | ✅ byte-identical (186f0393 + 9 patches; Android +1 Delos Adreno patch) | Qt canonical, sync + drift check [`pyrowave-shared-sources`]; Adreno patch into the shared set [`pyrowave-adreno-patch-shared`] |
+| PyroWave framing | ❌ Qt (Nonary, latest), iOS (older Nonary copy), Android (Moonlight X re-impl) | Nonary everywhere [`ios-pyrowave-framing-update`, `and-pyrowave-nonary-framing`] |
+| PyroWave calibration / policy | ⚠️ Android missing | [`and-pyrowave-calibration`]; stopgap [`and-pyrowave-link-hint`] |
+| PyroWave GPU backends | ⚠️ 4 paths | Vulkan (Linux/Windows/Android) + native Metal (macOS/iOS) [`qt-macos-andyg`, `ios-metal-pyrowave`] |
+| PyroWave quality options | ⚠️ hold-last-good-frame iOS only | same option/name/default everywhere [`pyrowave-hold-last-frame`] |
+| Capture-latency stat | ⚠️ Android missing | same rules + labels [`and-capture-latency-stat`] |
+| Stats overlay content/order | ❌ per client | same lines, labels, order [`stats-overlay-glossary`] |
+| Setting names / defaults / ranges | ⚠️ aligned by hand; names differ (Request VRR …, Sleep Host/PC, Auto vs Host Decides) | settings glossary in docs, one name per setting [`stats-overlay-glossary`] |
+| Messages / translations | ⚠️ same English by copying; iOS English-only | shared message catalog reused by Qt .ts / Android strings.xml / iOS |
+| In-stream menu | ⚠️ Android + iOS (gated), Qt hotkeys only | [`qt-in-stream-menu`] |
+| Auto-reconnect / deeplinks | ⚠️ Qt; iOS in progress; Android none | same rules [`and-reconnect`, `mobile-deeplinks`] |
+| Rendering / pacing | ❌ Qt Nonary VRR pacer; mobile own | share rules where platforms allow; Metal shared macOS/iOS |
+| Local check scripts | ⚠️ build-qt (+QML self-test), build-android, check-ios (+sim launch) | uniform `check-<client>.sh` |
+| CI / releases | ✅ all three build + release on tags (`v<upstream>-vibe.<n>`) | same release-notes format; Android update channel (Obtainium-friendly) like the AltStore source |
+| User docs | ❌ only docs/pyrowave-tvos.md (iOS) | one shared user guide [`pyrowave-user-doc`] |
+| Diagnostics / log export | ⚠️ Qt only | [`mobile-debug-log-export`] |
+| Tests | ⚠️ ctest, Qt tests + QML self-test, Android connectedCheck, iOS launch smoke | shared test vectors (capability rules, launch URLs, framing) run by each client |
