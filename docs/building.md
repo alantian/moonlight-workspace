@@ -88,6 +88,12 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 - Linux devboxes can't build iOS: the fork's GitHub Actions workflow builds the same IPAs on
   every push (artifacts) and attaches them to releases on tags — keep its xcodebuild flags in
   sync with this script. `tools/merge-feature.sh ios …` builds locally, so run iOS merges on a Mac.
+- Real device: `tools/install-ios-device.sh [path]` builds Release signed with your own (free) Apple ID
+  and installs it on a USB-connected iPhone/iPad (team ID read from the keychain's "Apple Development"
+  certificate, bundle id `io.github.alantian.moonlight-vibe` so it sits beside the App Store app).
+  Free-account signatures expire after 7 days: re-run to renew. One-time setup is in the script header
+  (Apple ID in Xcode, Apple Development certificate, Developer Mode, trust the developer on the device).
+  Free-account signing can't run in CI (interactive Apple ID, device registration, 7-day profiles).
 - `tools/check-ios.sh [path]` = `build-ios.sh` + `smoke-ios-sim.sh` with one final verdict; it is the
   build gate of `tools/merge-feature.sh ios` (merge gates only trust the last `RESULT :` line).
 - Launch smoke test: `tools/smoke-ios-sim.sh [path] [ios|tvos|all]` builds Debug for the iOS /
