@@ -8,6 +8,7 @@ mine/moonlight-qt	git@github.com:alantian/moonlight-qt.git	mine	upstream=moonlig
 mine/moonlight-android	git@github.com:alantian/moonlight-android.git	mine	upstream=moonlight-stream/moonlight-android
 mine/moonlight-common-c	git@github.com:alantian/moonlight-common-c.git	mine	upstream=moonlight-stream/moonlight-common-c; submodule of both clients
 mine/moonlight-ios	git@github.com:alantian/moonlight-ios.git	mine	upstream=moonlight-stream/moonlight-ios
+mine/moonlight-pyrowave	git@github.com:alantian/moonlight-pyrowave.git	mine	shared PyroWave client stack (codec pin + patches, framing, policy, calibration core, tests); consumed as a submodule by the three clients; no upstream
 ref-repos/official/moonlight-qt	https://github.com/moonlight-stream/moonlight-qt	official	
 ref-repos/official/moonlight-android	https://github.com/moonlight-stream/moonlight-android	official	
 ref-repos/official/moonlight-common-c	https://github.com/moonlight-stream/moonlight-common-c	official	

@@ -1,7 +1,7 @@
 # Feature backlog
 
 Single source of truth for what's planned/done in `alantian/moonlight-*`.
-Status: `todo | in-progress | done | rejected`. Claim with `tools/claim.sh <id>`: it creates `feat/<id>` on origin of each repo in the row (that branch *is* the claim) and sets `in-progress` + the branch column. Repos: CC=common-c, Qt, And, iOS (joined with `+`; `tools/claim.sh` reads them).
+Status: `todo | in-progress | done | rejected`. Claim with `tools/claim.sh <id>`: it creates `feat/<id>` on origin of each repo in the row (that branch *is* the claim) and sets `in-progress` + the branch column. Repos: CC=common-c, Qt, And, iOS, PW=moonlight-pyrowave (joined with `+`; `tools/claim.sh` reads them).
 Spec refs: `VS§n` = docs/vibeshine-client-features.md section n; fork docs = docs/forks-*.md. Feature × client matrix: docs/PARITY.md.
 Note (2026-11-29 parity audit): older done rows saying "pushed, not merged" predate their merge — every done feat branch is merged into vibe.
 

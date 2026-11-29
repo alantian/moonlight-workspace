@@ -109,6 +109,9 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/building.md` — how to verify compilation.
 
 ## Owner preferences (durable — keep here, not in machine-local memory)
+- **Release tags are pre-approved** (owner, 2026-11-29): tag `v<upstream>-vibe.<n>` on a fork's `vibe`
+  at sensible points — after a batch of reviewed, merged features with green CI on that commit —
+  without asking. Infer `<n>` from the existing tags (bump; reset to 1 on a new upstream version).
 - **Coherence across clients is the point** (owner, 2026-11-29): most features are adaptations of
   other forks; our value is integrating them consistently. When a feature or fix lands in one client
   (Qt / Android / iOS), add backlog rows for the others or mark it n/a with a reason in
