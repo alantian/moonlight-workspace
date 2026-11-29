@@ -1,41 +1,70 @@
 #!/usr/bin/env bash
-# Clone missing / fetch all repos listed in repos.tsv, then print what's new.
-#   tools/sync-refs.sh            # fetch everything, report new commits since last sync
-#   tools/sync-refs.sh --no-fetch # just report
-# Reference clones (official/server/fork/lib) are fast-forwarded to their remote default
-# branch (they must never carry local edits). mine/ clones are only fetched (origin+upstream).
-# A report is written to docs/sync-log/<date>-<devbox>.md (per devbox, so several machines never
-# write the same file; devbox_name in tools/lib/common.sh) and state to .sync-state/ (machine-
-# local, gitignored: each devbox reports what is new since *its* last sync).
+# Clone missing / fetch all repos listed in repos.tsv, then report what's new. Stateless: nothing
+# is remembered between runs and nothing is committed; "new" is derived from git state only:
+#   - every repo: what the fetch in *this run* brought in (tracked ref before -> after);
+#   - mine/ repos: upstream/master commits not yet in origin/vibe (merge-base based);
+#   - server/fork/lib repos: commits since the last-reviewed sha recorded in the shared docs
+#     (docs/vibeshine-client-features.md "Last reviewed: master <sha>", the "## Last-reviewed"
+#     section of docs/forks-<repo>.md), when one is recorded. Triage updates those shas after
+#     reviewing — they are the only persisted "what was reviewed" state.
+# The report goes to stdout and to build/sync-report.md (gitignored, overwritten every run).
+#   tools/sync-refs.sh            # fetch everything, then report
+#   tools/sync-refs.sh --no-fetch # report only (no fetch, so nothing "new in this run")
+# Reference clones (official/server/fork/lib) are fast-forwarded to their remote default branch
+# (they must never carry local edits); mine/ clones are only fetched (origin + upstream). A fork's
+# tracked ref is origin/<branch> from its repos.tsv notes ("branch=<name>"), else origin/HEAD.
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 ROOT="$WS_ROOT"
 cd "$ROOT" || exit 1
 FETCH=1; [[ "${1:-}" == "--no-fetch" ]] && FETCH=0
-STATE="$ROOT/.sync-state"; mkdir -p "$STATE" "$ROOT/docs/sync-log"
-DEVBOX="$(devbox_name)" || exit 2
-REPORT="$ROOT/docs/sync-log/$(date +%F)-$DEVBOX.md"
-{
-echo "# Sync report $(iso_now) ($DEVBOX)"
-echo
-} > "$REPORT.tmp"
+OUT="$(mktempdir sync-refs)" || exit 1
+trap 'rm -rf "$OUT"' EXIT
+mkdir -p "$ROOT/build"
+REPORT="$ROOT/build/sync-report.md"
+
+# Last-reviewed sha of a reference repo from the shared docs (prints nothing if none recorded).
+last_reviewed() {
+  local path="$1" base doc owner
+  base="$(basename "$path")"
+  case "$path" in
+    ref-repos/servers/vibeshine)
+      doc=docs/vibeshine-client-features.md; [[ -f "$doc" ]] || return 0
+      awk '/^Last reviewed:/ { if (match($0, /master [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+/)) print substr($0, RSTART + 7, RLENGTH - 7); exit }' "$doc" ;;
+    ref-repos/forks/*__*)
+      owner="${base%%__*}"; doc="docs/forks-${base#*__}.md"; [[ -f "$doc" ]] || return 0
+      # first `sha` after the owner's name inside the "## Last-reviewed ..." section
+      awk -v o="$owner" '/^## / { sec = ($0 ~ /^## Last-reviewed/); next }
+        sec && (i = index($0, o)) { r = substr($0, i + length(o))
+          if (match(r, /`[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+`/)) { print substr(r, RSTART + 1, RLENGTH - 2); exit } }' "$doc" ;;
+  esac
+}
+
+# log_section <repo> <title> <range> <max lines>
+log_section() {
+  echo "## $1 — $2"; echo '```'
+  git -C "$1" log --oneline --no-merges "$3" 2>/dev/null | head -"$4"; echo '```'; echo
+}
 
 sync_one() {
-  local path="$1" url="$2" role="$3"
-  local key; key="$(echo "$path" | tr '/' '_')"
+  local path="$1" url="$2" role="$3" notes="$4" pre="" post br ref n lr
   if [[ ! -d "$path/.git" ]]; then
-    echo "[clone] $path"
+    echo "[clone] $path"; echo
     if [[ "$role" == fork ]]; then git clone -q --filter=blob:none "$url" "$path"
-    else git clone -q "$url" "$path"; fi || { echo "  !! clone failed"; return; }
+    else git clone -q "$url" "$path"; fi || { echo "!! clone of $path failed"; echo; return; }
   fi
   if [[ "$role" == mine ]]; then
-    (( FETCH )) && git -C "$path" fetch -q --all --prune --no-recurse-submodules
-    local up; up=$(git -C "$path" rev-parse -q --verify upstream/master || git -C "$path" rev-parse -q --verify upstream/main)
-    local last; last=$(cat "$STATE/$key" 2>/dev/null || true)
-    echo "$up" > "$STATE/$key"
-    if [[ -n "$last" && "$last" != "$up" ]]; then
-      echo "## $path (upstream moved)"; echo '```'
-      git -C "$path" log --oneline --no-merges "$last..$up" | head -50; echo '```'; echo
+    up() { git -C "$path" rev-parse -q --verify refs/remotes/upstream/master || git -C "$path" rev-parse -q --verify refs/remotes/upstream/main; }
+    pre="$(up)"
+    if (( FETCH )); then git -C "$path" fetch -q --all --prune --no-recurse-submodules || echo "!! fetch failed in $path"; fi
+    post="$(up)"
+    if [[ -n "$pre" && -n "$post" && "$pre" != "$post" ]]; then
+      n="$(git -C "$path" rev-list --count "$pre..$post" 2>/dev/null || echo '?')"
+      log_section "$path" "upstream moved this run: $n new commit(s) (${pre:0:9}..${post:0:9})" "$pre..$post" 50
+    fi
+    if [[ -n "$post" ]] && git -C "$path" rev-parse -q --verify refs/remotes/origin/vibe >/dev/null; then
+      n="$(git -C "$path" rev-list --count --no-merges "refs/remotes/origin/vibe..$post")"
+      [[ "$n" -gt 0 ]] && log_section "$path" "$n upstream commit(s) not yet merged into origin/vibe" "refs/remotes/origin/vibe..$post" 50
     fi
     return
   fi
@@ -43,28 +72,43 @@ sync_one() {
   # checked out; switch back so reports compare like with like).
   local defb; defb=$(git -C "$path" symbolic-ref -q --short refs/remotes/origin/HEAD | sed 's|^origin/||')
   [[ -n "$defb" && "$(git -C "$path" branch --show-current)" != "$defb" ]] && git -C "$path" checkout -q "$defb" 2>/dev/null
-  local before; before=$(git -C "$path" rev-parse HEAD)
+  br="$(printf '%s\n' "$notes" | sed -n 's/.*branch=\([^ ;,(+]*\).*/\1/p')"
+  tracked() {
+    if [[ -n "$br" ]] && git -C "$path" rev-parse -q --verify "refs/remotes/origin/$br" >/dev/null; then echo "refs/remotes/origin/$br"
+    else echo "refs/remotes/origin/HEAD"; fi
+  }
+  ref="$(tracked)"; pre="$(git -C "$path" rev-parse -q --verify "$ref")"
   if (( FETCH )); then
-    git -C "$path" fetch -q --prune --no-recurse-submodules origin
+    git -C "$path" fetch -q --prune --no-recurse-submodules origin || echo "!! fetch failed in $path"
     local def; def=$(git -C "$path" symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/master)
     git -C "$path" merge -q --ff-only "$def" 2>/dev/null || git -C "$path" reset -q --hard "$def"
   fi
-  local after; after=$(git -C "$path" rev-parse HEAD)
-  local last; last=$(cat "$STATE/$key" 2>/dev/null || echo "$before")
-  echo "$after" > "$STATE/$key"
-  if [[ "$last" != "$after" ]]; then
-    echo "## $path ($role) — $(git -C "$path" rev-list --count "$last..$after" 2>/dev/null || echo '?') new commits"
-    echo '```'; git -C "$path" log --oneline --no-merges "$last..$after" 2>/dev/null | head -60; echo '```'; echo
+  ref="$(tracked)"; post="$(git -C "$path" rev-parse -q --verify "$ref")" || { echo "!! $path: no $ref"; echo; return; }
+  if [[ -n "$pre" && "$pre" != "$post" ]]; then
+    n="$(git -C "$path" rev-list --count "$pre..$post" 2>/dev/null || echo '?')"
+    log_section "$path" "($role, ${ref#refs/remotes/}) $n new commit(s) this run (${pre:0:9}..${post:0:9})" "$pre..$post" 60
   fi
+  case "$role" in server|fork|lib) ;; *) return ;; esac
+  lr="$(last_reviewed "$path")"; [[ -n "$lr" ]] || return
+  if ! git -C "$path" cat-file -e "$lr^{commit}" 2>/dev/null; then
+    echo "## $path — last-reviewed sha $lr (docs) not found in the clone"; echo; return
+  fi
+  n="$(git -C "$path" rev-list --count "$lr..$post")"
+  [[ "$n" -gt 0 ]] && log_section "$path" "($role, ${ref#refs/remotes/}) $n commit(s) since last reviewed $lr" "$lr..$post" 60
 }
 
-while IFS=$'\t' read -r path url role _; do
+i=0
+while IFS=$'\t' read -r path url role notes; do
   [[ -z "$path" || "$path" == \#* ]] && continue
-  sync_one "$path" "$url" "$role" > "$STATE/out.$(echo "$path" | tr '/' '_')" 2>&1 &
-  # limit parallelism
-  while (( $(jobs -rp | wc -l) >= 8 )); do sleep 0.2; done
+  i=$((i + 1))
+  sync_one "$path" "$url" "$role" "${notes:-}" > "$OUT/$(printf '%04d' "$i")" 2>&1 &
+  while (( $(jobs -rp | wc -l) >= 8 )); do sleep 0.2; done  # limit parallelism
 done < repos.tsv
 wait
-cat "$STATE"/out.* >> "$REPORT.tmp" 2>/dev/null; rm -f "$STATE"/out.*
-cat "$REPORT.tmp" >> "$REPORT" 2>/dev/null || true; rm -f "$REPORT.tmp"
+{
+  echo "# Sync report $(iso_now)$( (( FETCH )) || echo ' (--no-fetch)')"
+  echo
+  cat "$OUT"/[0-9]* 2>/dev/null
+} > "$REPORT"
+[[ "$(wc -l < "$REPORT")" -le 2 ]] && echo "Nothing new." >> "$REPORT"
 cat "$REPORT"
