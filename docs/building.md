@@ -87,6 +87,13 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 
 ## Known issues
 
+- **macOS QML self-test false positive (vibe @ e096503b, Qt 6.11.3):** Qt 6.11 reports main.qml's
+  window-level `ToolTip.toolTip.contentWidth` as "ToolTip attached property must be attached to an
+  object deriving from Item"; `isBenign()` in `app/gui/qmlselftest.cpp` only knows the Qt 6.2
+  wording ("ToolTip must be attached to an Item"), so `tools/build-qt.sh` on macOS reports
+  `RESULT : FAILED (QML self-test)` until that string is added (verified on a macos-latest runner:
+  with it added, all 25 checks pass). Until then: `SKIP_QML_SELFTEST=1` on macOS.
+
 - `sdkmanager` in current cmdline-tools is a deprecated shim over the new `android` CLI;
   it reports `platforms/android-37 not found` because the platform is installed as `android-37.0`.
   The script globs `android-<n>*` to detect it.

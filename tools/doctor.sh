@@ -85,7 +85,7 @@ if (( ONLINE )); then
         if gh auth status >/dev/null 2>&1; then ok "gh auth" "$(gh api user --jq .login 2>/dev/null || echo 'logged in')"
         else miss "gh auth" "(not logged in)" "gh auth login   (GitHub.com, SSH, upload your key)"; fi
     fi
-    SSH_OUT="$(ssh -T -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new git@github.com 2>&1 || true)"
+    SSH_OUT="$(ssh -T -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new git@github.com 2>&1 | tr -d '\r' || true)"
     case "$SSH_OUT" in
         *"successfully authenticated"*) ok "ssh github.com" "$(echo "$SSH_OUT" | sed -nE 's/^Hi ([^!]+)!.*/\1/p' | head -1)" ;;
         *) miss "ssh github.com" "($(echo "$SSH_OUT" | tail -1))" 'ssh-keygen -t ed25519 && gh ssh-key add ~/.ssh/id_ed25519.pub   (repos.tsv uses git@github.com: URLs)' ;;
