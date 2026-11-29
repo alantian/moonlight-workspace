@@ -294,9 +294,9 @@ Next triage starts from these. "No change" = branch tip equals the sha recorded 
 
 | Fork | Branch | Last-reviewed | New since survey |
 |---|---|---|---|
-| Nonary | master | `41784d6c` | none. Side branches `dot/issue-24-bonjour-service` (`d8c09506`, upstream already declares `_nvstream._tcp`) and `dot/issue-49-pc-options-menu` (`a996af27`, Nonary UI) not needed. |
-| qiin2333 | master | `41e7234d` | `41e7234d` PyroWave decoded frames straight into the Vulkan renderer: own (Foundation) PyroWave path, not applicable. |
-| FoggyBytes/StreamLight | main | `234c590a` | none |
+| Nonary | master | `b31d66d6` | 2026-11-29 triage: take `ef8dbe1b` (PyroWave calibration discovery/results/bitrate fixes), `6d00087a`+`b7557cb8` (matched capture latency, conservative uncertainty), `ae3b8c6e` (drop Linux PyroWave receive-buffer workaround) → `qt-nonary-calib-latency`; `5cf89192` (warnings before connecting), `5f403602` (coarse bitrate editing), `7a618137` (simplified latency/pacing HUD) → `qt-nonary-ux`. Flatpak/Gamescope/SteamOS/Console-UI commits not needed. |
+| qiin2333 | master | `f4cfd8f7` | `f4cfd8f7` clipboard file copy: Vibeshine has no clipboard, not applicable. |
+| FoggyBytes/StreamLight | main | `d9985efc` | badge updates only. |
 | andygrundman | andyg.macos-metal-frame-pacing-pyrowave2 | `0d5e3b54` | none (the local clone's checked-out HEAD is upstream master; use `origin/<branch>`) |
 | MoreOrLessSoftware | mlsoft-custom2 | `21308de4` | none on the default branch. New branch `mlsoft-stream-process` (`59e064f7`, 16 commits 2026-11-27): hands streams to a separate `MoonlightStream.exe`, gamepad-navigable settings, and `a5600203` "start streams without waiting 3.5 s for launch warnings" (self-described as not working yet). Windows-centric re-architecture; not ported. Its README mentions host controller LEDs = upstream-Sunshine 0x5504 player LEDs, which collides with Vibeshine 0x5504 (Steam haptic); do not port. |
 | karsyboy/Pyrolight | master | `21bee419` | none |

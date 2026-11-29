@@ -190,7 +190,7 @@ dropped or rewritten upstream in Nonary. All other regression checks and all 7 c
 ## Last-reviewed shas (catch-up triage 2026-11-29)
 
 All tracked common-c forks are unchanged since the survey (origin branch tip = recorded head):
-Nonary master `0577df8`; ClassicOldSong master `c999436`; jlobue10 pyrowave `45bc817`; karsyboy master `3264a53`;
+Nonary master `f0de13cb` (2026-11-29: take `f0de13c` fresher capture-clock bound → `cc-capture-clock-bound`); ClassicOldSong master `c999436`; jlobue10 pyrowave `45bc817`; karsyboy master `3264a53`;
 qiin2333 mic `45c997f`; MoonCastDev mooncast-android `f71557e`; andygrundman andyg.xbox-oct-2026 `8d665ce`.
 (Several local clones have a different checked-out HEAD, e.g. upstream commits; compare against `origin/<branch>`.)
 The "new commits" lines for MoonCastDev/qiin2333 in the 2026-11-29 sync report were upstream commits seen through a moved local HEAD, not fork work.
