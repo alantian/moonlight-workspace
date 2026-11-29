@@ -39,7 +39,7 @@ for t in "${TARGETS[@]}"; do
       ios)  SCHEME="Moonlight";    SDK=iphoneos;  PLAT=iOS;  DEST="generic/platform=iOS";  IPA="Moonlight-iOS.ipa" ;;
       tvos) SCHEME="Moonlight TV"; SDK=appletvos; PLAT=tvOS; DEST="generic/platform=tvOS"; IPA="Moonlight-tvOS.ipa" ;;
     esac
-    xcodebuild -showsdks 2>/dev/null | grep -q -- "-sdk $SDK" ||
+    xcodebuild -showsdks 2>/dev/null | grep -- "-sdk $SDK" >/dev/null ||
         { echo "!! $SDK SDK missing — Xcode > Settings > Components, or: xcodebuild -downloadPlatform $PLAT" | tee -a "$LOG"; RC=1; continue; }
     ARCHIVE="$OUT/$t.xcarchive"; rm -rf "$ARCHIVE" "$OUT/$t-payload"
     echo ">> archiving $SCHEME ($SDK, $CONFIG)" | tee -a "$LOG"

@@ -23,7 +23,8 @@ OUT="$ROOT/build/ios-sim-$(basename "$SRC")"; mkdir -p "$OUT"
 RC=0
 
 first_sim() { xcrun simctl list devices available | grep -E "^ +$1" | head -1 | grep -oE '[0-9A-F-]{36}'; }
-alive() { xcrun simctl spawn "$1" launchctl list 2>/dev/null | grep -q "UIKitApplication:$2\["; }
+# no grep -q: it exits on the first match, launchctl then dies of SIGPIPE and pipefail reports failure
+alive() { xcrun simctl spawn "$1" launchctl list 2>/dev/null | grep "UIKitApplication:$2\[" >/dev/null; }
 
 for t in "${T[@]}"; do
     case "$t" in
@@ -39,7 +40,7 @@ for t in "${T[@]}"; do
     APP="$(find "$OUT/DerivedData/Build/Products/Debug-$SDK" -maxdepth 1 -name '*.app' | head -1)"
     BID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
     BOOTED=0
-    if ! xcrun simctl list devices | grep "$U" | grep -q Booted; then xcrun simctl boot "$U"; BOOTED=1; fi
+    if ! xcrun simctl list devices | grep "$U" | grep Booted >/dev/null; then xcrun simctl boot "$U"; BOOTED=1; fi
     xcrun simctl bootstatus "$U" -b >/dev/null 2>&1 || true
     # a freshly booted simulator's home screen (SpringBoard / PineBoard) may still be settling and can
     # close an app launched too early without any crash; give it a moment
@@ -47,17 +48,12 @@ for t in "${T[@]}"; do
     xcrun simctl install "$U" "$APP"
     STAMP="$OUT/$t.stamp"; : > "$STAMP"
     crash_report() { find "$HOME/Library/Logs/DiagnosticReports" -name "$(basename "$APP" .app | tr ' ' '?')*.ips" -newer "$STAMP" 2>/dev/null | head -1; }
-    for attempt in 1 2; do
-        xcrun simctl launch --terminate-running-process "$U" "$BID" >/dev/null
-        # wait the full period (the process may not be registered with launchd right after launch),
-        # stopping early only once a crash report for this launch has appeared
-        n=0; while (( n < SECS * 2 )); do
-            sleep 0.5; n=$((n + 1))
-            [[ -n "$(crash_report)" ]] && break
-        done
-        # gone without a crash report (not a crash, e.g. closed by the home screen): retry once
-        alive "$U" "$BID" || [[ -n "$(crash_report)" ]] || { [[ $attempt == 1 ]] && echo "   $t: app gone without a crash report, relaunching once" && continue; }
-        break
+    xcrun simctl launch --terminate-running-process "$U" "$BID" >/dev/null
+    # wait the full period (the process may not be registered with launchd right after launch),
+    # stopping early only once a crash report for this launch has appeared
+    n=0; while (( n < SECS * 2 )); do
+        sleep 0.5; n=$((n + 1))
+        [[ -n "$(crash_report)" ]] && break
     done
     if alive "$U" "$BID"; then
         echo "ok  $t: $BID still running after ${SECS}s ($(basename "$APP"))"
