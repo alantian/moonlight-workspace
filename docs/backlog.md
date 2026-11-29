@@ -81,7 +81,7 @@ Note (2026-11-29 parity audit): older done rows saying "pushed, not merged" pred
 | pyrowave-shared-sources | Qt+And+iOS | workspace tooling | rejected (superseded by pyrowave-shared-repo) | | Owner chose a shared repo (2026-11-29) instead of a Qt-canonical sync script. |
 | pyrowave-adreno-patch-shared | Qt+And+iOS | Delos 0101-delos-granite-query-pool-without-wait.patch (Android only today) | todo | | Move into the shared patch set if harmless on desktop/Apple GPUs. |
 | pyrowave-hold-last-frame | Qt+And | idea from aixile/moonlight-ios (iOS has it) | todo | | Hold last good PyroWave frame ≤100 ms on loss; same name/default (off) as iOS. |
-| pyrowave-user-doc | Qt+And+iOS+PW | generalise iOS docs/pyrowave-tvos.md | todo | | One user guide (PyroWave settings, calibration, troubleshooting) linked from every fork README. |
+| pyrowave-user-doc | Qt+And+iOS+PW | generalise iOS docs/pyrowave-tvos.md | in-progress | feat/pyrowave-user-doc | One user guide (PyroWave settings, calibration, troubleshooting) linked from every fork README. |
 | capability-spec-vectors | CC+Qt+And+iOS | own | todo | | Written host-capability rules (serverinfo keys → features, HTTP API constants) + shared serverinfo/launch-URL test vectors each client's tests pass. Protects the stock-host rule everywhere. |
 | stats-overlay-glossary | Qt+And+iOS | own | todo | | Settings glossary (one name/default/range per setting; fix VRR/Sleep/Virtual-display naming drift) + same stats overlay lines/labels/order. |
 | qt-steam-controller | Qt | Nonary/moonlight-qt@e6cd0ce7 (skipped earlier); reference And 313abe06 | todo | | VS§15; opt-in. |
