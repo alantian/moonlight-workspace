@@ -42,6 +42,13 @@ BUILD_DIR="${BUILD_DIR:-$ROOT/build/qt-$(basename "$SRC")}"
 sync_submodules "$SRC"
 
 [[ -n "${CLEAN:-}" ]] && rm -rf "$BUILD_DIR"
+# A build dir belongs to one source checkout: qmake keeps existing sub-Makefiles ("test -e Makefile"),
+# so reusing it for another checkout would silently rebuild the old source. Start over if it changed.
+if [[ -f "$BUILD_DIR/.source" && "$(cat "$BUILD_DIR/.source")" != "$SRC" ]]; then
+    echo ">> $BUILD_DIR was built from $(cat "$BUILD_DIR/.source"); wiping it for $SRC"
+    rm -rf "$BUILD_DIR"
+fi
+mkdir -p "$BUILD_DIR" && printf '%s\n' "$SRC" > "$BUILD_DIR/.source"
 mkdir -p "$BUILD_DIR"
 echo "$BUILD_MODE" > "$BUILD_DIR/.build-mode"   # read by tools/qml-selftest.sh
 
@@ -151,11 +158,13 @@ build_native() {
 
 # ---------------------------------------------------------------------------------------
 START=$(date +%s)
+# set -e inside the subshells: a failed qmake/make must fail the build even if an older binary
+# from a previous run is still in the build dir (it would otherwise pass the RESULT check below)
 set +e
 if [[ "$BUILD_MODE" == native ]]; then
-    ( build_native ) 2>&1 | tee "$BUILD_DIR/build.log"
+    ( set -e; build_native ) 2>&1 | tee "$BUILD_DIR/build.log"
 else
-    ( build_container ) 2>&1 | tee "$BUILD_DIR/build.log"
+    ( set -e; build_container ) 2>&1 | tee "$BUILD_DIR/build.log"
 fi
 RC=${PIPESTATUS[0]}
 set -e
