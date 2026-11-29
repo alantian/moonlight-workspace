@@ -12,6 +12,10 @@ You can run this runbook for the owner on a new box:
 - Do the steps **in order**. After each step run its **Verify** command; continue only if it shows
   the expected result. If a step is already satisfied (Verify passes), skip it — every step is
   safe to re-run.
+- **`~/moonlight` is only a suggestion, not enforced.** If the workspace is already cloned
+  anywhere (e.g. you're already running inside the clone), prioritize that existing clone: `cd`
+  into it, use relative paths (`tools/...`), and **skip the `git clone` in step 5** — just run
+  `tools/bootstrap.sh` there. The tools are path-independent, so any clone location works.
 - Steps marked **[HUMAN]** need the owner (GUI dialogs, browser login, `sudo` password, uploading
   an SSH key). Run the command, then **stop and tell the owner exactly what to click/type**; resume
   once they confirm. Never ask for or handle passwords/tokens yourself.
@@ -53,7 +57,8 @@ prints a version. In the app: pair the host; for PyroWave choose Settings → Vi
    gh auth login --git-protocol ssh --web      # choose GitHub.com; let it upload the SSH key
    ```
    **Verify:** `ssh -T git@github.com` says "Hi alantian!" and `gh auth status` shows logged in.
-5. **Clone + bootstrap** (any directory; several GB)
+5. **Clone + bootstrap** (any directory; several GB — if already cloned, skip the clone and just
+   `cd` in + `tools/bootstrap.sh`)
    ```sh
    git clone git@github.com:alantian/moonlight-workspace.git ~/moonlight && cd ~/moonlight
    tools/bootstrap.sh
