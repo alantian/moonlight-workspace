@@ -80,6 +80,7 @@ Nothing was cloned for this survey (read-only `gh api`); only `ref-repos/forks/a
 ## 3. ScaryFr92/penumbra-ios: "Penumbra" (Vibeshine host extensions)
 
 - URL: https://github.com/ScaryFr92/penumbra-ios · branch `master` @ `7e977357` · pushed 2026-10-25.
+- **Taken:** `70419fd8` (sleep, host metrics, session controls) cherry-picked into ios vibe via feat/ios-host-actions (2026-11-29).
 - **13 ahead / 0 behind**. Each feature also has its own branch (`feat/host-capabilities`, `feat/penumbra-features`, …).
 - common-c: upstream.
 - Features:
