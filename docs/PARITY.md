@@ -109,7 +109,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 |---|---|---|---|---|---|
 | DualSense haptics / speaker PCM | see VS§12/13 | | | | |
 | Steam Controller 2026 | see VS§15 | | | | |
-| Rumble intensity + "Haptic" feel | ✅ `2e2c6ab0` | ✅ `33e167b8` | 🚧 ios-rumble-intensity | 🚧 ios-rumble-intensity | Default = stock. Qt help says "Does not change native DualSense haptics" (no device-vibration fallback). |
+| Rumble intensity + "Haptic" feel | ✅ `2e2c6ab0` | ✅ `33e167b8` | ✅ `49dce4a` | ✅ `49dce4a` (Settings.bundle) | Default = stock. Qt help says "Does not change native DualSense haptics" (no device-vibration fallback). |
 | Rumble only on strength change | n/a (SDL; the bug is in Android's vibrator binder) | ✅ `b0889346` | n/a | n/a | |
 | Xbox USB rumble before first input | n/a | ✅ `c1cc062d` | n/a | n/a | Android's own USB driver. |
 | Native touch passthrough | ✅ stock | ✅ stock | 🚧 ios-native-touch-pencil | n/a | iOS stock sends pen events only. |
