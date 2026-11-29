@@ -54,7 +54,7 @@ if have git; then
     if git_valid_clone "$D/empty"; then pass "git_valid_clone accepts a clone"; else fail "git_valid_clone rejects a clone"; fi
     eq "git_inprogress none" "$(git_inprogress "$D/empty")" ""
     git -C "$D/empty" rev-parse HEAD > "$D/empty/.git/MERGE_HEAD"; eq "git_inprogress merge" "$(git_inprogress "$D/empty")" merge
-    touch "$D/empty/.git/index.lock"; eq "git_stale_locks" "$(git_stale_locks "$D/empty")" "$(cd "$D/empty/.git" && pwd)/index.lock"
+    touch "$D/empty/.git/index.lock"; eq "git_stale_locks" "$(git_stale_locks "$D/empty")" "$(cd "$D/empty/.git" && pwd -P)/index.lock"
 fi
 rm -rf "$D"
 

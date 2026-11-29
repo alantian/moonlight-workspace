@@ -82,7 +82,16 @@ NDK_VER="$(sed -nE 's/^[[:space:]]*ndkVersion[[:space:]]+["'\'']([^"'\'']+)["'\'
 SDK_VER="$(sed -nE 's/^[[:space:]]*compileSdk(Version)?[[:space:]]+([0-9]+).*/\2/p' "$SRC/app/build.gradle" | head -1)"
 NEED=()
 [[ -n "$NDK_VER" && ! -f "$ANDROID_HOME/ndk/$NDK_VER/source.properties" ]] && NEED+=("ndk;$NDK_VER")
-[[ -n "$SDK_VER" ]] && ! compgen -G "$ANDROID_HOME/platforms/android-$SDK_VER*" >/dev/null && NEED+=("platforms;android-$SDK_VER")
+if [[ -n "$SDK_VER" ]] && ! compgen -G "$ANDROID_HOME/platforms/android-$SDK_VER*" >/dev/null; then
+    # Since API 36.1 the SDK names platforms with a minor version (platforms;android-37.0), so
+    # "platforms;android-$SDK_VER" may not exist and sdkmanager then installs nothing at all.
+    PLAT="platforms;android-$SDK_VER"
+    if [[ -x "$SDKMANAGER" ]]; then
+        AVAIL="$("$SDKMANAGER" --list 2>/dev/null | awk '{print $1}')"
+        if ! grep -qxF "$PLAT" <<<"$AVAIL" && grep -qxF "$PLAT.0" <<<"$AVAIL"; then PLAT="$PLAT.0"; fi
+    fi
+    NEED+=("$PLAT")
+fi
 [[ -d "$ANDROID_HOME/platform-tools" ]] || NEED+=("platform-tools")
 if [[ ${#NEED[@]} -gt 0 ]]; then
     [[ -x "$SDKMANAGER" ]] || die "sdkmanager not found under $ANDROID_HOME/cmdline-tools (install Android cmdline-tools; see tools/doctor.sh)"
