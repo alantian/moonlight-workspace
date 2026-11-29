@@ -40,6 +40,22 @@ if [[ $rc -eq 124 || $rc -eq 143 ]]; then pass "run_with_timeout expires ($rc)";
 set +e; run_with_timeout 10 sh -c 'exit 7'; rc=$?; set -e
 eq "run_with_timeout passes status" "$rc" 7
 empty=(); cnt() { echo $#; }; eq "empty array under set -u" "$(cnt ${empty[@]+"${empty[@]}"})" 0
+printf 'old\n' > "$D/w"; printf 'new\n' | write_atomic "$D/w"; eq "write_atomic" "$(cat "$D/w")" new
+set +e; printf 'x\n' | write_atomic "$D/nodir/w" 2>/dev/null; rc=$?; set -e
+if [[ $rc -ne 0 ]]; then pass "write_atomic fails cleanly"; else fail "write_atomic into a missing dir"; fi
+eq "write_atomic leaves no temp files" "$(find "$D" -name '.w.*' | wc -l | tr -d ' ')" 0
+h1="$(rand_hex)"; h2="$(rand_hex 4)"
+if [[ "$h1" =~ ^[0-9a-f]{32}$ && "$h2" =~ ^[0-9a-f]{8}$ && "$h1" != "$(rand_hex)" ]]; then pass "rand_hex"; else fail "rand_hex '$h1' '$h2'"; fi
+if have git; then
+    mkdir "$D/notrepo"; git init -q "$D/empty"
+    if git_valid_clone "$D/notrepo" || git_valid_clone "$D/empty"; then fail "git_valid_clone accepts a half clone"; else pass "git_valid_clone rejects half clones"; fi
+    git -C "$D/empty" -c user.name=t -c user.email=t@e.invalid -c commit.gpgsign=false commit -q --allow-empty -m x
+    git -C "$D/empty" remote add origin "$D/notrepo"
+    if git_valid_clone "$D/empty"; then pass "git_valid_clone accepts a clone"; else fail "git_valid_clone rejects a clone"; fi
+    eq "git_inprogress none" "$(git_inprogress "$D/empty")" ""
+    git -C "$D/empty" rev-parse HEAD > "$D/empty/.git/MERGE_HEAD"; eq "git_inprogress merge" "$(git_inprogress "$D/empty")" merge
+    touch "$D/empty/.git/index.lock"; eq "git_stale_locks" "$(git_stale_locks "$D/empty")" "$(cd "$D/empty/.git" && pwd)/index.lock"
+fi
 rm -rf "$D"
 
 echo

@@ -61,6 +61,41 @@ abspath() {
     else printf '%s/%s\n' "$(cd "$(dirname "$1")" && pwd -P)" "$(basename "$1")"; fi
 }
 
+# write_atomic FILE: copy stdin to FILE via a temp file in the same directory + rename, so an
+# interrupted writer never leaves a truncated FILE (the old content stays until the rename).
+write_atomic() {
+    local tmp
+    tmp="$(mktemp "$(dirname "$1")/.$(basename "$1").XXXXXX")" || return 1
+    if cat > "$tmp"; then mv -f "$tmp" "$1"; else rm -f "$tmp"; return 1; fi
+}
+
+# Random hex string (default 16 bytes = 32 hex chars) from /dev/urandom; no identity in it.
+rand_hex() { od -An -N"${1:-16}" -tx1 /dev/urandom | tr -d ' \n'; }
+
+# git_valid_clone DIR: DIR is a usable git checkout (a .git, an origin remote, a HEAD commit).
+# A clone killed midway (or a stray non-repo directory) fails this.
+git_valid_clone() {
+    [ -e "$1/.git" ] && git -C "$1" rev-parse -q --verify 'HEAD^{commit}' >/dev/null 2>&1 &&
+        git -C "$1" remote get-url origin >/dev/null 2>&1
+}
+
+# git_stale_locks REPO: print git lock files a killed git process may have left behind (they make
+# every later git command in REPO fail with "Unable to create '...lock': File exists").
+git_stale_locks() {
+    local gd; gd="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
+    # only the repo's own locks (not other worktrees' index.lock under .git/worktrees/)
+    { find "$gd" -maxdepth 1 -name '*.lock' -type f; find "$gd/refs" -name '*.lock' -type f; } 2>/dev/null
+}
+
+# git_inprogress REPO: name of an unfinished merge/rebase/cherry-pick in REPO (empty if none).
+git_inprogress() {
+    local gd; gd="$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
+    if [ -d "$gd/rebase-merge" ] || [ -d "$gd/rebase-apply" ]; then echo rebase
+    elif [ -f "$gd/MERGE_HEAD" ]; then echo merge
+    elif [ -f "$gd/CHERRY_PICK_HEAD" ]; then echo cherry-pick
+    fi
+}
+
 # Portable mktemp -d with a readable prefix.
 mktempdir() { mktemp -d "${TMPDIR:-/tmp}/${1:-ws}.XXXXXX"; }
 
@@ -118,6 +153,14 @@ ws_commit_push() {
     [ $# -ge 2 ] || die "usage: ws_commit_push <message> <path>..."
     local msg="$1" repo="${WS_REPO:-$WS_ROOT}" br try=1 delay=1
     shift
+    local op; op="$(git_inprogress "$repo")"
+    if [ -n "$op" ]; then
+        # Left by an interrupted earlier run, or a manual conflict resolution: never abort it
+        # automatically (that could throw away someone's resolution).
+        echo "!! ws_commit_push: a $op is in progress in $repo (interrupted run or manual conflict resolution)." >&2
+        echo "!! Finish it (git -C $repo $op --continue) or drop it (git -C $repo $op --abort), then re-run." >&2
+        return 1
+    fi
     br="$(git -C "$repo" symbolic-ref -q --short HEAD)" || { echo "ws_commit_push: detached HEAD in $repo" >&2; return 1; }
     git -C "$repo" add -A -- "$@" || return 1
     if ! git -C "$repo" diff --cached --quiet -- "$@"; then
