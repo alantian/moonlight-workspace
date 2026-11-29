@@ -80,6 +80,8 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Host resolution cap (`max_stream_resolution`) | ✅ `c01602dd` | ✅ `30124086` | ❌ no row (`pyrowaveframing.cpp` still rejects "differs from the stream") | ❌ same | Black screen on capped hosts. |
 | LZ4 compression (`pyrowaveCompression`) | ✅ (only if `PyroWaveCompressionVersion`) | ❌ no row | ❌ no row | ❌ | Watch item: no host advertises it (Vibeshine doesn't). |
 | Robustness follow-ups (MLX 627ce0cf, 5dc2aaa4, 8a55d50d, 0268990f) | n/a | ✅ already in `f27a616a`; 🚧 and-pyrowave-followups duplicates it | n/a | n/a | See the report below. |
+| "PyroWave GPU boost" (GPU keep-busy between decodes; off by default) | n/a (desktop GPUs; no clock-down measured) | 🚧 and-mlx-pyrowave-2 (MLX cb655787+9f9cb121; keep-busy device at low global priority) | n/a for now (MoltenVK/Metal; no clock-down measured on Apple GPUs; revisit with ios-metal-pyrowave if decode times swing) | n/a | Android-only setting `checkbox_pyrowave_gpu_boost`; `debug.moonlight.gpu_keep_busy` overrides it. |
+| PyroWave late-frames levels | n/a (fixed deadline in session.cpp, no setting) | ✅ Off/Sharper/Balanced/Smoother (MLX 54b14194 3-level cut **skipped**, see backlog and-mlx-pyrowave-2) | ❌ no deadline (ios-pyrowave-deadline) | ❌ | Kept as is: MLX's simplification assumes its newer pacer and min-percent knobs, which this tree doesn't have. |
 
 ## Video / rendering
 
@@ -89,6 +91,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Video Super Resolution / upscaling | ✅ `094a14be` (RTX VSR / Intel VPE, Linux Lanczos) | n/a (MediaCodec → SurfaceView, no hook for an upscaler) | ❌ no row (MetalFX possible) | ❌ | Optional. |
 | HDR-capable display-mode selection | n/a (OS setting) | ✅ `7804b0eb` (Android 14+) | n/a | n/a | |
 | Vendor low-latency decoder keys / ULL | n/a | ✅ `55899a05` (opt-in) | n/a | n/a | MediaCodec-specific. |
+| Decoder-stall recovery (silent drops → IDR; no output → IDR, flush, restart) | n/a (FFmpeg path already requests an IDR on decode failures, ffmpeg.cpp) | 🚧 and-mlx-pyrowave-2 (MLX 87baed52) | n/a (VideoDecoderRenderer.m already requests an IDR on decode errors) | n/a | MediaCodec-specific (c2.google.av1.decoder freeze). Not used for PyroWave (Vulkan decoder). |
 | macOS EDR + Metal pacing (andygrundman) | 🚧 qt-macos-andyg | n/a | ❌ ios-metal-renderer | ❌ ios-metal-renderer | |
 | Simplified latency / pacing HUD (Nonary) | 🚧 qt-nonary-ux | — | — | — | Follow-ups after it lands (see below). |
 | Stats overlay: drops shown as % bug | n/a | n/a | 🚧 ios-stats-fix | = | iOS-only upstream bug (StreamManager.m). |
