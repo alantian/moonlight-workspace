@@ -1,7 +1,7 @@
 # Feature backlog
 
 Single source of truth for what's planned/done in `alantian/moonlight-*`.
-Status: `todo | in-progress | done | rejected`. Repos: CC=common-c, Qt, And.
+Status: `todo | in-progress @<devbox> <UTC time> | done | rejected` (claim with `tools/claim.sh <id>`). Repos: CC=common-c, Qt, And.
 Spec refs: `VS§n` = docs/vibeshine-client-features.md section n; fork docs = docs/forks-*.md.
 
 | id | repos | source | status | branch | notes |

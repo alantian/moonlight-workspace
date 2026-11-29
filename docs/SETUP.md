@@ -66,6 +66,33 @@ From the workspace directory start `claude` and say *"run the moonlight-catchup 
 (or use the `/moonlight-catchup` skill). The workflow refers to the workspace root as the
 current directory, so it works from any clone path. See [WORKFLOW.md](WORKFLOW.md).
 
+## Multiple devboxes
+
+The workspace may be cloned on several machines at once (this Linux box, several Macs), all
+pushing to the same GitHub repos. Rules (also in `AGENTS.md`):
+
+- **Name each devbox** (optional, recommended): put `export MOONLIGHT_DEVBOX=mac-studio` (letters,
+  digits, `.`, `_`, `-`) in your shell profile. Without it, tools use `box-` + the first 6 hex of
+  sha256(hostname) — the raw hostname is never written into the repo. Check with
+  `bash -c '. tools/lib/common.sh; devbox_name'`.
+- **Shared state lives only on GitHub**: the workspace repo (docs, backlog, tools) and the
+  `alantian/*` forks. **Machine-local, never shared**: `.sync-state/`, `build/`, `worktrees/`,
+  `mine/`/`ref-repos/` working state, `tools/qt|jdk`, Claude memory.
+- **Claim before working**: `tools/claim.sh <backlog-id>` sets the row to
+  `in-progress @<devbox> <UTC time>` and pushes it; it refuses items another devbox claimed less
+  than 72 h ago, and items whose `feat/<id>` is already on origin from elsewhere (stale claims /
+  branches: `--force-takeover`). `tools/claim.sh <id> release` puts it back to `todo`.
+- **Workspace commits** go through `tools/ws-commit.sh "<msg>" <paths...>` (`ws_commit_push` in
+  `tools/lib/common.sh`): commits only those paths, `git pull --rebase`, pushes, retries up to 5
+  times; exit 3 = a real conflict (rebase aborted, commit kept locally — resolve by hand).
+- **Merges serialize through non-fast-forward rejection + retry**: `tools/merge-feature.sh`
+  fast-forwards to `origin/vibe`, builds, pushes; if another devbox pushed first it merges
+  `origin/vibe` (no rebase), rebuilds and retries (max 3). **Never force-push `vibe`/`master`.**
+- `worktrees/<…>` and `feat/<id>` branches are per task: one devbox per item (the claim).
+- Sync reports are per devbox (`docs/sync-log/<date>-<devbox>.md`); each box's `.sync-state/`
+  remembers what *it* last saw.
+- Self-test (temporary bare remotes under `$TMPDIR`, never GitHub): `tools/tests/multi-devbox.sh`.
+
 ## Notes
 
 - **Claude memory is machine-local** (`~/.claude/…` and `.claude/*` except shared workflows are
