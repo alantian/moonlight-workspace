@@ -258,3 +258,5 @@ Next triage starts from these.
 | jonahnm | master | `90143f91` |
 | DELOS-STREAM/DELOS-apple | main | `fef1adeb` |
 | upstream open PRs | — | newest seen #739 (2026-11-19) |
+
+- 2026-11-30: JKGiova/moonlight-tvos-pyrowave read at main `8167259`; ported files as of `beb3820` (Apple5 portable decoder, MIT) into ios vibe c7e335a. Upstreamable note for JKGiova: their 10-bit pack `round(v*1023)<<6` is off by one LSB for codes ≥ ~512 when the host sends P010-style (code<<6) values; we write the decoder's R16 values unchanged.
