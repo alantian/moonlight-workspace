@@ -157,6 +157,8 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - Never `git commit -a` (or `git add -A`) in a `mine/*` worktree after a merge or branch switch
   without `git submodule update` first: it stages the stale submodule checkout and silently reverts
   the moonlight-common-c / moonlight-pyrowave pointers (bitten 2026-11-30). Stage paths explicitly.
+- Android gate before pushing: `tools/build-android.sh <worktree> build` (the merge gate runs
+  `build`, which includes lint — the default `assembleNonRootDebug` misses lint NewApi errors).
 - This repo is meant to be publishable: never commit personal debug artifacts (owner logs,
   `sample` output, log ZIPs, host IPs, unique ids, tokens). Keep them under `build/` (ignored)
   and delete them once the issue is resolved.

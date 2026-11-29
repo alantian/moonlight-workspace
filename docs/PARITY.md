@@ -52,8 +52,8 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | VS§9 Frame-limiter info (read-only) | ✅ `e8d6c8fd` | ✅ `e50cc324` | ✅ `20ec846` (b024a2d) | = | Same wording everywhere ("Host frame limiter: …" overlay, "Host Frame Limiter" details). |
 | VS§10 Sleep host (`/power-actions/v1`) | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | Labels differ: "Sleep Host" / "Sleep host" / "Sleep PC". |
 | VS§11 Hardware metrics overlay | ✅ `e8d6c8fd` | ✅ `725535d0` | ✅ `20ec846` | = | Same polling rule (≥max(2 s, interval_ms); stop on 403/409; back off on 503). |
-| VS§12 DualSense waveform haptics (PCM `0x5601`) | ✅ `f0b81c2d`, lazy open `8025f33a`; macOS `f2615062` (CoreAudio USB, IOHID BT; hardware test pending) | ✅ `9ca69f60` (USB, 4-ch audio) | ❌ ios-dualsense-haptics (spike) | ❌ same | Android speaker PCM: and-dualsense-speaker-pcm. |
-| VS§13 DualSense speaker PCM (`0x5602`) | ✅ `f0b81c2d` (Win/Linux), macOS `f2615062` | ❌ and-dualsense-speaker-pcm | ❌ ios-dualsense-haptics | ❌ same | |
+| VS§12 DualSense waveform haptics (PCM `0x5601`) | ✅ `f0b81c2d`, lazy open `8025f33a`; macOS `f2615062` (CoreAudio USB, IOHID BT; hardware test pending) | ✅ `9ca69f60` (USB, 4-ch audio) | ❌ ios-dualsense-haptics (spike) | ❌ same | Lazy open + FIFO like Qt UsbPlayback on Android since `afcbeb87`. |
+| VS§13 DualSense speaker PCM (`0x5602`) | ✅ `f0b81c2d` (Win/Linux), macOS `f2615062` | ✅ `afcbeb87` (USB ch 1-2, PS-typed haptics owner only; hardware test pending) | ❌ ios-dualsense-haptics | ❌ same | |
 | VS§14 `psmap` PlayStation hint | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = | |
 | VS§15 Steam Controller 2026 (`LI_CTYPE_STEAM` caps, `0x5504/0x5505`) | ❌ no row (stock typing only; Nonary e6cd0ce7 skipped) | ✅ `313abe06` (USB + opt-in BLE) | ❌ ios-steam-controller (spike, BLE only) | ❌ same | CC API `LiStartConnectionWithSteamController` is on vibe. |
 | VS§16 AC-3 / E-AC-3 audio | n/a (SDL audio has no bitstream passthrough; decoding to PCM gains nothing over Opus) | ✅ `f9903186` (passthrough, opt-in, API 29+) | ❌ ios-dolby-audio (likely reject) | ❌ ios-dolby-audio | CC opt-in `supportedAudioCodecs` (`a52c49c`). |
