@@ -124,7 +124,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 |---|---|---|---|---|---|
 | Auto-reconnect after transport failure | ✅ `43b083d9` (default on) | ✅ `75146140` (default on) | ✅ ios-reconnect | ✅ | Qt: fresh RI key per attempt, bitrate state reset `0593f902`. |
 | `moonlight://stream?host=&app=` deep links | ✅ `43b083d9` | ❌ no row (stock pinned shortcuts only) | ❌ no row (no URL scheme) | ❌ | |
-| In-stream menu (bitrate, disconnect) | ❌ no row (hotkeys only) | ✅ `725535d0` (Back) | ✅ `20ec846` (edge swipe) | ✅ (Play/Pause) | |
+| In-stream menu (bitrate, disconnect) | ✅ `0fc616f4` (Select+L1+R1+A; also on stock hosts with stock items only, + Quit App and Exit) | ✅ `725535d0` (Back; labels/presets differ → and-stream-menu-align) | ✅ `20ec846` (edge swipe) | ✅ (Play/Pause) | Qt/iOS: Increase/Decrease/Set Bitrate…, presets 5–1000 capped at host max, opens on Cancel (Qt). |
 | Readable stream warnings before connect; coarse bitrate editing | 🚧 qt-nonary-ux | — | — | — | Follow-ups after it lands. |
 | Wake-on-LAN | ✅ stock | ✅ stock | ✅ stock; fixes 🚧 ios-small-prs (#668) | = | |
 | PyroWave "Hold Last Good PyroWave Frame" (off, ≤100 ms) | ✅ `a1a2a360` | ✅ `4caa9b26` (not applied to late-frame cuts) | ✅ `9f404b5` | ✅ `9f404b5` | Shared core `core/pyrowaveholdlastframe.h` (pyrowave `48bbe10`); same key/label/help. |
@@ -215,7 +215,7 @@ Backlog ids in brackets.
 | Stats overlay content/order | ❌ per client | same lines, labels, order [`stats-overlay-glossary`] |
 | Setting names / defaults / ranges | ⚠️ aligned by hand; names differ (Request VRR …, Sleep Host/PC, Auto vs Host Decides) | settings glossary in docs, one name per setting [`stats-overlay-glossary`] |
 | Messages / translations | ⚠️ same English by copying; iOS English-only | shared message catalog reused by Qt .ts / Android strings.xml / iOS |
-| In-stream menu | ⚠️ Android + iOS (gated), Qt hotkeys only | [`qt-in-stream-menu`] |
+| In-stream menu | ✅ all clients; Android wording/presets still differ | [`and-stream-menu-align`] |
 | Auto-reconnect / deeplinks | ⚠️ Qt; iOS in progress; Android none | same rules [`and-reconnect`, `mobile-deeplinks`] |
 | Rendering / pacing | ❌ Qt Nonary VRR pacer; mobile own | share rules where platforms allow; Metal shared macOS/iOS |
 | Local check scripts | ⚠️ build-qt (+QML self-test), build-android, check-ios (+sim launch) | uniform `check-<client>.sh` |
