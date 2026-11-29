@@ -49,3 +49,9 @@ tools/merge-feature.sh <qt|android|common-c> feat/<id> <backlog-id> "msg"   # me
 ## Adding a new reference repo
 Append a line to `repos.tsv` (`path<TAB>url<TAB>role<TAB>notes`, role ∈
 mine/official/server/fork/lib) and run `tools/sync-refs.sh` — it clones missing ones.
+
+## Releases
+Tag a tested `vibe` commit `v<upstream>-vibe.<n>` (common-c: `vibe.<n>`) and push the tag. The
+client forks' `Release` workflow publishes a GitHub Release with the CI-built binaries once that
+tag's Build succeeds (Qt: Windows x64/arm64, macOS dmg, AppImage, Steam Link; Android: APKs).
+Re-publish manually: `gh workflow run release.yml -R alantian/<repo> --ref vibe -f run_id=<build run> -f tag=<tag>`.
