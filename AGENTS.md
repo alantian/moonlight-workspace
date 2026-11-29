@@ -108,6 +108,8 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 
 ## Owner preferences (durable — keep here, not in machine-local memory)
 - Wants long autonomous multi-agent runs; don't block on questions with sensible defaults.
+- When you find a problem that's within scope, just fix it (and report what was fixed) rather than
+  proposing the fix first. Ask only for real decisions (cost, publishing, upstream PRs, accounts).
 - Preserve original fork commits; adaptations as separate commits (porting policy above).
 - New behaviour-changing features default **off** / capability-gated; stock hosts unaffected.
 - Every feature branch gets an independent skeptical review before merge; merges are serial.
