@@ -42,4 +42,9 @@ ref-repos/forks/qiin2333__moonlight-common-c	https://github.com/qiin2333/moonlig
 ref-repos/forks/MoonCastDev__moonlight-common-c	https://github.com/MoonCastDev/moonlight-common-c	fork	branch=mooncast-android; minimal PyroWave port for Nonary hosts + ABR receive totals + RFI fixes
 ref-repos/forks/andygrundman__moonlight-common-c	https://github.com/andygrundman/moonlight-common-c	fork	branch=andyg.xbox-oct-2026; moonlight-xbox: PyroWave Vibeshine compat + partial frames, packet stats, slab pool
 ref-repos/forks/jlobue10__moonlight-android	https://github.com/jlobue10/moonlight-android	fork	branch=moonlight-noir; Artemis base + Steam Controller 2026 (BLE/USB/puck driver, haptics, attributes) + PyroWave + XR stereo
-ref-repos/forks/aixile__moonlight-ios	https://github.com/aixile/moonlight-ios	fork	branch=master; PyroWave support (owner pointer, 2026-11-29); not a GitHub fork (no parent) — check history vs upstream
+ref-repos/forks/aixile__moonlight-ios	https://github.com/aixile/moonlight-ios	fork	branch=master; tvOS PyroWave (owner pointer, 2026-11-29): upstream 02dc978 + 2 commits (8993c5a7, b522f5fa)
+ref-repos/forks/JKGiova__moonlight-tvos-pyrowave	https://github.com/JKGiova/moonlight-tvos-pyrowave	fork	branch=main; native-Metal Vibeshine PyroWave for tvOS (HDR10, 4:4:4), patch-overlay repo, MIT
+ref-repos/forks/ScaryFr92__penumbra-ios	https://github.com/ScaryFr92/penumbra-ios	fork	branch=master; Penumbra: Vibeshine sleep / HW metrics / session tiles, stream menu
+ref-repos/forks/andygrundman__moonlight-ios	https://github.com/andygrundman/moonlight-ios	fork	branch=andyg.ios-frame-pacing-metal; Metal renderer, pacing, 4:4:4, EDR (also branches andyg.ios-spatial-audio, andyg.ipad-external-display)
+ref-repos/forks/benjweaver__moonlight-ios	https://github.com/benjweaver/moonlight-ios	fork	branch=modern-ui; native touch + Apple Pencil
+ref-repos/forks/Neguete10__twilight-ios	https://github.com/Neguete10/twilight-ios	fork	branch=master; Twilight: runtime_bitrate ABR, DualSense triggers

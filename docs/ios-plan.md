@@ -1,6 +1,12 @@
 # moonlight-ios fork — plan and owner decisions
 
-Status: **planned, not started** (owner request 2026-11-29).
+Status (2026-11-29): **scaffold done, research done, features next.**
+- `alantian/moonlight-ios` created (public, default branch `vibe` = upstream 9.0.2 + IPA CI workflow
+  `.github/workflows/ipa.yml` + README fork section). Workspace: `repos.tsv`, `tools/build-ios.sh`,
+  doctor iOS section, `claim.sh`/`merge-feature.sh` know `iOS`/`ios`.
+- Research: `docs/forks-moonlight-ios.md` (fork survey), backlog rows `ios-*` (port plan for aixile
+  PyroWave + Vibeshine parity, ordered by prio). Next: `ios-vibe-base` → `ios-uiscene` →
+  `ios-pyrowave` / `ios-launch-params` → `ios-host-actions` → rest.
 
 ## Idea
 Same as the Android fork: port what Vibeshine adds for clients (see
