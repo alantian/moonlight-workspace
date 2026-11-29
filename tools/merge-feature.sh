@@ -18,7 +18,7 @@ case "${1:-}" in
   qt) REPO=mine/moonlight-qt; BUILD=("$WS_TOOLS/build-qt.sh") ; BUILD_ARGS=() ;;
   android) REPO=mine/moonlight-android; BUILD=("$WS_TOOLS/build-android.sh") ; BUILD_ARGS=(build connectedCheck) ;;
   common-c) REPO=mine/moonlight-common-c; BUILD=() ; BUILD_ARGS=() ;;
-  ios) REPO=mine/moonlight-ios; BUILD=("$WS_TOOLS/build-ios.sh") ; BUILD_ARGS=() ;;
+  ios) REPO=mine/moonlight-ios; BUILD=("$WS_TOOLS/check-ios.sh") ; BUILD_ARGS=() ;;
   *) echo "usage: $0 <qt|android|common-c|ios> <branch> [backlog-id] [msg]"; exit 2 ;;
 esac
 [[ -n "${2:-}" ]] || { echo "usage: $0 <qt|android|common-c|ios> <branch> [backlog-id] [msg]"; exit 2; }
@@ -97,7 +97,8 @@ build() {  # -> 0 if green; log path in $LOG
     { cmake -S "$REPO" -B "$B" -DBUILD_ABI_REGRESSION_TESTS=ON && cmake --build "$B" -j"$(ncpu)" && (cd "$B" && ctest) && echo "RESULT : OK"; } > "$LOG" 2>&1
   fi
   tail -3 "$LOG"
-  grep -q "RESULT : OK" "$LOG"
+  # only the last verdict counts (a gate may run several steps, each printing RESULT)
+  [[ "$(grep "RESULT :" "$LOG" | tail -1)" == *"RESULT : OK"* ]]
 }
 
 try=1

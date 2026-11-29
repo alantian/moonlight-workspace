@@ -88,6 +88,8 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 - Linux devboxes can't build iOS: the fork's GitHub Actions workflow builds the same IPAs on
   every push (artifacts) and attaches them to releases on tags — keep its xcodebuild flags in
   sync with this script. `tools/merge-feature.sh ios …` builds locally, so run iOS merges on a Mac.
+- `tools/check-ios.sh [path]` = `build-ios.sh` + `smoke-ios-sim.sh` with one final verdict; it is the
+  build gate of `tools/merge-feature.sh ios` (merge gates only trust the last `RESULT :` line).
 - Launch smoke test: `tools/smoke-ios-sim.sh [path] [ios|tvos|all]` builds Debug for the iOS /
   tvOS Simulator, launches the app and checks it is still running after `SMOKE_SECONDS` (10);
   on a crash it prints the crashing frames. Catches launch crashes a build can't, e.g. the iOS 27
