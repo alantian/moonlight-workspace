@@ -77,6 +77,16 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   5. Our own new features: `Vibeshine: <feature>` or `Feat: <feature>`.
   This keeps upstream-fork history traceable (`git log --grep 'cherry picked from'`,
   `git cherry`), and makes re-syncing with the fork easier later.
+- **Upstream-first fixes (keep the possibility of contributing back):** if a bug also exists in
+  upstream (reproducible on / caused by code in `upstream/master`), fix it on
+  `upstream-fix/<topic>` branched from **`master`** (== upstream), minimal, in upstream's style,
+  no dependency on fork features, commit message written for upstream reviewers (no
+  `Adapt(...)`/Vibeshine wording). Then **merge** that branch into `vibe` (same commit in both —
+  never re-implement), with any vibe-specific follow-up as separate commits on `vibe`.
+  Push the branch to `alantian/<repo>`, list it in `docs/upstreamable.md` (topic, branch, upstream
+  base sha, status), and rebase it onto new upstream during catch-ups so it stays PR-ready.
+  Never open the upstream PR without the owner's explicit OK.
+  Same idea for bugs in another fork's code we ported: note it as upstreamable to that fork.
 - Nonary/moonlight-qt is the main Qt reference but is Vibeshine-author-centric; we take its
   additions, rearrange/extend them our way, and add more. Android has no Nonary equivalent —
   Android features are ported from Moonlight X / Artemis / Delos or re-implemented from Qt.
@@ -87,6 +97,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/forks-moonlight-{qt,android,common-c}.md` — fork surveys + port ratings.
 - `docs/STATUS.md` — current state summary + things needing the owner.
 - `docs/INTEGRATED.md` — generated inventory of what is on each vibe branch (`tools/inventory.sh`).
+- `docs/upstreamable.md` — fixes kept PR-ready for upstream (`upstream-fix/*` branches).
 - `docs/backlog.md` — feature backlog & status per repo (source of truth for "what's done").
 - `docs/building.md` — how to verify compilation.
 - `docs/sync-log/` — dated reports of what changed upstream.
@@ -103,5 +114,6 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 ## Rules
 - Backward compatibility: every Vibeshine/fork protocol feature must be negotiated
   (serverinfo fields, SDP attributes, feature flags) and degrade to stock behaviour.
-- Commit/push only to `alantian/*` repos. Never open PRs/issues against upstreams or forks.
+- Commit/push only to `alantian/*` repos. Never open PRs/issues against upstreams or forks
+  unless the owner explicitly asks (see upstream-first fixes).
 - Keep `docs/backlog.md` updated when a feature lands or is rejected.
