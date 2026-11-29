@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Merge a reviewed feat branch into vibe, build-verify, push, clean up.
 #   tools/merge-feature.sh <qt|android|common-c> <feat-branch> [backlog-id] [merge message]
-# Safe with several devboxes: starts from origin/vibe (fast-forward), pushes only after a green
-# build, and if the push is rejected because origin/vibe moved (another devbox merged), merges
+# Safe with several machines: starts from origin/vibe (fast-forward), pushes only after a green
+# build, and if the push is rejected because origin/vibe moved (someone else merged), merges
 # origin/vibe into the local vibe (no rebase), rebuilds and retries (max 3 tries). Never
 # force-pushes. Aborts (leaving the merge in progress for manual resolution) on conflicts.
 # Pushes vibe only if the build prints "RESULT : OK". The backlog row is set to done and shared
@@ -53,7 +53,7 @@ while :; do
     echo "!! build failed; vibe NOT pushed (local merge commit kept; 'git reset --hard origin/vibe' to drop). log: $LOG"; exit 1
   fi
   if g push -q origin vibe; then break; fi
-  # Rejected: did origin/vibe move (another devbox merged), or is it something else?
+  # Rejected: did origin/vibe move (someone else merged), or is it something else?
   g fetch -q origin || exit 1
   if g merge-base --is-ancestor origin/vibe vibe; then
     echo "!! push of vibe failed and origin/vibe did not move (auth/network/protection?)"; exit 1
@@ -62,7 +62,7 @@ while :; do
     echo "!! origin/vibe keeps moving; gave up after $MAX_TRIES tries (local vibe is green but unpushed)"; exit 1
   fi
   try=$((try + 1))
-  echo ">> origin/vibe moved (another devbox pushed); merging it and rebuilding (try $try/$MAX_TRIES)"
+  echo ">> origin/vibe moved (someone else pushed); merging it and rebuilding (try $try/$MAX_TRIES)"
   if ! g merge -q --no-ff origin/vibe -m "Merge origin/vibe into vibe (concurrent push)"; then
     echo "!! conflicts merging origin/vibe in $REPO — resolve manually (merge left in progress), rebuild, push"; exit 1
   fi
