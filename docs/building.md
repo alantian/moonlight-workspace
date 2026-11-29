@@ -90,7 +90,8 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
   sync with this script. `tools/merge-feature.sh ios …` builds locally, so run iOS merges on a Mac.
 - Real device: `tools/install-ios-device.sh [path]` builds Release signed with your own (free) Apple ID
   and installs it on a USB-connected iPhone/iPad (team ID read from the keychain's "Apple Development"
-  certificate, bundle id `io.github.alantian.moonlight-vibe` so it sits beside the App Store app).
+  certificate, default bundle id `io.github.<your GitHub login>.moonlight-vibe`, so it sits beside the App Store app;
+  app IDs are unique across Apple accounts, override with `BUNDLE_ID=`).
   Free-account signatures expire after 7 days: re-run to renew. One-time setup is in the script header
   (Apple ID in Xcode, Apple Development certificate, Developer Mode, trust the developer on the device).
   Free-account signing can't run in CI (interactive Apple ID, device registration, 7-day profiles).

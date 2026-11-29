@@ -96,6 +96,13 @@ git_inprogress() {
     fi
 }
 
+# refuse_ref_repo PATH: die if PATH is inside ref-repos/ — third-party code there is data, never built or run.
+refuse_ref_repo() {
+    case "$(cd "$1" 2>/dev/null && pwd -P)/" in
+        "$(cd "$WS_ROOT" && pwd -P)/ref-repos/"*) die "$1 is under ref-repos/ (untrusted third-party code): never build or run it; port changes into mine/ instead" ;;
+    esac
+}
+
 # Portable mktemp -d with a readable prefix.
 mktempdir() { mktemp -d "${TMPDIR:-/tmp}/${1:-ws}.XXXXXX"; }
 

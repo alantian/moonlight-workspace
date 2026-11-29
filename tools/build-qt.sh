@@ -26,6 +26,7 @@ SRC="${1:-$ROOT/mine/moonlight-qt}"; shift || true
 [[ "${1:-}" == "--" ]] && shift
 EXTRA_QMAKE_ARGS=("$@")
 SRC="$(cd "$SRC" && pwd)"
+refuse_ref_repo "$SRC"
 [[ -f "$SRC/moonlight-qt.pro" ]] || die "$SRC is not a moonlight-qt checkout"
 
 OS="$(os_name)"

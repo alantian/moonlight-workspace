@@ -68,7 +68,19 @@ sync_one() {
     local tmpc="$path.clone-tmp.$$"
     mkdir -p "$(dirname "$path")"
     local cargs=(); [[ "$role" == fork ]] && cargs=(--filter=blob:none)
-    if ! { git clone -q ${cargs[@]+"${cargs[@]}"} "$url" "$tmpc" && mv "$tmpc" "$path"; }; then
+    local ok=0
+    if [[ "$url" == git@github.com:* ]]; then
+      # BatchMode: fail fast instead of prompting (no SSH key / unknown host key on a friend's machine)
+      GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes" git clone -q ${cargs[@]+"${cargs[@]}"} "$url" "$tmpc" && ok=1
+      if (( ! ok )); then
+        # the forks are public: fall back to a read-only https clone (pushing then needs your own setup)
+        rm -rf "$tmpc"; echo "   $path: SSH clone failed (no GitHub SSH key?) — cloning read-only over https"
+        git clone -q ${cargs[@]+"${cargs[@]}"} "https://github.com/${url#git@github.com:}" "$tmpc" && ok=1
+      fi
+    else
+      git clone -q ${cargs[@]+"${cargs[@]}"} "$url" "$tmpc" && ok=1
+    fi
+    if ! { (( ok )) && mv "$tmpc" "$path"; }; then
       rm -rf "$tmpc"; echo "!! clone of $path failed"; echo; return
     fi
   fi

@@ -59,7 +59,7 @@ reviewed by an independent agent and builds on Linux (`tools/build-qt.sh`,
 
 ## Needs the owner
 - Mac signing: Apple Developer ID ($99/yr, removes prompts + keeps permissions across updates) — optional.
-- Workspace repo is public-ready (audited, history cleaned); making it public is the owner's call.
+- Workspace repo: current history audited clean (2026-11-29), but commits from before the earlier history rewrite are still served by GitHub by sha (incl. an owner debug `sample`) — before making the repo public they must be purged (recreate the repo and push master, or GitHub Support). Owner decision.
 - Metal renderer HDR: owner reports SDR-like colours; needs a debug-mode HDR log to check.
 1. ~~Enable GitHub Actions~~ — done. moonlight-qt CI on vibe `c01602dd`: Windows (MSVC,
    Qt 6.12.1), macOS (Qt 6.11.3), AppImage, Steam Link all **green** (run 46207553817).

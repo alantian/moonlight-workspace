@@ -15,6 +15,7 @@ ROOT="$WS_ROOT"
 [[ "$(os_name)" == macos ]] || die "iOS builds need macOS with full Xcode (Linux devboxes: rely on the fork's CI)"
 SRC="${1:-$ROOT/mine/moonlight-ios}"; WHICH="${2:-all}"
 SRC="$(cd "$SRC" && pwd)"
+refuse_ref_repo "$SRC"
 [[ -d "$SRC/Moonlight.xcodeproj" ]] || die "$SRC is not a moonlight-ios checkout"
 have xcodebuild && xcodebuild -version >/dev/null 2>&1 ||
     die "xcodebuild unusable — install Xcode and run: sudo xcode-select -s /Applications/Xcode.app"

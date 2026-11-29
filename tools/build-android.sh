@@ -14,6 +14,7 @@ OS="$(os_name)"
 SRC="${1:-$ROOT/mine/moonlight-android}"; shift || true
 TASKS=("$@"); [[ ${#TASKS[@]} -eq 0 ]] && TASKS=(assembleNonRootDebug)
 SRC="$(cd "$SRC" && pwd)"
+refuse_ref_repo "$SRC"
 [[ -x "$SRC/gradlew" && -f "$SRC/app/build.gradle" ]] || die "$SRC is not a moonlight-android checkout"
 
 default_android_home() {

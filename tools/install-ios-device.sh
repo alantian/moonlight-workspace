@@ -5,8 +5,9 @@
 # Usage: tools/install-ios-device.sh [path-to-moonlight-ios]          (default: mine/moonlight-ios)
 # Env:   DEVICE    UDID of the target device (default: the first connected physical iPhone/iPad)
 #        TEAM      signing team ID (default: OU of the "Apple Development" certificate in the keychain)
-#        BUNDLE_ID app identifier (default io.github.alantian.moonlight-vibe; must differ from the
-#                  App Store app's, so both can be installed side by side)
+#        BUNDLE_ID app identifier (default io.github.<your GitHub login>.moonlight-vibe via `gh`, else
+#                  moonlight-vibe.<team id>; app IDs are unique across Apple accounts, and it must differ
+#                  from the App Store app's so both can be installed side by side)
 #        CONFIG_NAME (default Release)
 # One-time setup (needs a human): Xcode > Settings > Accounts > add your Apple ID; then Manage
 # Certificates > + > Apple Development; connect the device, Trust This Computer, enable Settings >
@@ -18,13 +19,18 @@ set -euo pipefail
 ROOT="$WS_ROOT"
 [[ "$(os_name)" == macos ]] || die "needs macOS with full Xcode"
 SRC="${1:-$ROOT/mine/moonlight-ios}"; SRC="$(cd "$SRC" && pwd)"
+refuse_ref_repo "$SRC"
 [[ -d "$SRC/Moonlight.xcodeproj" ]] || die "$SRC is not a moonlight-ios checkout"
 CONFIG="${CONFIG_NAME:-Release}"
-BUNDLE_ID="${BUNDLE_ID:-io.github.alantian.moonlight-vibe}"
 
 TEAM="${TEAM:-$(security find-certificate -a -p -c "Apple Development" 2>/dev/null |
     openssl x509 -noout -subject 2>/dev/null | sed -nE 's/.*OU *= *([A-Z0-9]{10}).*/\1/p' | head -1)}"
 [[ -n "$TEAM" ]] || die "no Apple Development certificate: Xcode > Settings > Accounts > (your Apple ID) > Manage Certificates > + > Apple Development"
+if [[ -z "${BUNDLE_ID:-}" ]]; then
+    login="$(gh api user -q .login 2>/dev/null | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9-' || true)"
+    if [[ -n "$login" ]]; then BUNDLE_ID="io.github.$login.moonlight-vibe"
+    else BUNDLE_ID="moonlight-vibe.$(tr 'A-Z' 'a-z' <<<"$TEAM")"; fi
+fi
 
 if [[ -z "${DEVICE:-}" ]]; then
     DEVICE="$(xcrun devicectl list devices 2>/dev/null | awk '/physical/ && /iPhone|iPad/ && /connected/' |

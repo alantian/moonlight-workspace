@@ -1,6 +1,6 @@
 # Moonlight personal-fork workspace — agent notes
 
-This directory is the **workspace repo** `alantian/moonlight-workspace` (private). It tracks
+This directory is the **workspace repo** `alantian/moonlight-workspace`. It tracks
 only the *control plane*: agent notes, docs, the repo manifest, tools and Claude workflows.
 The actual code repos live inside it as **untracked nested clones** (`mine/`, `ref-repos/`,
 listed in `repos.tsv`) to build the owner's (GitHub: `alantian`) personal Moonlight clients.

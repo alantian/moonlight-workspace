@@ -25,3 +25,15 @@ worktrees/
 *sample*.txt
 Moonlight-logs-*.zip
 owner-logs/
+*.ips
+*.crash
+*.trace
+.env*
+
+# Build / signing artifacts (outputs belong in build/; never commit signing material)
+*.ipa
+*.xcarchive
+*.p12
+*.mobileprovision
+*.dmg
+*.aab

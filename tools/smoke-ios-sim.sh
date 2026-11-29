@@ -14,6 +14,7 @@ ROOT="$WS_ROOT"
 [[ "$(os_name)" == macos ]] || die "needs macOS with full Xcode"
 SRC="${1:-$ROOT/mine/moonlight-ios}"; WHICH="${2:-all}"
 SRC="$(cd "$SRC" && pwd)"
+refuse_ref_repo "$SRC"
 [[ -d "$SRC/Moonlight.xcodeproj" ]] || die "$SRC is not a moonlight-ios checkout"
 SECS="${SMOKE_SECONDS:-10}"
 case "$WHICH" in ios) T=(ios) ;; tvos) T=(tvos) ;; all) T=(ios tvos) ;; *) die "ios|tvos|all" ;; esac
