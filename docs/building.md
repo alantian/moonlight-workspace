@@ -59,6 +59,15 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
   (pre `feat/qt-debug-mode`) are skipped automatically. Output: `build/qt-<name>/qml-selftest.{txt,log}`.
   QML errors are runtime-only, so this is what catches a page that silently fails to load.
 
+## Shared PyroWave stack (mine/moonlight-pyrowave)
+
+- Qt builds the PyroWave codec, framing and policy core from the `moonlight-pyrowave` submodule
+  (`build/*.pri`); Android/iOS adopt it in P2 (docs/pyrowave-unified.md). The codec tree is committed
+  (`codec/src`, hash in `codec/src.sha256`); change it only via `codec/patches` +
+  `codec/fetch.sh --regenerate` (checksummed upstream tarballs), never by hand.
+- `tools/check-pyrowave.sh [path]` runs its tests (framing / LZ4 / policy vectors, fuzz, ASan+UBSan,
+  core purity + tree-hash checks) and is the gate of `tools/merge-feature.sh pyrowave`.
+
 ## moonlight-android (host build)
 
 - SDK: `ANDROID_HOME` (default `~/Android/Sdk` on Linux, `~/Library/Android/sdk` or the Homebrew

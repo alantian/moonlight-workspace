@@ -27,6 +27,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `mine/moonlight-qt` | my fork, working clone. `origin`=alantian, `upstream`=moonlight-stream | yes (feature branches) |
 | `mine/moonlight-android` | my fork, same scheme | yes |
 | `mine/moonlight-common-c` | my fork of the protocol lib; both clients use it as a submodule | yes |
+| `mine/moonlight-pyrowave` | shared PyroWave client stack (codec pin + patches + committed tree, core, tests); submodule of the clients (Qt: `moonlight-pyrowave`) | yes (feature branches) |
 | `ref-repos/official/*` | moonlight-stream upstream clones | **no** (read-only, synced) |
 | `ref-repos/servers/vibeshine` | Nonary/vibeshine — the host in use (fork of Sunshine) | no |
 | `ref-repos/servers/sunshine` | SunshineStream/Sunshine — vibeshine's upstream | no |
