@@ -27,7 +27,10 @@ mine/, ref-repos/    nested clones (not tracked)
 ```
 
 ## Quick start
-See [docs/SETUP.md](docs/SETUP.md). In short:
+See [docs/SETUP.md](docs/SETUP.md) — a step-by-step runbook (with a check after each step) that a
+person *or a Claude Code agent* can follow. To let an agent do it: install Claude Code (step 3),
+clone this repo, run `claude` inside it and say *"set up this machine following docs/SETUP.md"*;
+it will pause for the steps that need you (GUI dialogs, browser login, sudo). In short:
 ```sh
 git clone https://github.com/alantian/moonlight-workspace.git moonlight && cd moonlight
 tools/doctor.sh && tools/bootstrap.sh
