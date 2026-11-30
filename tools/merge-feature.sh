@@ -11,6 +11,9 @@
 # from the existing local merge commit (if vibe is ahead only by that) — fix, then re-run.
 # MERGE_BUILD_CMD='<shell cmd>' replaces the build (repo path in $1; must
 # print "RESULT : OK") — for tests / custom checks.
+# E2E=1 (default off): after a green build of common-c / qt / android, also run the local
+# end-to-end stream tests (tools/e2e/run.sh, docs/E2E.md) against the merged common-c; a
+# failing E2E run blocks the push like a failed build.
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 ROOT="$WS_ROOT"
@@ -18,7 +21,10 @@ case "${1:-}" in
   qt) REPO=mine/moonlight-qt; BUILD=("$WS_TOOLS/build-qt.sh") ; BUILD_ARGS=() ;;
   android) REPO=mine/moonlight-android; BUILD=("$WS_TOOLS/build-android.sh") ; BUILD_ARGS=(build connectedCheck) ;;
   common-c) REPO=mine/moonlight-common-c; BUILD=() ; BUILD_ARGS=() ;;
-  ios) REPO=mine/moonlight-ios; BUILD=("$WS_TOOLS/check-ios.sh") ; BUILD_ARGS=() ;;
+  ios) REPO=mine/moonlight-ios
+       # iOS builds need macOS + Xcode; elsewhere the gate is the fork's CI for the feat branch head.
+       if [[ "$(uname -s)" == Darwin ]]; then BUILD=("$WS_TOOLS/check-ios.sh"); BUILD_ARGS=()
+       else BUILD=("$WS_TOOLS/check-ios-ci.sh"); BUILD_ARGS=("${2:-}"); fi ;;
   pyrowave) REPO=mine/moonlight-pyrowave; BUILD=("$WS_TOOLS/check-pyrowave.sh") ; BUILD_ARGS=() ;;
   *) echo "usage: $0 <qt|android|common-c|ios|pyrowave> <branch> [backlog-id] [msg]"; exit 2 ;;
 esac
@@ -99,12 +105,25 @@ build() {  # -> 0 if green; log path in $LOG
   fi
   tail -3 "$LOG"
   # only the last verdict counts (a gate may run several steps, each printing RESULT)
-  [[ "$(grep "RESULT :" "$LOG" | tail -1)" == *"RESULT : OK"* ]]
+  [[ "$(grep "RESULT :" "$LOG" | tail -1)" == *"RESULT : OK"* ]] || return 1
+  [[ "${E2E:-0}" == 1 ]] || return 0
+  local cc
+  case "$1" in
+    common-c) cc="$REPO" ;;
+    qt) cc="$REPO/moonlight-common-c/moonlight-common-c" ;;
+    android) cc="$REPO/app/src/main/jni/moonlight-core/moonlight-common-c" ;;
+    *) echo ">> E2E=1: no end-to-end tests for $1; skipped"; return 0 ;;
+  esac
+  echo ">> E2E=1: tools/e2e/run.sh --commonc $cc"
+  if ! "$WS_TOOLS/e2e/run.sh" --commonc "$cc" >> "$LOG" 2>&1; then
+    tail -8 "$LOG"; echo "!! end-to-end tests failed"; return 1
+  fi
+  tail -6 "$LOG"
 }
 
 try=1
 while :; do
-  if ! build; then
+  if ! build "$KIND"; then
     echo "!! build failed; vibe NOT pushed (local merge commit kept: fix origin/$BR and drop it with 'git -C $REPO reset --hard origin/vibe', or fix the build env and just re-run — it resumes). log: $LOG"; exit 1
   fi
   if g push -q origin vibe; then break; fi

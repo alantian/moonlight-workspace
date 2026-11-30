@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Merge gate for moonlight-ios on hosts that can't build iOS (Linux devboxes): instead of a local
+# build, require the fork's GitHub CI to be green for the exact commit being merged.
+#   tools/check-ios-ci.sh <repo-path> <feat-branch>
+# Passes when the "CI" and "IPA" workflows both concluded "success" for origin/<feat-branch>'s
+# head commit. Waits (up to CI_WAIT_MIN minutes, default 45) while they are still running.
+# vibe's own CI re-checks the merged result after the push. Prints "RESULT : OK|FAILED".
+set -uo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+REPO="${1:?repo path}"; BR="${2:?feat branch}"
+need_gh() { command -v gh >/dev/null 2>&1 || { echo "error: gh is required"; echo "RESULT : FAILED"; exit 1; }; }
+need_gh
+SLUG="$(git -C "$REPO" remote get-url origin | sed -E 's#^(git@github.com:|https://github.com/)##; s#\.git$##')"
+SHA="$(git -C "$REPO" rev-parse "origin/$BR")" || { echo "error: origin/$BR not found"; echo "RESULT : FAILED"; exit 1; }
+DEADLINE=$(( $(date +%s) + ${CI_WAIT_MIN:-45} * 60 ))
+echo ">> waiting for $SLUG CI + IPA on ${SHA:0:8} ($BR)"
+while :; do
+  ok=1; pending=0
+  for wf in CI IPA; do
+    c="$(gh run list -R "$SLUG" --workflow "$wf" --commit "$SHA" --limit 1 --json status,conclusion --jq '.[0] | (.status + " " + (.conclusion // ""))' 2>/dev/null)"
+    case "$c" in
+      "completed success") ;;
+      completed*) echo "   $wf: ${c#completed }"; ok=0 ;;
+      "") echo "   $wf: no run yet"; pending=1 ;;
+      *) pending=1 ;;
+    esac
+  done
+  if [[ $ok -eq 0 ]]; then echo "RESULT : FAILED"; exit 1; fi
+  if [[ $pending -eq 0 ]]; then echo "   CI + IPA green"; echo "RESULT : OK"; exit 0; fi
+  if [[ $(date +%s) -ge $DEADLINE ]]; then echo "   timed out waiting for CI"; echo "RESULT : FAILED"; exit 1; fi
+  sleep 30
+done
