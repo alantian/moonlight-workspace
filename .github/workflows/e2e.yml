@@ -1,0 +1,150 @@
+# End-to-end stream tests (tools/e2e/run.sh, docs/E2E.md) on a hosted runner: containerized
+# Sunshine + Vibeshine hosts (software encoding, no GPU) against moonlight-common-c `vibe`.
+# Needs no secret: every repo it reads is public, and it only reads.
+#   nightly              common-c vibe + the real moonlight-qt client (qt-headless)
+#   manual dispatch      pick the common-c ref, extra run.sh arguments, with or without Qt
+#   repository_dispatch  type `common-c-vibe-push` (client_payload.ref = sha); the sender side
+#                        needs a token, see docs/E2E.md "CI"
+name: e2e
+
+on:
+  schedule:
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+    inputs:
+      commonc_ref:
+        description: moonlight-common-c branch, tag or sha to test
+        default: vibe
+      run_args:
+        description: 'Extra tools/e2e/run.sh arguments, e.g. "--host vibeshine --test smoke-h264" or "--slow"'
+        default: ''
+      qt:
+        description: Also build moonlight-qt and run the qt-headless test (about 15 min more)
+        type: boolean
+        default: false
+      qt_ref:
+        description: moonlight-qt branch, tag or sha (when qt is on)
+        default: vibe
+  repository_dispatch:
+    types: [common-c-vibe-push]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event_name }}-${{ inputs.commonc_ref || github.event.client_payload.ref || 'vibe' }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CONTAINER_ENGINE: podman
+      OWNER: ${{ github.repository_owner }}
+      COMMONC_REF: ${{ inputs.commonc_ref || github.event.client_payload.ref || 'vibe' }}
+      QT_REF: ${{ inputs.qt_ref || 'vibe' }}
+      WITH_QT: ${{ github.event_name == 'schedule' || inputs.qt == true }}
+      RUN_ARGS: ${{ inputs.run_args }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Only what the e2e run needs (tools/bootstrap.sh would clone every repo in repos.tsv):
+      # the common-c checkout under test, where run.sh looks for it by default.
+      - name: Fetch moonlight-common-c
+        run: |
+          fetch() {  # repo ref dir
+            case "$2" in ''|-*|*[!A-Za-z0-9._/-]*) echo "bad ref: $2" >&2; return 1 ;; esac
+            git init -q "$3"
+            git -C "$3" remote add origin "https://github.com/$OWNER/$1.git"
+            git -C "$3" fetch -q --depth 1 origin "$2"
+            git -C "$3" checkout -q FETCH_HEAD
+            git -C "$3" submodule update -q --init --recursive --depth 1
+            echo "$1 @ $(git -C "$3" rev-parse HEAD) ($2)"
+          }
+          mkdir -p build
+          fetch moonlight-common-c "$COMMONC_REF" mine/moonlight-common-c | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$WITH_QT" = true ]; then
+            fetch moonlight-qt "$QT_REF" mine/moonlight-qt | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Container engine
+        run: |
+          # the images are several GB each; make room first
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          podman --version
+          podman info --format 'network={{.Host.NetworkBackend}} storage={{.Store.GraphDriverName}} rootless={{.Host.Security.Rootless}}'
+          df -h / | tail -1
+
+      # Host + client images (Arch base, pinned host packages). The key covers every input
+      # of the image tags that run.sh computes, plus the month, so the Arch base is refreshed
+      # monthly and a fresh image build is still exercised regularly.
+      - name: Image cache key
+        id: key
+        run: echo "month=$(date -u +%Y-%m)" >>"$GITHUB_OUTPUT"
+      - name: Restore container images
+        id: images
+        uses: actions/cache/restore@v4
+        with:
+          path: build/e2e/ci-images
+          key: e2e-images-${{ steps.key.outputs.month }}-${{ hashFiles('tools/e2e/hosts.conf', 'tools/e2e/host.Containerfile', 'tools/e2e/client.Containerfile', 'tools/e2e/entrypoint.sh', 'tools/e2e/host/**', 'tools/e2e/client/**') }}
+      - name: Load container images
+        if: steps.images.outputs.cache-hit == 'true'
+        run: |
+          podman load -q -i build/e2e/ci-images/images.tar
+          rm -rf build/e2e/ci-images
+          podman images
+
+      - name: Build moonlight-qt
+        if: env.WITH_QT == 'true'
+        run: SKIP_QML_SELFTEST=1 tools/build-qt.sh mine/moonlight-qt >build/qt-build.out 2>&1 || { tail -60 build/qt-build.out; exit 1; }
+      - name: moonlight-qt build summary
+        if: env.WITH_QT == 'true'
+        run: sed -n '/build-qt summary/,$p' build/qt-build.out
+
+      - name: Run e2e tests
+        run: |
+          set -o pipefail
+          # shellcheck disable=SC2086  # RUN_ARGS is a list of arguments
+          tools/e2e/run.sh $RUN_ARGS 2>&1 | tee build/e2e-run.out
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '```'
+            sed -n '/^e2e run /,$p' build/e2e-run.out 2>/dev/null || true
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          if-no-files-found: ignore
+          # not the common-c build tree, and not the throwaway client identity (its key)
+          path: |
+            build/e2e/runs
+            build/e2e-run.out
+            build/qt-build.out
+            !build/e2e/runs/*/client-build
+            !build/e2e/runs/*/state-client
+
+      - name: Export container images
+        if: always() && steps.images.outputs.cache-hit != 'true'
+        id: export
+        run: |
+          imgs="$(podman images --format '{{.Repository}}:{{.Tag}}' | grep -E '^localhost/e2e-(host-[a-z]+|client):' || true)"
+          [ -n "$imgs" ] || { echo "no e2e images to cache"; exit 0; }
+          mkdir -p build/e2e/ci-images
+          # shellcheck disable=SC2086
+          podman save -q -m -o build/e2e/ci-images/images.tar $imgs
+          ls -lh build/e2e/ci-images
+          echo "saved=true" >>"$GITHUB_OUTPUT"
+      - name: Save container images
+        if: always() && steps.export.outputs.saved == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/e2e/ci-images
+          key: ${{ steps.images.outputs.cache-primary-key }}
