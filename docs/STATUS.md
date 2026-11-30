@@ -70,14 +70,16 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
-- **PAUSED 2026-11-30 ~09:20 JST** — the session was billed to an API key (`ANTHROPIC_API_KEY` injected by
-  the agent runner overrides the Max subscription). Owner: resume only once Claude Code runs on the
-  subscription (`claude auth status` must not say `api_key`). All agents were stopped; nothing lost:
-  - Claimed + paused (resume from `origin/feat/<id>`; WIP commits are marked "WIP (session paused)"):
+- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription (the earlier pause was an API-key billing
+  problem, now fixed). One agent per claimed item is finishing it in `worktrees/<id>`; each pushes
+  `origin/feat/<id>` when its build is green, then gets an independent review, then a serial merge.
+  Merge order per client: `*-adds-doc` first, then the settings / feature branches (they update
+  their adds-doc.md sections on top).
+  - In progress (resume from `origin/feat/<id>`; a tip marked "WIP (session paused)" means not yet cleaned up):
     `and-owner-settings`, `qt-owner-settings`, `ios-owner-settings` (owner settings decisions, see
     docs/glossary.md "Owner decisions"), `qt-steam-controller`, `qt-adds-doc`, `and-adds-doc`,
     `ios-adds-doc` (new adds-doc.md rule in AGENTS.md), `and-pyrowave-444` (built; review was in progress).
-  - Ready to merge: `pyrowave-sync-process` fork branches (qt/android/ios CI additions).
+  - Merging now: `pyrowave-sync-process` fork branches (qt/android/ios CI additions).
   - Unmerged doc edits saved on workspace branch `wip/paused-2026-11-30` (`wip/*.patch`).
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
