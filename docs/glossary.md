@@ -92,25 +92,21 @@ The order (stock → 1 → 2 → 3 → 4 → 5 → 6) is the same on all three c
 
 ## Owner decisions
 
-Nothing below was changed. Each needs a key migration, a behaviour change or a layout move.
+Decided by the owner on 2026-11-30 (being implemented on `feat/owner-settings-*` branches):
 
-1. **Virtual display on Android is a checkbox.** On = Always, off = Automatic. Android has no "Never"
-   setting; "Start in Primary Display" only appears per launch while the checkbox is on. Should it become a
-   three-way list like Qt/iOS? That needs a new key, with the old boolean migrated.
-2. **Host display scale range.** Qt 50–200 in 25% steps, Android 20–200 step 1, iOS 50–200 step 5
-   (tvOS 25% steps). Suggest 50–200 in 25% steps everywhere (Qt's list). Android values below 50
-   would then need clamping.
-3. **PyroWave bitrate.** Android/iOS have a separate `pyroWaveBitrate` (100–800 Mbps, default 150).
-   Qt widens the shared video bitrate slider to 5–3000 Mbps. This is already in PARITY.
-4. **PyroWave pace / calibration.** Qt has a global editable "Packet speed" and a link + decoder wizard in
-   Settings. Android/iOS calibrate per host from the PC menu. This is already in PARITY.
-5. **Locations.** Virtual display + host display scale are in Android *Basic Settings* but in Qt
-   *Host Settings* and iOS *Vibeshine Host Options*. Auto-reconnect is in Qt *UI Settings* but in Android
-   *Host Settings*. Suggest Host Settings for all of them.
-6. **PyroWave overlay stat.** Pick one number for all clients (suggest iOS's "PyroWave frames with
-   missing packets: n/m", which needs no pacer).
-7. **iOS-only "Bitrate" overlay line.** Add it to Qt (it is compiled out under `DISPLAY_BITRATE`) and
-   Android, or drop it.
-8. **DualSense haptics default on** (Qt + Android). It is capability-gated (Vibeshine PCM caps only), so stock
-   hosts are unaffected, but it is an exception to "behaviour-changing features default off".
-   Please confirm.
+1. **Android virtual display** → three-way list like Qt/iOS (Automatic / Always / Never); new key,
+   old boolean migrated (on → Always, off → Automatic).
+2. **Host display scale range** → **50–300% in 25% steps on every client** (Android values below 50
+   clamp to 50; values above 200 now allowed everywhere).
+3. **PyroWave bitrate** → **one bitrate slider everywhere** (no separate `pyroWaveBitrate`): Android and
+   iOS use the main video bitrate slider, which widens like Qt's (5–3000 Mbps) while PyroWave is
+   chosen; existing `pyroWaveBitrate` values migrate into it. All clients **warn** when PyroWave is
+   chosen with a bitrate below 200 Mbps.
+4. **PyroWave pace / calibration** → keep as is (Qt global packet speed + wizard; per-host calibration
+   on mobile).
+5. **Locations** → virtual display, host display scale and auto-reconnect live under **Host Settings**
+   on every client (iOS: its Vibeshine Host Options section is the Host Settings equivalent).
+6. **PyroWave overlay stat** → one stat on all clients: iOS's "frames with missing packets: n/m".
+7. **Bitrate overlay line** → add iOS's "Bitrate" overlay line to Qt and Android.
+8. **DualSense haptics default** → **off** on Qt and Android (no exception to "default off").
+9. **Metal renderer HDR (macOS)** → owner checked: not an issue; closed.
