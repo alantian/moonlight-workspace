@@ -70,21 +70,18 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
-- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 10:20 JST (each item: implement →
-  independent review → fixes → serial merge via `tools/merge-feature.sh`):
-  - Merged into `vibe` this session: `pyrowave-sync-process` (qt/android/ios), `qt-adds-doc`,
-    `and-adds-doc`, `qt-owner-settings` (Qt vibe `fb2c08ab1`); `ios-adds-doc` is in the merge gate (CI).
-  - Reviewed, applying review fixes on `origin/feat/<id>` (resume there; the review findings are in
-    the backlog row notes / commit messages): `qt-steam-controller` (reconnect-path fixes, quit combo),
-    `and-owner-settings`, `ios-owner-settings`, `and-pyrowave-444` (review: MERGE; adding its adds-doc
-    section). Merge order on Android: `and-pyrowave-444`, then `and-owner-settings`.
-  - `bitrate-uncapped` (owner decision 10; stock 2000 / PyroWave 3000 Mbps): Qt `bb6caa0f` + And `38d41607` on `feat/bitrate-uncapped`,
-    gates OK, awaiting independent review + merge; iOS part todo (cap locations in the backlog row).
-  - Pending merges in `mine/moonlight-pyrowave` (docs/USER-GUIDE.md): `feat/and-pyrowave-444-guide`
-    (after and-pyrowave-444), `feat/owner-settings-guide` (after the three settings branches).
-  - One rule on all clients (owner-settings): choosing PyroWave sets bitrate = max(current, 200 Mbps),
-    leaving it returns to the stock default; never-chosen values are floored to 200; DualSense haptics
-    default off with a one-time reset of the stored value.
+- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 11:00 JST:
+  - Merged into `vibe` this session (each independently reviewed, gates green): `pyrowave-sync-process`
+    (qt/android/ios), `*-adds-doc` (qt/android/ios), `*-owner-settings` (qt/android/ios),
+    `and-pyrowave-444`, `qt-steam-controller` (Qt vibe `89b3f9675`); moonlight-pyrowave guide updates
+    (`and-pyrowave-444-guide`, `owner-settings-guide`).
+  - In flight: `bitrate-uncapped` (owner decision 10: stock codecs 0.5–2000 Mbps, PyroWave 5–3000;
+    Qt/Android on `feat/bitrate-uncapped` in review, iOS being implemented); e2e follow-ups (two agents:
+    client-side tests, and Qt-headless + CI).
+  - Next: tag `v6.2.0-vibe.7` / `v12.2-vibe.5` / `v9.0.2-vibe.6` once bitrate-uncapped is merged and CI
+    is green on the vibe heads; new follow-up rows from reviews (`qt-text-fixes`, `ios-text-fixes`,
+    `qt-steam-controller-parity`, `gamepad-rearrival-after-reconnect`, `and-pyrowave-probe`,
+    `and-pyrowave-plane-alloc-failure`, `ios-tvos-bitrate-flip-refine`).
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
 - Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
