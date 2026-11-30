@@ -35,8 +35,9 @@ const ITEM = { type: 'object', properties: {
   repos: { type: 'array', items: { type: 'string', enum: ['moonlight-common-c', 'moonlight-qt', 'moonlight-android', 'moonlight-ios', 'moonlight-pyrowave'] } },
   source: { type: 'string', description: 'e.g. vibeshine@sha, owner/repo@sha, owner-request' },
   description: { type: 'string' }, priority: { type: 'integer', minimum: 1, maximum: 5, description: '1=highest' },
-  compat: { type: 'string', description: 'how the client detects host support' } },
-  required: ['id', 'repos', 'source', 'description', 'priority', 'compat'] }
+  compat: { type: 'string', description: 'how the client detects host support' },
+  size: { type: 'string', enum: ['small', 'medium', 'big'], description: 'small/medium = port now; big = multi-day, cross-client design or UI rework -> owner triage only' } },
+  required: ['id', 'repos', 'source', 'description', 'priority', 'compat', 'size'] }
 const ITEMS = { type: 'object', properties: { items: { type: 'array', items: ITEM } }, required: ['items'] }
 
 // PyroWave sync (docs/WORKFLOW.md "PyroWave sync"): every PyroWave change goes into the shared
@@ -52,8 +53,9 @@ const sources = [
 ]
 if (A.request) sources.push({ key: 'owner-request', prompt: `The owner requests: "${A.request}". Investigate references (vibeshine, forks, pyrowave) for prior art and break it into concrete work items.` })
 
+const TRIAGE_RULE = `OWNER TRIAGE RULE (2026-11-30, AGENTS.md "Catch-up triage rule"; do not waste cycles): return items only if useful with a Vibeshine/Sunshine host. Size each item: small or medium -> it will be ported; big (multi-day, a new cross-client design, a UI rework) -> return it with size "big", it only becomes a backlog row "needs owner triage" and is NOT implemented. Things unique to that fork's own ecosystem (its own UI redesign/branding/styling, translations of its own texts, its bots/release/coverage tooling, other host types such as PlayStation Remote Play) -> skip entirely: return no item, just advance the last-reviewed sha. Items already parked as "needs owner triage" in docs/backlog.md are not returned again.`
 const triaged = await parallel(sources.map(s => () =>
-  agent(`${RULES}\n${s.prompt}`, { label: `triage:${s.key}`, phase: 'Triage', schema: ITEMS })))
+  agent(`${RULES}\n${TRIAGE_RULE}\n${s.prompt}`, { label: `triage:${s.key}`, phase: 'Triage', schema: ITEMS })))
 // PyroWave findings land in the shared repo only (+ common-c for negotiation), never in per-client copies.
 const routePyroWave = i => {
   const repos = i.repos.filter(r => r === 'moonlight-pyrowave' || r === 'moonlight-common-c')
@@ -69,10 +71,12 @@ if (bad.length) log(`dropping ${bad.length} items with invalid ids: ${bad.map(i 
 items = items.filter(i => /^[a-z0-9][a-z0-9-]{1,48}$/.test(i.id))
 items.sort((a, b) => a.priority - b.priority)
 
-await agent(`${RULES}\nMerge these triaged items into docs/backlog.md (dedupe against existing entries, keep its format, status=todo for new with the repos column written as CC/Qt/And/iOS/PW (moonlight-pyrowave) joined by "+" — tools/claim.sh derives the repos to claim from it; leave existing rows' status alone), then share it with tools/ws-commit.sh "backlog: triage <date>" docs/backlog.md docs/vibeshine-client-features.md docs/forks-*.md repos.tsv. Items: ${JSON.stringify(items)}. Return "ok".`,
+await agent(`${RULES}\nMerge these triaged items into docs/backlog.md (dedupe against existing entries, keep its format, status=todo for new with the repos column written as CC/Qt/And/iOS/PW (moonlight-pyrowave) joined by "+" — tools/claim.sh derives the repos to claim from it; leave existing rows' status alone; for items with size "big" write "needs owner triage (big)" at the start of the notes column), then share it with tools/ws-commit.sh "backlog: triage <date>" docs/backlog.md docs/vibeshine-client-features.md docs/forks-*.md repos.tsv. Items: ${JSON.stringify(items)}. Return "ok".`,
   { label: 'backlog-update', phase: 'Triage' })
 
-let chosen = items.slice(0, MAX)
+const big = items.filter(i => i.size === 'big')
+if (big.length) log(`owner triage needed (not implemented): ${big.map(i => i.id).join(', ')}`)
+let chosen = items.filter(i => i.size !== 'big').slice(0, MAX)
 if (items.length > MAX) log(`implementing top ${MAX} of ${items.length}; rest left as todo in docs/backlog.md`)
 if (IMPLEMENT && chosen.length) {
   // Claim before working (feat/<id> created on origin = the claim); skip items already claimed.
