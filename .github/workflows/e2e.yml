@@ -70,11 +70,13 @@ jobs:
 
       - name: Container engine
         run: |
-          # the images are several GB each; make room first
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          if [ "$WITH_QT" = true ]; then
+            # the Qt build image adds about 4 GB to the host/client images: make room (about 1 min)
+            sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          fi
           podman --version
           podman info --format 'network={{.Host.NetworkBackend}} storage={{.Store.GraphDriverName}} rootless={{.Host.Security.Rootless}}'
-          df -h / | tail -1
+          df -h /
 
       # Host + client images (Arch base, pinned host packages). The key covers every input
       # of the image tags that run.sh computes, plus the month, so the Arch base is refreshed
@@ -128,8 +130,8 @@ jobs:
             build/e2e/runs
             build/e2e-run.out
             build/qt-build.out
-            !build/e2e/runs/*/client-build
-            !build/e2e/runs/*/state-client
+            !build/e2e/runs/*/client-build/**
+            !build/e2e/runs/*/state-client/**
 
       - name: Export container images
         if: always() && steps.images.outputs.cache-hit != 'true'
@@ -141,6 +143,8 @@ jobs:
           # shellcheck disable=SC2086
           podman save -q -m -o build/e2e/ci-images/images.tar $imgs
           ls -lh build/e2e/ci-images
+          # shellcheck disable=SC2086
+          podman rmi -f $imgs >/dev/null   # room for the cache upload
           echo "saved=true" >>"$GITHUB_OUTPUT"
       - name: Save container images
         if: always() && steps.export.outputs.saved == 'true'
