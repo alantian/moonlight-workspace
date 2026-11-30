@@ -120,3 +120,6 @@ Tag a tested `vibe` commit `v<upstream>-vibe.<n>` (common-c: `vibe.<n>`) and pus
 client forks' `Release` workflow publishes a GitHub Release with the CI-built binaries once that
 tag's Build succeeds (Qt: Windows x64/arm64, macOS dmg, AppImage, Steam Link; Android: APKs).
 Re-publish manually: `gh workflow run release.yml -R alantian/<repo> --ref vibe -f run_id=<build run> -f tag=<tag>`.
+
+## Triage rule (owner, 2026-11-30)
+Small/medium and useful with Vibeshine/Sunshine → port. Bigger → `todo` row marked "needs owner triage", not implemented. Unique to the fork's own ecosystem (its UI redesign, own translations, bots/tooling, other host types like PlayStation Remote Play) → skip, just advance the last-reviewed sha.

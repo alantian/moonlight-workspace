@@ -134,6 +134,12 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   defaults, wording and setting names across clients; reuse one design where platforms share code
   (e.g. native Metal PyroWave for macOS + iOS). Reviews check cross-client consistency too.
 - Wants long autonomous multi-agent runs; don't block on questions with sensible defaults.
+- **Catch-up triage rule** (owner, 2026-11-30): small and medium changes that are useful with a
+  Vibeshine/Sunshine host → port without asking. Bigger features (multi-day, cross-client designs, UI
+  reworks) → backlog row with status `todo` and "needs owner triage" in the notes; don't implement until
+  the owner picks them. Things unique to that fork's own ecosystem (its own UI redesign/branding,
+  translations of its own texts, its bots/release tooling, other host types such as PlayStation Remote
+  Play) → skip (record the last-reviewed sha, no row).
 - **Don't wait for device tests** (owner, 2026-11-30): personal, vibe-coded forks — keep building and merging on
   build/CI/e2e/review evidence; the owner reports bugs when found. Don't list "untested on hardware" as a blocker.
 - **e2e means local** (owner, 2026-11-30): `tools/e2e/run.sh` on the devbox is the real test; the nightly
