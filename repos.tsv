@@ -49,3 +49,4 @@ ref-repos/forks/ScaryFr92__penumbra-ios	https://github.com/ScaryFr92/penumbra-io
 ref-repos/forks/andygrundman__moonlight-ios	https://github.com/andygrundman/moonlight-ios	fork	branch=andyg.ios-frame-pacing-metal; Metal renderer, pacing, 4:4:4, EDR (also branches andyg.ios-spatial-audio, andyg.ipad-external-display)
 ref-repos/forks/benjweaver__moonlight-ios	https://github.com/benjweaver/moonlight-ios	fork	branch=modern-ui; native touch + Apple Pencil
 ref-repos/forks/Neguete10__twilight-ios	https://github.com/Neguete10/twilight-ios	fork	branch=master; Twilight: runtime_bitrate ABR, DualSense triggers
+ref-repos/forks/kiyor__moonlight-ios	https://github.com/kiyor/moonlight-ios	fork	branch=master; auto-reconnect after backgrounding (f6bf0330), in-stream resolution/frame rate change via reconnect (c0b845be), stream side panel
