@@ -71,6 +71,14 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - Each fork's README on `vibe` starts with a fork section (what it adds, with sources for
   cherry-picked items, CI badge/links, branch model, a link to this public workspace repo) above the untouched upstream README.
   **Update that feature list whenever a feature is merged.**
+- **`adds-doc.md` (user how-to) in every client fork** (repo root, on `vibe`): one section per
+  fork-added feature that **needs the user to do something** — a setting to enable/choose (with
+  its exact label and location, per platform), keys/gamepad combos to press (per OS: Windows/Linux
+  vs macOS for Qt), pairing/calibration steps, what to expect and how to tell it works. In the
+  README feature list, such features end with a link `([how to use](adds-doc.md#<anchor>))`.
+  Features with nothing for the user to do (automatic behaviour, fixes) get NO section and NO link.
+  **Whenever a merged feature adds or changes something the user must do, update adds-doc.md and
+  the README link in the same feature branch** (reviewers check this).
 - `feat/<topic>` — one per feature / port; merged into `vibe` after it builds.
 - Upstream catch-up: `git merge upstream/master` into `vibe` (merge, don't rebase —
   vibe is published).
