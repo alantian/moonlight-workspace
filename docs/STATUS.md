@@ -70,17 +70,18 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
-- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 11:35 JST:
-  - Released: Qt `v6.2.0-vibe.7` (`4fb7c05aa`), Android `v12.2-vibe.5` (`6ec34abd9`), iOS `v9.0.2-vibe.6`
-    (`b3cb1653d`) — all of today's merges (owner settings, and-pyrowave-444, qt-steam-controller,
-    bitrate-uncapped, adds-doc, pyrowave-sync-process), each independently reviewed, CI green.
-  - e2e: all follow-ups done (capture-content, input-roundtrip, reconnect(+resume), real-use(+soak),
-    qt-headless, nightly CI workflow on this repo). Nightly CI is red until the three Qt fixes below merge.
-  - In review: `upstream-fix/cli-quit-hang`, `upstream-fix/plvk-novulkan-crash` (+ their `feat/qt-*`
-    vibe merges) and `feat/qt-debug-heartbeat-received` — bugs found by qt-headless.
-  - Next: backlog follow-ups from today's reviews (`qt-text-fixes`, `ios-text-fixes`, `bitrate-slider-fine-control`,
-    `qt-steam-controller-parity`, `gamepad-rearrival-after-reconnect`, `and-pyrowave-probe`,
-    `and-pyrowave-plane-alloc-failure`, `ios-tvos-bitrate-flip-refine`), then the catch-up workflow.
+- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 12:10 JST:
+  - Released: Qt `v6.2.0-vibe.7`, Android `v12.2-vibe.5`, iOS `v9.0.2-vibe.6` (all of the morning's merges).
+  - Merged since the tags (each reviewed, gates/CI green; not yet tagged): Qt `qt-cli-quit-hang`,
+    `qt-plvk-novulkan-crash` (both upstream-fix), `qt-debug-heartbeat-received`, `qt-text-fixes`
+    (+ upstream-fix/macos-key-names) → Qt vibe `eb0cf1004`; Android `and-pyrowave-probe`,
+    `and-pyrowave-plane-alloc-failure` → `e50398768`; iOS `ios-text-fixes` → `4f3b204`.
+  - e2e: full suite + nightly CI green (incl. qt-headless with hard checks).
+  - In flight: `pyrowave-10bit-fallback-parity` (Qt+iOS keep 8-bit PyroWave with a message when the GPU
+    can't decode 10-bit, as Android does).
+  - Next todo (from reviews): `bitrate-slider-fine-control`, `qt-steam-controller-parity`,
+    `gamepad-rearrival-after-reconnect`, `ios-tvos-bitrate-flip-refine`, `deeplink-host-names`,
+    `qt-ull-vrr-followup`; then the catch-up workflow (upstreams / Vibeshine / forks).
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
 - Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
