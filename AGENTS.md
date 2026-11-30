@@ -134,6 +134,9 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   defaults, wording and setting names across clients; reuse one design where platforms share code
   (e.g. native Metal PyroWave for macOS + iOS). Reviews check cross-client consistency too.
 - Wants long autonomous multi-agent runs; don't block on questions with sensible defaults.
+- **Subagent model** (owner, 2026-11-30, to save cost): spawn subagents on **Opus** by default
+  (`model: "opus"`); use Fable only for genuinely hard subtasks (e.g. concurrency/race reviews,
+  protocol or codec debugging, code that can't be compiled locally).
 - When you find a problem that's within scope, just fix it (and report what was fixed) rather than
   proposing the fix first. Ask only for real decisions (cost, publishing, upstream PRs, accounts).
 - Preserve original fork commits; adaptations as separate commits (porting policy above).
