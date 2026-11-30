@@ -41,6 +41,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
 | `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
 | `tools/devbox.sh` | `status` (session start: pull + report) / `handoff` (session end: verify all pushed) | yes |
+| `tools/pyrowave-pin-check.sh` | PyroWave pin/drift check: shared codec pin vs Vibeshine, common-c allowlist, client submodules on moonlight-pyrowave vibe (docs/WORKFLOW.md "PyroWave sync") | yes |
 | `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |
 | `docs/` | research + plans (see below) | yes |
 | `build/` | build outputs (ignored) | — |
@@ -183,5 +184,8 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   (serverinfo fields, SDP attributes, feature flags) and degrade to stock behaviour.
 - Commit/push only to `alantian/*` repos. Never open PRs/issues against upstreams or forks
   unless the owner explicitly asks (see upstream-first fixes).
+- PyroWave changes go into `mine/moonlight-pyrowave` only, never into per-client copies; clients
+  bump the submodule. Codec pin moves only within bitstream v1 with the corpus green; check with
+  `tools/pyrowave-pin-check.sh` (docs/WORKFLOW.md "PyroWave sync").
 - Keep `docs/backlog.md` updated when a feature lands or is rejected.
   Implementers leave their row `in-progress`; only `tools/merge-feature.sh` sets `done` (on merge).

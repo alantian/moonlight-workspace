@@ -22,6 +22,8 @@ Phases:
    - *forks*: new commits in every `role=fork` repo in `repos.tsv` + scan GitHub for newly
      important forks (adds them to `repos.tsv` + clones); updates the last-reviewed shas in
      `docs/forks-*.md`.
+   - *pyrowave*: PyroWave changes from upstream pyrowave, Vibeshine and the PyroWave-carrying forks,
+     routed into `mine/moonlight-pyrowave` only (see "PyroWave sync" below).
    - *upstream-sunshine*: protocol changes in Sunshine / official clients that we must follow.
    - *owner-request*: decompose the owner's request (if given).
    Items are merged into `docs/backlog.md`.
@@ -72,6 +74,38 @@ copies running at the same time in the same checkout; don't do that.
   `feat/<id>` branch on origin.
 - Commit messages carry origin (`Port: owner/repo@sha — …`, `Vibeshine: …`), so
   `git log --grep 'Port: Nonary/'` tells what's already in.
+
+## PyroWave sync
+All PyroWave code the clients run lives in one place: `alantian/moonlight-pyrowave` (codec pin +
+patches + generated `codec/src`, shared core, test vectors), a submodule of Qt, Android and iOS.
+- **Routing.** The catch-up's *pyrowave* triage source reviews upstream `Themaister/pyrowave`
+  (commits after the shared pin), Vibeshine (`third-party/pyrowave`, `src/pyrowave_protocol.h`,
+  `src/pyrowave*`), and the PyroWave work in Nonary (qt, common-c), aixile (iOS), MoreOrLessSoftware
+  (qt, android), Delos (android), JKGiova (tvOS) and andygrundman (qt, common-c, iOS). Its items
+  get repos `moonlight-pyrowave` (+ `moonlight-common-c` only for wire negotiation); the workflow
+  drops client repos from them. Clients never carry their own copy of PyroWave code: they get
+  changes by bumping the submodule when the shared-repo item merges. The vibeshine/forks sources
+  move their last-reviewed shas past PyroWave commits but leave the items to this source.
+- **Codec pin.** Moves only through `codec/patches` + `codec/fetch.sh --regenerate`, only within
+  bitstream v1, and only when the v1 corpus passes (`tests/corpus/run.sh`, part of
+  `tools/check-pyrowave.sh`). The pin may be ahead of Vibeshine's (owner decision,
+  `docs/pyrowave-unified.md` §2.1, replacing the original "moves only when Vibeshine's does").
+  When Vibeshine moves its pin, that is a priority-1 item: new corpus from the host encoder,
+  common-c v1 allowlist, `codec/VENDOR.txt` "(Vibeshine) pins <id>".
+- **Drift check.** `tools/pyrowave-pin-check.sh [--fetch] [--strict] [--ref <client branch>]`
+  (read-only): Vibeshine's vendored pin matches its advertised `BITSTREAM_ID` and the host pin
+  recorded in the shared repo's `codec/VENDOR.txt`; the shared pin equals Vibeshine's or is an
+  upstream descendant of it (`--strict`: must be equal); common-c's v1 allowlist accepts both ids;
+  each client's submodule commit is reachable from moonlight-pyrowave `vibe`. Prints `ok`/`!`/`?`
+  lines and `RESULT : OK|DRIFT` (exit 1 on drift). The triage source runs it; the merge step runs it
+  after bumping submodules.
+- **Client CI.** Each client has `.github/workflows/pyrowave.yml`: the same drift check for the
+  pushed commit (error on `vibe`, warning on feature branches, which may point at an unmerged
+  shared-repo commit), then `PW_CORPUS=0 tests/run.sh` from the submodule (framing, LZ4 and policy
+  vectors, codec tree hash). The codec corpus needs a GPU: on lavapipe (llvmpipe, subgroup size 8)
+  the 186f0393 reference decoder differs from the current pin by design (upstream a32b05e fixed
+  dequant for subgroups < 16), so CI doesn't run it. It stays the shared repo's pin-bump gate,
+  run on a real GPU.
 
 ## Adding a new reference repo
 Append a line to `repos.tsv` (`path<TAB>url<TAB>role<TAB>notes`, role ∈
