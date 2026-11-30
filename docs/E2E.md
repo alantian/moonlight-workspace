@@ -195,7 +195,7 @@ e2e_test() {
 ## Workflow integration
 - **Before merging** protocol, common-c or connection changes (common-c, or a client's
   connection/launch code), run `tools/e2e/run.sh --commonc <the branch's common-c>`.
-- `E2E=1 tools/merge-feature.sh …` runs the suite after a green build for common-c/qt/android
+- `tools/merge-feature.sh …` runs the suite after every green build for common-c/qt/android (default on since 2026-11-30, owner; `E2E=0` skips)
   (using that repo's common-c). A failure blocks the push. It is off by default for now.
 - The catch-up workflow's review step runs it when a feature touches common-c or connection code.
 

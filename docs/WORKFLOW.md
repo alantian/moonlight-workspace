@@ -47,7 +47,7 @@ tools/claim.sh <backlog-id>              # creates feat/<id> on origin = the cla
 tools/claim.sh <id> --token <tok>        # re-run: no-op success while that claim is still yours (release: tools/claim.sh <id> release --token <tok>)
 tools/merge-feature.sh <qt|android|common-c> feat/<id> <backlog-id> "msg"   # merge reviewed branch, build, push
 tools/e2e/run.sh [--commonc <common-c checkout>]   # e2e stream tests vs containerized Sunshine + Vibeshine (docs/E2E.md)
-E2E=1 tools/merge-feature.sh ...         # same, as a merge gate after the build (default off)
+tools/merge-feature.sh ...               # runs the e2e suite after the build by default (common-c/qt/android; E2E=0 skips)
 ```
 
 ## Re-run safety

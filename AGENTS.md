@@ -196,7 +196,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   without `git submodule update` first: it stages the stale submodule checkout and silently reverts
   the moonlight-common-c / moonlight-pyrowave pointers (bitten 2026-11-30). Stage paths explicitly.
 - Protocol / common-c / connection-code changes: run `tools/e2e/run.sh --commonc <branch's common-c>`
-  (docs/E2E.md) before merge, or merge with `E2E=1 tools/merge-feature.sh ...`; add a test under
+  (docs/E2E.md) before merge (`tools/merge-feature.sh` now runs it by default for common-c/qt/android merges; `E2E=0` skips, say why); add a test under
   `tools/e2e/tests/` when a feature is testable against a software-encoding host.
 - Android gate before pushing: `tools/build-android.sh <worktree> build` (the merge gate runs
   `build`, which includes lint — the default `assembleNonRootDebug` misses lint NewApi errors).
