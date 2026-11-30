@@ -1,6 +1,6 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
-Last reviewed: master 95254e272, canary 55001b69a (re-checked 2026-11-29 against
+Last reviewed: master 95254e272, canary 55001b69a (re-checked 2026-11-30 against
 `git ls-remote`: no new master/canary commits since the previous review; see §25.8 for
 unmerged host branches)
 
