@@ -60,6 +60,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | VS§17 Capture-timing metadata (CC negotiation) | ✅ (CC `dd0bf6d`) | ✅ (CC `dd0bf6d`) | ✅ (CC `dd0bf6d`) | = | Canary-only on the host. Opt-out `MOONLIGHT_CAPTURE_TIMING=0`. |
 | VS§17 Capture→display latency stat | ✅ (`pacer/capturelatency`, plvk) | ✅ `805ed66b` (iOS label, "to display submit") | ✅ `08eabe7` | = | Matched / conservative latency: 🚧 qt-nonary-calib-latency, 🚧 ios-calib-latency-fixes. |
 | VS§25.4 RTSP 400 "pacing limit" hint | ✅ `5c978bac` | ✅ `9acc0abc` | ✅ `08eabe7` | = | Heuristic: any RTSP 400 on a non-GFE host. A CC `LiGetLastRtspFailure()` to narrow it to ANNOUNCE is not done. |
+| RTSP 503 launch error (Nonary/moonlight-qt@8e6638d7) | ✅ `da2c29f1` | ✅ `e35228ea` | ✅ `13605de` | = | Handshake 503 → "The host could not start the stream (RTSP 503). Check the host's streaming logs for the cause."; no port test. Passive; stock hosts never send 503. |
 | VS§20 `ArtVersion` box-art cache key | ✅ `0891ba55` | ✅ `a6d01ce5` | ✅ `6f330a1` | = | |
 | VS§18/19/21 FEC-status pacing, `gcpersist`, input geometry | ✅ stock | ✅ stock | ✅ stock | = | No client work. |
 | Client mic / clipboard | n/a | n/a | n/a | n/a | Rejected: Vibeshine has neither (mic-passthrough, ios-mic-clipboard). |
