@@ -70,23 +70,24 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
-- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 11:00 JST:
-  - Merged into `vibe` this session (each independently reviewed, gates green): `pyrowave-sync-process`
-    (qt/android/ios), `*-adds-doc` (qt/android/ios), `*-owner-settings` (qt/android/ios),
-    `and-pyrowave-444`, `qt-steam-controller` (Qt vibe `89b3f9675`); moonlight-pyrowave guide updates
-    (`and-pyrowave-444-guide`, `owner-settings-guide`).
-  - In flight: `bitrate-uncapped` (owner decision 10: stock codecs 0.5–2000 Mbps, PyroWave 5–3000;
-    Qt/Android on `feat/bitrate-uncapped` in review, iOS being implemented); e2e follow-ups (two agents:
-    client-side tests, and Qt-headless + CI).
-  - Next: tag `v6.2.0-vibe.7` / `v12.2-vibe.5` / `v9.0.2-vibe.6` once bitrate-uncapped is merged and CI
-    is green on the vibe heads; new follow-up rows from reviews (`qt-text-fixes`, `ios-text-fixes`,
+- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 11:35 JST:
+  - Released: Qt `v6.2.0-vibe.7` (`4fb7c05aa`), Android `v12.2-vibe.5` (`6ec34abd9`), iOS `v9.0.2-vibe.6`
+    (`b3cb1653d`) — all of today's merges (owner settings, and-pyrowave-444, qt-steam-controller,
+    bitrate-uncapped, adds-doc, pyrowave-sync-process), each independently reviewed, CI green.
+  - e2e: all follow-ups done (capture-content, input-roundtrip, reconnect(+resume), real-use(+soak),
+    qt-headless, nightly CI workflow on this repo). Nightly CI is red until the three Qt fixes below merge.
+  - In review: `upstream-fix/cli-quit-hang`, `upstream-fix/plvk-novulkan-crash` (+ their `feat/qt-*`
+    vibe merges) and `feat/qt-debug-heartbeat-received` — bugs found by qt-headless.
+  - Next: backlog follow-ups from today's reviews (`qt-text-fixes`, `ios-text-fixes`, `bitrate-slider-fine-control`,
     `qt-steam-controller-parity`, `gamepad-rearrival-after-reconnect`, `and-pyrowave-probe`,
-    `and-pyrowave-plane-alloc-failure`, `ios-tvos-bitrate-flip-refine`).
+    `and-pyrowave-plane-alloc-failure`, `ios-tvos-bitrate-flip-refine`), then the catch-up workflow.
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
 - Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
 
 ## Needs the owner
+0. **e2e on common-c pushes:** a token secret in alantian/moonlight-common-c with write access to the
+   workspace repo enables the `repository_dispatch` trigger (docs/E2E.md "CI"); until then nightly only.
 1. **Hardware tests:** macOS DualSense haptics + speaker with a real DualSense, over USB and Bluetooth
    (checklist: `mine/moonlight-qt` `tests/haptics/README.md`, macOS section); Android DualSense
    speaker audio over USB.
