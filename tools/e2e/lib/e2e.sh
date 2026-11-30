@@ -30,6 +30,11 @@
 #   e2e_host_spawn NAME CMD...           same, detached (returns at once; the process keeps running)
 #   e2e_pattern_start NAME / _stop NAME  show / remove the known test picture (colour bars + moving
 #                                        marker, tools/e2e/host/e2e-xapp.c) on the host's screen
+#   e2e_net_disconnect NAME              take a container off the run's network (packets are dropped both ways)
+#   e2e_net_connect NAME                 put it back with the same IP address (and refresh the client's ARP entry)
+#   e2e_now_ms                           wall clock in ms (same clock as the "ms=" of e2e-stream tick lines)
+#   e2e_wait_for SECONDS CMD...          poll CMD (every 0.2 s) until it succeeds; non-zero on timeout
+#   e2e_frames_at FILE MS                video frame count at the last tick at or before MS (0 if none) of a stream JSON
 #   e2e_video_check DUMP OUT [opts]      decode an `e2e-stream --dump-video` file with FFmpeg and check it
 #                                        shows that picture (client/e2e_video_check.py); writes
 #                                        $E2E_ART/OUT.json, PNGs to $E2E_ART/OUT-png/ on failure
@@ -92,6 +97,35 @@ e2e_pattern_start() {
     return 1
 }
 e2e_pattern_stop() { e2e_host_exec "$1" pkill -x e2e-xapp >/dev/null 2>&1 || true; }
+
+e2e_net_disconnect() {
+    "$E2E_ENGINE" inspect -f "{{(index .NetworkSettings.Networks \"$E2E_NET\").IPAddress}}" "$1" >"$E2E_RUN_DIR/ip-$1" || return 1
+    "$E2E_ENGINE" network disconnect "$E2E_NET" "$1"
+}
+e2e_net_connect() {
+    local ip; ip="$(cat "$E2E_RUN_DIR/ip-$1" 2>/dev/null)"
+    # docker refuses --ip on a network without a user-configured subnet: then let it pick (usually the same one)
+    { [ -n "$ip" ] && "$E2E_ENGINE" network connect --ip "$ip" "$E2E_NET" "$1" 2>/dev/null; } \
+        || "$E2E_ENGINE" network connect "$E2E_NET" "$1" || return 1
+    # The container comes back with a new MAC address. Make it talk to the client once so the client's
+    # neighbour cache learns it now (otherwise the client's next connection can hang for up to ~40 s).
+    [ "$1" = "$E2E_CLIENT" ] || "$E2E_ENGINE" exec "$1" bash -c "echo >/dev/tcp/$E2E_CLIENT/9" 2>/dev/null || true
+}
+
+e2e_now_ms() { "$E2E_ENGINE" exec "$E2E_CLIENT" date +%s%3N; }
+
+e2e_wait_for() {
+    local n=$(( $1 * 5 )); shift
+    while [ "$n" -gt 0 ]; do
+        "$@" >/dev/null 2>&1 && return 0
+        sleep 0.2; n=$((n - 1))
+    done
+    return 1
+}
+
+e2e_frames_at() {
+    e2e_json "$1" "max([0] + [int(t['frames']) for t in (dict(kv.split('=', 1) for kv in l.split()[1:]) for l in d['stream']['lines'] if l.startswith('tick ')) if int(t['ms']) <= $2])"
+}
 
 e2e_video_check() {
     local dump="$1" out="$2"; shift 2

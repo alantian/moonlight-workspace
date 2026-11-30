@@ -36,6 +36,8 @@ machine should work but is untested. The packages are x86_64 only.
 | `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
 | `input-roundtrip` | sunshine, vibeshine | A dedicated host with `min_log_level = verbose`. The client sends key A, Shift+Z, a relative and an absolute mouse move, left and right button, vertical and horizontal scroll, UTF-8 text, and a controller arrival plus one state packet through common-c (`e2e-stream --input`). Each must show up in the host's input log with the same values. This proves the path client → common-c → encrypted control stream → host decode. It does **not** prove injection into the OS: both hosts need `/dev/uinput` for that (there is no XTest fallback), and the containers have none on purpose |
 | `qt-headless` | sunshine, vibeshine | The **real moonlight-qt binary** (a `tools/build-qt.sh` container build), headless in its own container. `moonlight pair <host> --pin` (the harness enters the PIN in the host's web API) must save the host with its server certificate; `moonlight list` must show Desktop; `moonlight --debug stream <host> Desktop` (720p60 H.264, software decode) must run for two 5 s debug heartbeats that each decode and render frames, with at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), audio, a chosen renderer and no `Qt Critical` line; after SIGTERM it must leave the stream as requested, stop the connection and exit 0 within 20 s; `moonlight quit <host>` must end the app on the host. **SKIP** when there is no Qt build |
+| `reconnect` | sunshine, vibeshine | A dedicated host is taken off the network for 4 s in the middle of a 13 s stream (`network disconnect` / `connect`). No frames may arrive during the outage, at least 100 must arrive after it, the session must not terminate, and the host must have seen one session only. Recovery happens inside the session (a second IDR is logged) |
+| `reconnect-resume` (slow) | sunshine, vibeshine | The same, but the network stays away. The client must report termination (common-c does after about 10 s, error -1), the host must log `CLIENT DISCONNECTED`, and the app must still be running (`currentgame` ≠ 0). After the network returns, `/resume` must give a stream with at least 100 frames in 5 s. About 25 s |
 | `stock-compat` | sunshine | The client offers H.264, all PyroWave formats, AC3/E-AC3 and a 200 Mbps PyroWave bitrate with an 8 Mbps fallback. Stock Sunshine must still give H.264 (no SCM_MPEG2↔PyroWave mixup) and Opus, and its session bitrate must be the fallback |
 | `pyrowave-negotiation` | vibeshine | The same offer. If PyroWave is advertised, it must be negotiated. Otherwise the test checks a clean H.264 fallback and fallback bitrate, then reports **SKIP** with the host's reason |
 
@@ -144,6 +146,13 @@ e2e_test() {
   - `e2e_host_stop NAME`.
   - `e2e_host_logs NAME`, which saves to `$E2E_ART/NAME.log`.
   - `e2e_host_bitrate LOG`.
+  - `e2e_net_disconnect NAME` and `e2e_net_connect NAME`: take a container off the run's network and
+    put it back with the same IP address. Use a dedicated host, not the shared one. The container
+    returns with a new MAC address, so the helper makes it contact the client once; without that the
+    client's stale ARP entry can stall its next connection for up to 40 s.
+  - `e2e_now_ms`, `e2e_frames_at FILE MS` (frame count at the last 1 s tick at or before a wall-clock
+    time) and `e2e_wait_for SECONDS CMD…` (poll until CMD succeeds). `e2e_stream … &` can run in the
+    background: e2e-stream's lines appear in `$E2E_ART/OUT.stderr` as they are printed.
   - `e2e_host_exec NAME CMD…` and `e2e_host_spawn NAME CMD…` (detached): run a command in a host
     container with `DISPLAY` set to the Xvfb screen.
   - `e2e_pattern_start NAME` and `e2e_pattern_stop NAME`: show and remove the test picture.

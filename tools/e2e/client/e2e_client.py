@@ -269,17 +269,19 @@ def main():
                "--rikey", sess["rikey"], "--rikeyid", str(sess["rikeyid"]),
                "--width", str(a.width), "--height", str(a.height), "--fps", str(a.fps)] + extra
         log("exec", " ".join(cmd))
-        pr = subprocess.run(cmd, capture_output=True, text=True)
-        sys.stderr.write(pr.stderr)
-        stats = {"rc": pr.returncode, "lines": []}
-        for line in pr.stdout.splitlines():
-            print(line, file=sys.stderr)
+        # e2e-stream output is echoed line by line as it arrives, so a test can watch a running stream
+        pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=sys.stderr, text=True)
+        stats = {"lines": []}
+        for line in pr.stdout:
+            line = line.rstrip("\n")
+            print(line, file=sys.stderr, flush=True)
             if line.startswith("E2E "):
                 stats["lines"].append(line[4:])
                 for kv in line[4:].split():
                     if "=" in kv:
                         k, v = kv.split("=", 1)
                         stats[k] = v
+        stats["rc"] = pr.wait()
         if not a.no_cancel:
             try:
                 host.cancel()

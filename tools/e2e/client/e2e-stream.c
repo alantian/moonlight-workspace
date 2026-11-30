@@ -313,7 +313,10 @@ int main(int argc, char **argv) {
   for (int s = 0; s < seconds * 10 && !atomic_load(&g_terminated); s++) {
     usleep(100 * 1000);
     if (s % 10 == 9) {
-      printf("E2E tick t=%d frames=%d audio=%d\n", (s + 1) / 10, atomic_load(&g_frames), atomic_load(&g_audio));
+      struct timespec now;
+      clock_gettime(CLOCK_REALTIME, &now);
+      printf("E2E tick t=%d frames=%d audio=%d ms=%lld\n", (s + 1) / 10, atomic_load(&g_frames), atomic_load(&g_audio),
+             (long long) now.tv_sec * 1000 + now.tv_nsec / 1000000);
       fflush(stdout);
     }
   }
