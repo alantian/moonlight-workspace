@@ -3,8 +3,6 @@
 # Needs no secret: every repo it reads is public, and it only reads.
 #   nightly              common-c vibe + the real moonlight-qt client (qt-headless)
 #   manual dispatch      pick the common-c ref, extra run.sh arguments, with or without Qt
-#   repository_dispatch  type `common-c-vibe-push` (client_payload.ref = sha); the sender side
-#                        needs a token, see docs/E2E.md "CI"
 name: e2e
 
 on:
@@ -25,14 +23,12 @@ on:
       qt_ref:
         description: moonlight-qt branch, tag or sha (when qt is on)
         default: vibe
-  repository_dispatch:
-    types: [common-c-vibe-push]
 
 permissions:
   contents: read
 
 concurrency:
-  group: e2e-${{ github.event_name }}-${{ inputs.commonc_ref || github.event.client_payload.ref || 'vibe' }}
+  group: e2e-${{ github.event_name }}-${{ inputs.commonc_ref || 'vibe' }}
   cancel-in-progress: false
 
 jobs:
@@ -42,7 +38,7 @@ jobs:
     env:
       CONTAINER_ENGINE: podman
       OWNER: ${{ github.repository_owner }}
-      COMMONC_REF: ${{ inputs.commonc_ref || github.event.client_payload.ref || 'vibe' }}
+      COMMONC_REF: ${{ inputs.commonc_ref || 'vibe' }}
       QT_REF: ${{ inputs.qt_ref || 'vibe' }}
       WITH_QT: ${{ github.event_name == 'schedule' || inputs.qt == true }}
       RUN_ARGS: ${{ inputs.run_args }}

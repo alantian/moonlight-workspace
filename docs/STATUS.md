@@ -85,8 +85,6 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
 - Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
 
 ## Needs the owner
-0. **e2e on common-c pushes:** a token secret in alantian/moonlight-common-c with write access to the
-   workspace repo enables the `repository_dispatch` trigger (docs/E2E.md "CI"); until then nightly only.
 1. **Hardware tests:** macOS DualSense haptics + speaker with a real DualSense, over USB and Bluetooth
    (checklist: `mine/moonlight-qt` `tests/haptics/README.md`, macOS section); Android DualSense
    speaker audio over USB.

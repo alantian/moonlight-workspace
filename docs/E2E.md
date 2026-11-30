@@ -209,7 +209,6 @@ public repos.
 |---|---|
 | nightly (18:17 UTC) | common-c `vibe`, all quick tests, plus a moonlight-qt `vibe` build for `qt-headless` |
 | manual (`gh workflow run e2e.yml -f commonc_ref=<ref> -f run_args="--slow" -f qt=true -f qt_ref=<ref>`) | any common-c branch, tag or sha; extra `run.sh` arguments; Qt only when `qt=true` |
-| `repository_dispatch`, type `common-c-vibe-push`, `client_payload.ref` = sha | the same as manual without Qt |
 
 - **Bootstrap:** it does not run `tools/bootstrap.sh` (that clones every repo). It fetches only
   `mine/moonlight-common-c` at the ref (depth 1, with the enet and nanors submodules) and, for
@@ -223,12 +222,9 @@ public repos.
 - **On failure** it uploads `build/e2e/runs/` (without the common-c build tree and the throwaway
   client key), the run output and the Qt build log, kept for 14 days. The job summary always
   shows the PASS/FAIL/SKIP lines and the commits tested.
-- **Not wired: the trigger on common-c pushes.** The workflow accepts the `repository_dispatch`
-  event, but sending it from `alantian/moonlight-common-c` needs a token that may write to this
-  repo, stored as a secret there. Another repo's `GITHUB_TOKEN` cannot do it. That is an owner
-  decision. Until then the nightly run covers common-c `vibe`. The sender would be one step in a
-  `push: branches: [vibe]` workflow: `gh api repos/<owner>/moonlight-workspace/dispatches -f
-  event_type=common-c-vibe-push -F 'client_payload[ref]=<sha>'`.
+- **Local runs are the main use** (owner, 2026-11-30): `tools/e2e/run.sh` on the devbox before merges, as above. The
+  nightly CI run is only a safety net; there is deliberately no trigger from other repos (it would need
+  a cross-repo write token).
 - Check it with `gh run list -R alantian/moonlight-workspace --workflow e2e.yml`.
 
 ## Recommendation / next steps
