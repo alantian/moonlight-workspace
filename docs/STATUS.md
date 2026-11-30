@@ -77,7 +77,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
     owner settings, adds-doc, and-pyrowave-444, qt-steam-controller, bitrate-uncapped,
     bitrate-slider-fine-control, pyrowave-10bit-fallback-parity, gamepad-rearrival-after-reconnect,
     qt-/ios-text-fixes, and-pyrowave-probe/-plane-alloc-failure, three qt-headless bug fixes, e2e suite + nightly CI.
-  - None of it has been run on real devices / against the owner's host yet (see "Needs the owner").
+  - Not device-tested; by owner decision that is not a blocker (owner reports bugs when found).
   - Next todo: `qt-steam-controller-parity`, `ios-tvos-bitrate-flip-refine`, `ios-bitrate-keep-offnotch`,
     `deeplink-host-names`, `qt-ull-vrr-followup`; then the moonlight-catchup workflow (upstreams / Vibeshine / forks).
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,

@@ -134,6 +134,8 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   defaults, wording and setting names across clients; reuse one design where platforms share code
   (e.g. native Metal PyroWave for macOS + iOS). Reviews check cross-client consistency too.
 - Wants long autonomous multi-agent runs; don't block on questions with sensible defaults.
+- **Don't wait for device tests** (owner, 2026-11-30): personal, vibe-coded forks — keep building and merging on
+  build/CI/e2e/review evidence; the owner reports bugs when found. Don't list "untested on hardware" as a blocker.
 - **e2e means local** (owner, 2026-11-30): `tools/e2e/run.sh` on the devbox is the real test; the nightly
   GitHub run is only a safety net. Don't add cross-repo CI triggers/tokens for it.
 - **Subagent model** (owner, 2026-11-30, to save cost): spawn subagents on **Opus** by default
