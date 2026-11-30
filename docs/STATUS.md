@@ -70,17 +70,19 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
-- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription (the earlier pause was an API-key billing
-  problem, now fixed). One agent per claimed item is finishing it in `worktrees/<id>`; each pushes
-  `origin/feat/<id>` when its build is green, then gets an independent review, then a serial merge.
-  Merge order per client: `*-adds-doc` first, then the settings / feature branches (they update
-  their adds-doc.md sections on top).
-  - In progress (resume from `origin/feat/<id>`; a tip marked "WIP (session paused)" means not yet cleaned up):
-    `and-owner-settings`, `qt-owner-settings`, `ios-owner-settings` (owner settings decisions, see
-    docs/glossary.md "Owner decisions"), `qt-steam-controller`, `qt-adds-doc`, `and-adds-doc`,
-    `ios-adds-doc` (new adds-doc.md rule in AGENTS.md), `and-pyrowave-444` (built; review was in progress).
-  - Merging now: `pyrowave-sync-process` fork branches (qt/android/ios CI additions).
-  - Unmerged doc edits saved on workspace branch `wip/paused-2026-11-30` (`wip/*.patch`).
+- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 10:20 JST (each item: implement →
+  independent review → fixes → serial merge via `tools/merge-feature.sh`):
+  - Merged into `vibe` this session: `pyrowave-sync-process` (qt/android/ios), `qt-adds-doc`,
+    `and-adds-doc`, `qt-owner-settings` (Qt vibe `fb2c08ab1`); `ios-adds-doc` is in the merge gate (CI).
+  - Reviewed, applying review fixes on `origin/feat/<id>` (resume there; the review findings are in
+    the backlog row notes / commit messages): `qt-steam-controller` (reconnect-path fixes, quit combo),
+    `and-owner-settings`, `ios-owner-settings`, `and-pyrowave-444` (review: MERGE; adding its adds-doc
+    section). Merge order on Android: `and-pyrowave-444`, then `and-owner-settings`.
+  - Pending merges in `mine/moonlight-pyrowave` (docs/USER-GUIDE.md): `feat/and-pyrowave-444-guide`
+    (after and-pyrowave-444), `feat/owner-settings-guide` (after the three settings branches).
+  - One rule on all clients (owner-settings): choosing PyroWave sets bitrate = max(current, 200 Mbps),
+    leaving it returns to the stock default; never-chosen values are floored to 200; DualSense haptics
+    default off with a one-time reset of the stored value.
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
 - Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
