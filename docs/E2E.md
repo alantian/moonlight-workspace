@@ -34,6 +34,7 @@ machine should work but is untested. The packages are x86_64 only.
 |---|---|---|
 | `smoke-h264` | sunshine, vibeshine | 10 s H.264 session at 1280x720@60: at least 200 video frames (about 600 arrive), at least 100 Opus packets, an IDR, negotiated format 0x1, decoder set up at 1280x720, no early termination |
 | `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
+| `input-roundtrip` | sunshine, vibeshine | A dedicated host with `min_log_level = verbose`. The client sends key A, Shift+Z, a relative and an absolute mouse move, left and right button, vertical and horizontal scroll, UTF-8 text, and a controller arrival plus one state packet through common-c (`e2e-stream --input`). Each must show up in the host's input log with the same values. This proves the path client → common-c → encrypted control stream → host decode. It does **not** prove injection into the OS: both hosts need `/dev/uinput` for that (there is no XTest fallback), and the containers have none on purpose |
 | `stock-compat` | sunshine | The client offers H.264, all PyroWave formats, AC3/E-AC3 and a 200 Mbps PyroWave bitrate with an 8 Mbps fallback. Stock Sunshine must still give H.264 (no SCM_MPEG2↔PyroWave mixup) and Opus, and its session bitrate must be the fallback |
 | `pyrowave-negotiation` | vibeshine | The same offer. If PyroWave is advertised, it must be negotiated. Otherwise the test checks a clean H.264 fallback and fallback bitrate, then reports **SKIP** with the host's reason |
 
@@ -42,7 +43,7 @@ node and skips `VK_PHYSICAL_DEVICE_TYPE_CPU` devices (`src/platform/linux/pyrowa
 Mesa lavapipe is rejected on purpose. The positive path needs a GPU passed through: backlog
 `e2e-pyrowave-gpu`.
 
-Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, input, reconnect, the
+Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, OS-level input injection, reconnect, the
 real Qt client, real app launch/resume, soak, and CI.
 
 ## How it works
@@ -135,7 +136,9 @@ e2e_test() {
     `--launch-extra '&clientName=x'`.
   - e2e-stream options: `--formats MASK`, `--bitrate KBPS`, `--seconds N`, `--min-frames N`,
     `--min-audio N`, `--pyrowave-fallback-bitrate KBPS`, `--audio-codecs MASK`,
-    `--dump-video FILE`, `--verbose` (common-c log).
+    `--dump-video FILE`, `--verbose` (common-c log), `--input SPEC` (comma-separated
+    `wait:MS`, `key:VK[:MODS]`, `rel:DX:DY`, `abs:X:Y:W:H`, `btn:N`, `scroll:N`, `hscroll:N`,
+    `text:S`, `pad:N:BUTTONS`; sent 1 s after connect, 100 ms apart).
 - **New client capability:** if you need input, reconnect and so on, extend `e2e-stream.c` with
   a flag. If you change client files, the image tag changes and the image rebuilds by itself.
 - **Limits:** each test runs under a 300 s timeout (`E2E_TEST_TIMEOUT`). Keep quick tests under

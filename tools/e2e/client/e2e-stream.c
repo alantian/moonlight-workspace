@@ -93,6 +93,74 @@ static void cl_log(const char *fmt, ...) {
   va_end(ap);
 }
 
+static int g_input_sent, g_input_errors;
+
+/*
+ * --input SPEC: comma-separated operations sent through common-c once the stream runs
+ * (1 s after connect, 100 ms apart so the host sees separate, un-batched packets):
+ *   wait:MS                 extra pause
+ *   key:VK[:MODS]           key down + up (VK = Windows virtual-key code, sent as 0x8000|VK like moonlight-qt)
+ *   rel:DX:DY               relative mouse move
+ *   abs:X:Y:REFW:REFH       absolute mouse position
+ *   btn:N                   mouse button N press + release (1 left, 2 middle, 3 right)
+ *   scroll:AMT hscroll:AMT  high-resolution vertical / horizontal scroll (120 = one click)
+ *   text:STRING             UTF-8 text (no ',' or ':')
+ *   pad:N:BUTTONS           controller N arrival (Xbox type) + one state packet with BUTTONS held
+ * Each prints "E2E input op=<op> rc=<common-c return code>".
+ */
+static void run_input(const char *spec) {
+  char *copy = strdup(spec), *save = NULL;
+  usleep(1000 * 1000);
+  for (char *op = strtok_r(copy, ",", &save); op && !atomic_load(&g_terminated); op = strtok_r(NULL, ",", &save)) {
+    long v[4] = {0, 0, 0, 0};
+    char name[16] = {0};
+    const char *args = strchr(op, ':');
+    size_t nlen = args ? (size_t) (args - op) : strlen(op);
+    int rc = -1000;
+    if (nlen >= sizeof(name)) nlen = sizeof(name) - 1;
+    memcpy(name, op, nlen);
+    if (args && strcmp(name, "text") != 0) {
+      const char *q = args;
+      for (int i = 0; i < 4 && q; i++) {
+        v[i] = strtol(q + 1, NULL, 0);
+        q = strchr(q + 1, ':');
+      }
+    }
+    if (strcmp(name, "wait") == 0) {
+      usleep((useconds_t) v[0] * 1000);
+      continue;
+    } else if (strcmp(name, "key") == 0) {
+      rc = LiSendKeyboardEvent((short) (0x8000 | v[0]), KEY_ACTION_DOWN, (char) v[1]);
+      usleep(50 * 1000);
+      if (rc == 0) rc = LiSendKeyboardEvent((short) (0x8000 | v[0]), KEY_ACTION_UP, (char) v[1]);
+    } else if (strcmp(name, "rel") == 0) {
+      rc = LiSendMouseMoveEvent((short) v[0], (short) v[1]);
+    } else if (strcmp(name, "abs") == 0) {
+      rc = LiSendMousePositionEvent((short) v[0], (short) v[1], (short) v[2], (short) v[3]);
+    } else if (strcmp(name, "btn") == 0) {
+      rc = LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, (int) v[0]);
+      usleep(50 * 1000);
+      if (rc == 0) rc = LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, (int) v[0]);
+    } else if (strcmp(name, "scroll") == 0) {
+      rc = LiSendHighResScrollEvent((short) v[0]);
+    } else if (strcmp(name, "hscroll") == 0) {
+      rc = LiSendHighResHScrollEvent((short) v[0]);
+    } else if (strcmp(name, "text") == 0 && args) {
+      rc = LiSendUtf8TextEvent(args + 1, (unsigned int) strlen(args + 1));
+    } else if (strcmp(name, "pad") == 0) {
+      rc = LiSendControllerArrivalEvent((uint8_t) v[0], (uint16_t) (1 << v[0]), LI_CTYPE_XBOX, 0xFFFF, 0);
+      usleep(50 * 1000);
+      if (rc == 0) rc = LiSendMultiControllerEvent((short) v[0], (short) (1 << v[0]), (int) v[1], 0, 0, 0, 0, 0, 0);
+    }
+    g_input_sent++;
+    if (rc != 0) g_input_errors++;
+    printf("E2E input op=%s rc=%d\n", op, rc);
+    fflush(stdout);
+    usleep(100 * 1000);
+  }
+  free(copy);
+}
+
 static int hexval(char c) {
   if (c >= '0' && c <= '9') return c - '0';
   if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -106,6 +174,8 @@ static void usage(void) {
           "       e2e-stream --address A --appver V --gfever V --rtsp-url U --scm N --rikey HEX32 --rikeyid N\n"
           "                  [--width 1280 --height 720 --fps 60 --bitrate 10000 --formats 0x1 --seconds 10]\n"
           "                  [--min-frames N --min-audio N --dump-video FILE --verbose]\n"
+          "                  [--input SPEC]   (wait:MS key:VK[:MODS] rel:DX:DY abs:X:Y:W:H btn:N scroll:N hscroll:N\n"
+          "                                    text:S pad:N:BUTTONS, comma-separated)\n"
           "                  [--pyrowave-fallback-bitrate KBPS --audio-codecs MASK]   (fork-only fields)\n");
 }
 
@@ -115,7 +185,7 @@ int main(int argc, char **argv) {
   CONNECTION_LISTENER_CALLBACKS cl;
   DECODER_RENDERER_CALLBACKS dr;
   AUDIO_RENDERER_CALLBACKS ar;
-  const char *rikey = NULL, *dump = NULL;
+  const char *rikey = NULL, *dump = NULL, *input = NULL;
   long rikeyid = 0;
   int seconds = 10, min_frames = 1, min_audio = 0;
 
@@ -156,6 +226,7 @@ int main(int argc, char **argv) {
     else if (ARG("--min-frames")) min_frames = atoi(v);
     else if (ARG("--min-audio")) min_audio = atoi(v);
     else if (ARG("--dump-video")) dump = v;
+    else if (ARG("--input")) input = v;
     else if (ARG("--pyrowave-fallback-bitrate")) {
 #ifdef HAVE_PYROWAVEFALLBACKBITRATE
       sc.pyrowaveFallbackBitrate = atoi(v);
@@ -236,6 +307,9 @@ int main(int argc, char **argv) {
          negotiated_audio);
   fflush(stdout);
 
+  if (input) {
+    run_input(input);
+  }
   for (int s = 0; s < seconds * 10 && !atomic_load(&g_terminated); s++) {
     usleep(100 * 1000);
     if (s % 10 == 9) {
@@ -250,9 +324,10 @@ int main(int argc, char **argv) {
   int frames = atomic_load(&g_frames), audio = atomic_load(&g_audio);
   int ok = !terminated && frames >= min_frames && audio >= min_audio;
   printf("E2E result=%s frames=%d idr=%d bytes=%ld audio=%d negotiated_format=0x%x setup_format=0x%x "
-         "setup_size=%dx%d setup_fps=%d audio_config=0x%x terminated=%d term_code=%d connect_ms=%ld\n",
+         "setup_size=%dx%d setup_fps=%d audio_config=0x%x terminated=%d term_code=%d connect_ms=%ld "
+         "input_sent=%d input_errors=%d\n",
          ok ? "ok" : "threshold_miss", frames, atomic_load(&g_idr), atomic_load(&g_bytes), audio, negotiated,
          g_setup_format, g_setup_w, g_setup_h, g_setup_fps, g_audio_cfg, terminated, atomic_load(&g_term_code),
-         connect_ms);
+         connect_ms, g_input_sent, g_input_errors);
   return ok ? 0 : 3;
 }
