@@ -50,6 +50,11 @@ Mesa lavapipe is rejected on purpose. The positive path needs a GPU passed throu
 
 Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, capture timing, the PyroWave positive
 path, OS-level input injection (needs uinput) and Qt auto-reconnect.
+Controller re-arrival after a client auto-reconnect (`gamepad-rearrival-after-reconnect`) is not an
+e2e test either: the client reconnect loops live in Qt/Android/iOS (e2e-stream has none), the
+container clients have no gamepad, and without uinput the host only logs the packets, so whether a
+typed or a generic pad is allocated can't be observed. It is verified by code reading (host:
+Vibeshine `src/input.cpp` allocates a generic pad on a state packet without an arrival).
 
 **Host behaviour seen by these tests** (not client bugs; Vibeshine 2.23.0, Linux build):
 - Vibeshine logs `Ignoring unknown input packet magic 0x0000000D` once per session. That is the

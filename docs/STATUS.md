@@ -79,8 +79,11 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   - e2e: full suite + nightly CI green (incl. qt-headless with hard checks).
   - In flight: `pyrowave-10bit-fallback-parity` (Qt+iOS keep 8-bit PyroWave with a message when the GPU
     can't decode 10-bit, as Android does).
+  - `gamepad-rearrival-after-reconnect`: implemented, gates green (Qt build, Android build, iOS CI),
+    pushed on `feat/gamepad-rearrival-after-reconnect` (Qt 34ed4c73d, And 54d3c9a22, iOS 658c153);
+    next: independent review, then merge. Needs a live-host DualSense check after a reconnect.
   - Next todo (from reviews): `bitrate-slider-fine-control`, `qt-steam-controller-parity`,
-    `gamepad-rearrival-after-reconnect`, `ios-tvos-bitrate-flip-refine`, `deeplink-host-names`,
+    `ios-tvos-bitrate-flip-refine`, `deeplink-host-names`,
     `qt-ull-vrr-followup`; then the catch-up workflow (upstreams / Vibeshine / forks).
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
