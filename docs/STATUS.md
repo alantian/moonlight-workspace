@@ -78,7 +78,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
     the backlog row notes / commit messages): `qt-steam-controller` (reconnect-path fixes, quit combo),
     `and-owner-settings`, `ios-owner-settings`, `and-pyrowave-444` (review: MERGE; adding its adds-doc
     section). Merge order on Android: `and-pyrowave-444`, then `and-owner-settings`.
-  - `bitrate-uncapped` (owner decision 10): Qt `702365ba` + And `7bfb82da` on `feat/bitrate-uncapped`,
+  - `bitrate-uncapped` (owner decision 10; stock 2000 / PyroWave 3000 Mbps): Qt `bb6caa0f` + And `38d41607` on `feat/bitrate-uncapped`,
     gates OK, awaiting independent review + merge; iOS part todo (cap locations in the backlog row).
   - Pending merges in `mine/moonlight-pyrowave` (docs/USER-GUIDE.md): `feat/and-pyrowave-444-guide`
     (after and-pyrowave-444), `feat/owner-settings-guide` (after the three settings branches).
