@@ -116,6 +116,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Rumble intensity + "Haptic" feel | ✅ `2e2c6ab0` | ✅ `33e167b8` | ✅ `49dce4a` | ✅ `49dce4a` (Settings.bundle) | Default = stock. Qt help says "Does not change native DualSense haptics" (no device-vibration fallback). |
 | Rumble only on strength change | n/a (SDL; the bug is in Android's vibrator binder) | ✅ `b0889346` | n/a | n/a | |
 | Xbox USB rumble before first input | n/a | ✅ `c1cc062d` | n/a | n/a | Android's own USB driver. |
+| Joy-Con pair rumble (both halves get the stronger motor) | n/a (SDL combines Joy-Cons into one pad and maps its rumble itself) | 🚧 `feat/and-joycon-pair-rumble` 81e6126c (DELOS 2edc3f39 + ea6f8010; L+R halves sharing a controller number, joycond 057e:2008) | n/a (GameController combines Joy-Cons; system maps the haptics) | n/a | Client-side only, any host. Nintendo 057e:2006/2007/2008 only; other pads unchanged. Upstream fix for 2008: `upstream-fix/joycon-combined-rumble`. |
 | Native touch passthrough | ✅ stock | ✅ stock | 🚧 ios-native-touch-pencil | n/a | iOS stock sends pen events only. |
 | Apple Pencil | n/a | n/a | ✅ stock; improvements 🚧 ios-native-touch-pencil | n/a | |
 | Edit keys Undo/Cut/Copy/Paste | ❌ editing-keycodes-undo-cut-copy-paste | ❌ same | no row | no row | Blocked: needs a positive host signal. |
