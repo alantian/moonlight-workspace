@@ -87,16 +87,16 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
     Qt `vibe.9`, Android `vibe.7`, iOS `vibe.8` once CI is green.
   - New todo rows from triage: `and-fps-refresh-mismatch-hint` (MoreOrLess), `qt-dualsense-voicecoil-rumble`
     (parity). `per-app-stream-settings` stays parked for owner triage (too big). No claims in progress.
-- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 13:45 JST:
-  - Released today: Qt `v6.2.0-vibe.7` → **`v6.2.0-vibe.8`** (`58c771e0b`), Android `v12.2-vibe.5` →
-    **`v12.2-vibe.6`** (`1635421f2`), iOS `v9.0.2-vibe.6` → **`v9.0.2-vibe.7`** (`dc9e6d76b`); CI green on each.
-  - Everything claimed this session is merged (each independently reviewed, fixes applied, gates/CI green):
-    owner settings, adds-doc, and-pyrowave-444, qt-steam-controller, bitrate-uncapped,
-    bitrate-slider-fine-control, pyrowave-10bit-fallback-parity, gamepad-rearrival-after-reconnect,
-    qt-/ios-text-fixes, and-pyrowave-probe/-plane-alloc-failure, three qt-headless bug fixes, e2e suite + nightly CI.
-  - Not device-tested; by owner decision that is not a blocker (owner reports bugs when found).
-  - Next todo: `qt-steam-controller-parity`, `ios-tvos-bitrate-flip-refine`, `ios-bitrate-keep-offnotch`,
-    `deeplink-host-names` (`qt-ull-vrr-followup` done 2026-11-30); then the moonlight-catchup workflow (upstreams / Vibeshine / forks).
+- **State at 2026-12-01 01:20 JST** (catch-up round + leftovers done; nothing in progress):
+  - Released: Qt **`v6.2.0-vibe.9`** (`a172f7ac0`), Android **`v12.2-vibe.7`** (`4f959369d`), iOS **`v9.0.2-vibe.8`**
+    (`af8e97d`), common-c **`vibe.3`** (`b03a617`); CI green on each.
+  - This round: upstream merged everywhere; Nonary ULL VRR update; RTSP 503 launch error (all clients); Delos
+    DualSense voice-coil rumble + Joy-Con pair rumble (And); MoreOrLess FPS/refresh hint (And) and gamepad-UI-nav
+    toggle (Qt); Qt Steam Controller parity; deep-link PC names with spaces/non-ASCII (all, security-reviewed);
+    iOS bitrate keep-off-notch + tvOS flip refine. Merge gate now runs local e2e on every merge.
+  - Waiting for owner triage (big): `per-app-stream-settings` (Delos), `qt-stream-process-split` (MoreOrLess).
+  - Small todo left: `qt-steam-controller-menu-close-mask`, `and-deeplink-blank-host`, `qt-fps-refresh-mismatch-hint`,
+    plus the older iOS/PyroWave/e2e rows in docs/backlog.md.
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
 - Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
