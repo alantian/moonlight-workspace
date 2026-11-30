@@ -80,8 +80,8 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   - In flight: `pyrowave-10bit-fallback-parity` (Qt+iOS keep 8-bit PyroWave with a message when the GPU
     can't decode 10-bit, as Android does).
   - `gamepad-rearrival-after-reconnect`: implemented, gates green (Qt build, Android build, iOS CI),
-    pushed on `feat/gamepad-rearrival-after-reconnect` (Qt 34ed4c73d, And 54d3c9a22, iOS 658c153);
-    next: independent review, then merge. Needs a live-host DualSense check after a reconnect.
+    pushed on `feat/gamepad-rearrival-after-reconnect` (Qt bf7125f5d, And d07b04444, iOS d80b94a);
+    review round 1 (Qt/And merge, iOS fix-first) addressed; next: re-review iOS, then merge. Needs a live-host DualSense check after a reconnect.
   - Next todo (from reviews): `bitrate-slider-fine-control`, `qt-steam-controller-parity`,
     `ios-tvos-bitrate-flip-refine`, `deeplink-host-names`,
     `qt-ull-vrr-followup`; then the catch-up workflow (upstreams / Vibeshine / forks).
