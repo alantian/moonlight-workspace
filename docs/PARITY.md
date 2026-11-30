@@ -88,7 +88,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 
 | Feature | Qt | Android | iOS | tvOS | Notes |
 |---|---|---|---|---|---|
-| Client VRR frame pacer (Nonary) | ✅ `5583cb39` (off by default) | n/a (no app-driven VRR swapchain; MLX pacer only for PyroWave) | n/a (OS-managed ProMotion) | n/a | |
+| Client VRR frame pacer (Nonary) | ✅ `5583cb39` (off by default); Ultra Low Latency VRR follow-up (custom FPS kept, 116-on-120 recommendation, macOS external-display Metal qualification, launch warnings) `917f131c` | n/a (no app-driven VRR swapchain; MLX pacer only for PyroWave) | n/a (OS-managed ProMotion) | n/a | |
 | Video Super Resolution / upscaling | ✅ `094a14be` (RTX VSR / Intel VPE, Linux Lanczos) | n/a (MediaCodec → SurfaceView, no hook for an upscaler) | ❌ no row (MetalFX possible) | ❌ | Optional. |
 | HDR-capable display-mode selection | n/a (OS setting) | ✅ `7804b0eb` (Android 14+) | n/a | n/a | |
 | Vendor low-latency decoder keys / ULL | n/a | ✅ `55899a05` (opt-in) | n/a | n/a | MediaCodec-specific. |
