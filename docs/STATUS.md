@@ -70,21 +70,16 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
-- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 12:10 JST:
-  - Released: Qt `v6.2.0-vibe.7`, Android `v12.2-vibe.5`, iOS `v9.0.2-vibe.6` (all of the morning's merges).
-  - Merged since the tags (each reviewed, gates/CI green; not yet tagged): Qt `qt-cli-quit-hang`,
-    `qt-plvk-novulkan-crash` (both upstream-fix), `qt-debug-heartbeat-received`, `qt-text-fixes`
-    (+ upstream-fix/macos-key-names) → Qt vibe `eb0cf1004`; Android `and-pyrowave-probe`,
-    `and-pyrowave-plane-alloc-failure` → `e50398768`; iOS `ios-text-fixes` → `4f3b204`.
-  - e2e: full suite + nightly CI green (incl. qt-headless with hard checks).
-  - In flight: `pyrowave-10bit-fallback-parity` (Qt+iOS keep 8-bit PyroWave with a message when the GPU
-    can't decode 10-bit, as Android does).
-  - `gamepad-rearrival-after-reconnect`: implemented, gates green (Qt build, Android build, iOS CI),
-    pushed on `feat/gamepad-rearrival-after-reconnect` (Qt bf7125f5d, And d07b04444, iOS d80b94a);
-    review round 1 (Qt/And merge, iOS fix-first) addressed; next: re-review iOS, then merge. Needs a live-host DualSense check after a reconnect.
-  - Next todo (from reviews): `bitrate-slider-fine-control`, `qt-steam-controller-parity`,
-    `ios-tvos-bitrate-flip-refine`, `deeplink-host-names`,
-    `qt-ull-vrr-followup`; then the catch-up workflow (upstreams / Vibeshine / forks).
+- **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 13:45 JST:
+  - Released today: Qt `v6.2.0-vibe.7` → **`v6.2.0-vibe.8`** (`58c771e0b`), Android `v12.2-vibe.5` →
+    **`v12.2-vibe.6`** (`1635421f2`), iOS `v9.0.2-vibe.6` → **`v9.0.2-vibe.7`** (`dc9e6d76b`); CI green on each.
+  - Everything claimed this session is merged (each independently reviewed, fixes applied, gates/CI green):
+    owner settings, adds-doc, and-pyrowave-444, qt-steam-controller, bitrate-uncapped,
+    bitrate-slider-fine-control, pyrowave-10bit-fallback-parity, gamepad-rearrival-after-reconnect,
+    qt-/ios-text-fixes, and-pyrowave-probe/-plane-alloc-failure, three qt-headless bug fixes, e2e suite + nightly CI.
+  - None of it has been run on real devices / against the owner's host yet (see "Needs the owner").
+  - Next todo: `qt-steam-controller-parity`, `ios-tvos-bitrate-flip-refine`, `ios-bitrate-keep-offnotch`,
+    `deeplink-host-names`, `qt-ull-vrr-followup`; then the moonlight-catchup workflow (upstreams / Vibeshine / forks).
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
 - Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
