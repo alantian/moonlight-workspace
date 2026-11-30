@@ -1,4 +1,4 @@
-# Status (updated 2026-11-30)
+# Status (updated 2026-12-01)
 
 All `alantian/*` forks have a pushed `vibe` branch (GitHub default). Every merged feature was
 reviewed by an independent agent and builds (`tools/build-qt.sh`, `tools/build-android.sh`, iOS CI,
@@ -70,6 +70,23 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Catch-up run 2026-11-30 (moonlight-catchup workflow), landed on `vibe`** — each independently
+  reviewed, merged via `tools/merge-feature.sh` with gates green:
+  - `qt-ull-vrr-followup` (Qt `917f131c`): Nonary fixes — custom FPS kept with Ultra Low Latency,
+    qualified Metal low-latency presentation restored, VRR/presentation hunks of 8e6638d7.
+  - `rtsp-503-launch-error` (Qt `da2c29f1`, Android `e35228ea`, iOS `13605de`): RTSP 503 during
+    launch shows a clear "host could not start the stream" message on all three clients.
+  - `and-dualsense-voicecoil-rumble` (Android `ec364b80`, Delos): with Rumble feel = Haptic and a
+    wired DualSense, ordinary rumble is synthesized on the voice coils.
+  - `and-joycon-pair-rumble` (Android `e803b3bf`, Delos): Joy-Con pairs get the stronger motor on
+    both halves; bug also upstream → `upstream-fix/joycon-combined-rumble` (docs/upstreamable.md).
+  - Also listed as upstreamable: qt `BandwidthTracker::GetAverageMbps()` under-reports (bandwidth-average).
+  - Vibe heads now: Qt `da2c29f12`, Android `e803b3bfe`, iOS `13605de32`; CI green on Qt/iOS,
+    Android build on `e803b3bf` was still running at bookkeeping time. These merges are **not tagged
+    yet** (last tags Qt `v6.2.0-vibe.8`, Android `v12.2-vibe.6`, iOS `v9.0.2-vibe.7`): next tags are
+    Qt `vibe.9`, Android `vibe.7`, iOS `vibe.8` once CI is green.
+  - New todo rows from triage: `and-fps-refresh-mismatch-hint` (MoreOrLess), `qt-dualsense-voicecoil-rumble`
+    (parity). `per-app-stream-settings` stays parked for owner triage (too big). No claims in progress.
 - **Resumed 2026-11-30 ~10:00 JST** on the Max subscription. State at 13:45 JST:
   - Released today: Qt `v6.2.0-vibe.7` → **`v6.2.0-vibe.8`** (`58c771e0b`), Android `v12.2-vibe.5` →
     **`v12.2-vibe.6`** (`1635421f2`), iOS `v9.0.2-vibe.6` → **`v9.0.2-vibe.7`** (`dc9e6d76b`); CI green on each.
@@ -79,7 +96,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
     qt-/ios-text-fixes, and-pyrowave-probe/-plane-alloc-failure, three qt-headless bug fixes, e2e suite + nightly CI.
   - Not device-tested; by owner decision that is not a blocker (owner reports bugs when found).
   - Next todo: `qt-steam-controller-parity`, `ios-tvos-bitrate-flip-refine`, `ios-bitrate-keep-offnotch`,
-    `deeplink-host-names`, `qt-ull-vrr-followup`; then the moonlight-catchup workflow (upstreams / Vibeshine / forks).
+    `deeplink-host-names` (`qt-ull-vrr-followup` done 2026-11-30); then the moonlight-catchup workflow (upstreams / Vibeshine / forks).
   - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
     real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
 - Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
@@ -87,7 +104,8 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
 ## Needs the owner
 1. **Hardware tests:** macOS DualSense haptics + speaker with a real DualSense, over USB and Bluetooth
    (checklist: `mine/moonlight-qt` `tests/haptics/README.md`, macOS section); Android DualSense
-   speaker audio over USB.
+   speaker audio over USB; Android DualSense voice-coil rumble (Rumble feel = Haptic, USB) and
+   Joy-Con pair rumble (separate halves and joycond-merged).
 2. **Live-host tests** against Vibeshine: Android PyroWave calibration, auto-reconnect, deep links;
    the Qt in-stream menu with a gamepad; in-stream resolution/FPS change (Qt, Android, iOS). Still
    untested too: Qt Linux Vulkan PyroWave, virtual display, Android Dolby passthrough, capture timing
@@ -96,7 +114,8 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
    merged into `vibe`): qt `upstream-fix/plvk-colorspace-hint-deadlock` (owner-verified), qt
    `upstream-fix/vt-metal-displaylink`, ios `upstream-fix/stats-drop-percent`, ios
    `upstream-fix/ios-log-secrets`, android `upstream-fix/true-uid`, android
-   `upstream-fix/shortcut-trampoline-browsable`, pyrowave patches 0002/0003 + Metal 0012 (all but the
+   `upstream-fix/shortcut-trampoline-browsable`, android `upstream-fix/joycon-combined-rumble`,
+   qt bandwidth-average (see docs/upstreamable.md), pyrowave patches 0002/0003 + Metal 0012 (all but the
    plvk one after your own verification). Not to submit: ios `upstream-fix/uiscene` (already upstream
    PRs #729/#719); qt pacer watchdog is parked.
 4. **Setting decisions** (docs/glossary.md, "Owner decisions"; nothing changed yet):
