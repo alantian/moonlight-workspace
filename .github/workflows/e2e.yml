@@ -144,7 +144,7 @@ jobs:
           podman save -q -m -o build/e2e/ci-images/images.tar $imgs
           ls -lh build/e2e/ci-images
           # shellcheck disable=SC2086
-          podman rmi -f $imgs >/dev/null   # room for the cache upload
+          podman rmi -f $imgs >/dev/null || true   # room for the cache upload
           echo "saved=true" >>"$GITHUB_OUTPUT"
       - name: Save container images
         if: always() && steps.export.outputs.saved == 'true'
