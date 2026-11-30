@@ -47,7 +47,7 @@ Mesa lavapipe is rejected on purpose. The positive path needs a GPU passed throu
 `e2e-pyrowave-gpu`.
 
 Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, OS-level input injection, reconnect, real
-app launch/resume, soak, and CI.
+app launch/resume, and soak.
 
 ## How it works
 - **Hosts** (`tools/e2e/host.Containerfile`, `entrypoint.sh`, `hosts.conf`): the official
@@ -184,11 +184,41 @@ e2e_test() {
   (using that repo's common-c). A failure blocks the push. It is off by default for now.
 - The catch-up workflow's review step runs it when a feature touches common-c or connection code.
 
+## CI (`.github/workflows/e2e.yml`)
+The workflow `e2e` in this workspace repo runs `tools/e2e/run.sh` on GitHub's `ubuntu-latest`
+runner with the preinstalled rootless podman (5.7, netavark). The hosts need no GPU and no
+privileges, so nothing had to change for the hosted runner. It uses no secret and only reads
+public repos.
+
+| trigger | what runs |
+|---|---|
+| nightly (18:17 UTC) | common-c `vibe`, all quick tests, plus a moonlight-qt `vibe` build for `qt-headless` |
+| manual (`gh workflow run e2e.yml -f commonc_ref=<ref> -f run_args="--slow" -f qt=true -f qt_ref=<ref>`) | any common-c branch, tag or sha; extra `run.sh` arguments; Qt only when `qt=true` |
+| `repository_dispatch`, type `common-c-vibe-push`, `client_payload.ref` = sha | the same as manual without Qt |
+
+- **Bootstrap:** it does not run `tools/bootstrap.sh` (that clones every repo). It fetches only
+  `mine/moonlight-common-c` at the ref (depth 1, with the enet and nanors submodules) and, for
+  Qt runs, `mine/moonlight-qt` with its submodules. Host packages are downloaded by `run.sh`.
+- **Image cache:** the host and client images are saved with `podman save` (4 GB) and kept by
+  `actions/cache`. The key is the month plus a hash of `hosts.conf`, the Containerfiles,
+  `entrypoint.sh`, `host/` and `client/`. So a change to one of them, or a new month, rebuilds
+  from a fresh Arch base. The Qt build image is not cached.
+- **Timings** (4-vCPU runner, 2026-11-30): 5 min cold without Qt (images 109 s, tests 76 s);
+  10 min with Qt and cached images (Qt image + build 5 min, tests 132 s).
+- **On failure** it uploads `build/e2e/runs/` (without the common-c build tree and the throwaway
+  client key), the run output and the Qt build log, kept for 14 days. The job summary always
+  shows the PASS/FAIL/SKIP lines and the commits tested.
+- **Not wired: the trigger on common-c pushes.** The workflow accepts the `repository_dispatch`
+  event, but sending it from `alantian/moonlight-common-c` needs a token that may write to this
+  repo, stored as a secret there. Another repo's `GITHUB_TOKEN` cannot do it. That is an owner
+  decision. Until then the nightly run covers common-c `vibe`. The sender would be one step in a
+  `push: branches: [vibe]` workflow: `gh api repos/<owner>/moonlight-workspace/dispatches -f
+  event_type=common-c-vibe-push -F 'client_payload[ref]=<sha>'`.
+- Check it with `gh run list -R alantian/moonlight-workspace --workflow e2e.yml`.
+
 ## Recommendation / next steps
 - **Locally:** run it before merges that touch protocol code (above).
-- **CI:** use GitHub Actions `ubuntu-latest` on the workspace repo (backlog `e2e-ci`). It needs no
-  GPU; podman and docker are preinstalled. Run it nightly and on common-c `vibe` pushes, and
-  upload `build/e2e/runs/*` as artifacts. A cold run is about 2 min.
+- **CI:** runs nightly (section "CI" above).
 - **Risks:**
   - `archlinux:latest` drift can break a fresh image build. The Sunshine package already needed
     `openssl-3`. Cached images are not affected; if this becomes a problem, pin a dated archlinux
