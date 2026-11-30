@@ -70,12 +70,18 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
-- **In progress:** nothing claimed.
-- **Top todo:** `pyrowave-metal-backend` (one native Metal decoder for macOS + iOS/tvOS),
-  `pyrowave-sync-process` (route PyroWave updates into the shared repo), `pyrowave-adreno-patch-shared`,
-  `ios-pyrowave-deadline`, `and-pyrowave-444`, `qt-steam-controller`; research spikes
-  `ios-dualsense-haptics`, `ios-steam-controller`; watch item `editing-keycodes-undo-cut-copy-paste`.
-  Full list: docs/backlog.md; parity: docs/PARITY.md.
+- **PAUSED 2026-11-30 ~09:20 JST** — the session was billed to an API key (`ANTHROPIC_API_KEY` injected by
+  the agent runner overrides the Max subscription). Owner: resume only once Claude Code runs on the
+  subscription (`claude auth status` must not say `api_key`). All agents were stopped; nothing lost:
+  - Claimed + paused (resume from `origin/feat/<id>`; WIP commits are marked "WIP (session paused)"):
+    `and-owner-settings`, `qt-owner-settings`, `ios-owner-settings` (owner settings decisions, see
+    docs/glossary.md "Owner decisions"), `qt-steam-controller`, `qt-adds-doc`, `and-adds-doc`,
+    `ios-adds-doc` (new adds-doc.md rule in AGENTS.md), `and-pyrowave-444` (built; review was in progress).
+  - Ready to merge: `pyrowave-sync-process` fork branches (qt/android/ios CI additions).
+  - Unmerged doc edits saved on workspace branch `wip/paused-2026-11-30` (`wip/*.patch`).
+  - Next after that: e2e follow-up tests (capture-content, qt-headless, input-roundtrip, reconnect,
+    real-use scenarios — backlog `e2e-*`), one agent each, on the harness in tools/e2e/ (docs/E2E.md).
+- Top todo otherwise: `pyrowave-metal-backend` (Mac devbox), `ios-pyrowave-deadline`; full list docs/backlog.md.
 
 ## Needs the owner
 1. **Hardware tests:** macOS DualSense haptics + speaker with a real DualSense, over USB and Bluetooth
