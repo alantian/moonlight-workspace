@@ -1,0 +1,131 @@
+# shellcheck shell=bash
+# Helper API for tools/e2e tests (sourced by run.sh and by every tests/*.sh run).
+# bash 3.2-safe. See docs/E2E.md "Writing a test" for the contract.
+#
+# Environment provided by run.sh to each test:
+#   E2E_HOST       host kind under test (sunshine | vibeshine)
+#   E2E_HOST_NAME  container name of the shared, already-paired host of that kind
+#   E2E_ART        per-test artifact dir (host path, under $E2E_RUN_DIR)
+#   E2E_RUN_DIR    per-run dir (build/e2e/runs/<id>), mounted as /out in the client container
+#   E2E_RUN_ID, E2E_NET, E2E_CLIENT (client container name), E2E_ENGINE (podman|docker)
+#
+# Functions (all return non-zero on failure; checks never exit the test early):
+#   e2e_log MSG...                       progress line on stderr
+#   e2e_client HOSTNAME ARGS...          run tools/e2e/client/e2e_client.py in the client container
+#   e2e_host_start KIND [NAME] [K=V...]  start an extra host container (env K=V passed to the
+#                                        entrypoint, e.g. EXTRA_CONF=..., RES=1920x1080), wait until
+#                                        serverinfo answers; prints NAME. Removed at end of run.
+#   e2e_host_stop NAME                   stop/remove an extra host (saves its log first)
+#   e2e_pair HOSTNAME                    pair the client identity with HOSTNAME (PIN via web API)
+#   e2e_stream HOSTNAME OUT [stream opts] [-- e2e-stream opts]
+#                                        launch + stream + cancel; writes $E2E_ART/OUT.json
+#                                        (serverinfo, launch response, stream counters). Returns the
+#                                        e2e-stream exit code (0 ok, 2 connect fail, 3 threshold).
+#   e2e_json FILE EXPR                   print a Python expression over the JSON in FILE (as `d`),
+#                                        e.g. e2e_json "$f" 'd["stream"]["frames"]'
+#   e2e_expect DESC CMD...               record a check: runs CMD, prints ok/FAIL DESC
+#   e2e_expect_int DESC VALUE OP LIMIT   integer check (OP: -ge -gt -eq -ne -le -lt)
+#   e2e_host_logs NAME                   save container log to $E2E_ART/NAME.log
+#   e2e_host_bitrate LOGFILE             last "Streaming bitrate is N" (bps) in a saved host log
+#   e2e_skip REASON                      mark test skipped (exit 77)
+#   e2e_done                             end of test: exit 1 if any e2e_expect failed, else 0
+
+E2E_FAILS=${E2E_FAILS:-0}
+
+e2e_log() { echo "    [$(date +%H:%M:%S)] $*" >&2; }
+
+_e2e_cpath() {  # host path under $E2E_RUN_DIR -> path inside the client container
+    case "$1" in
+        "$E2E_RUN_DIR"/*) echo "/out/${1#"$E2E_RUN_DIR"/}" ;;
+        *) echo "$1" ;;
+    esac
+}
+
+e2e_client() {
+    local host="$1"; shift
+    "$E2E_ENGINE" exec -e E2E_STATE=/out/state-client -e E2E_STREAM_BIN=/out/client-build/e2e-stream \
+        "$E2E_CLIENT" python3 /opt/e2e-client/e2e_client.py --host "$host" "$@"
+}
+
+e2e_host_start() {
+    local kind="$1" name="${2:-}" envs=() line bin img
+    shift; [ $# -gt 0 ] && shift
+    [ -n "$name" ] || name="e2e-$E2E_RUN_ID-$kind-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')"
+    line="$(grep "^$kind|" "$E2E_DIR/hosts.conf")" || { echo "unknown host kind $kind" >&2; return 2; }
+    bin="$(echo "$line" | cut -d'|' -f6)"
+    img="$(cat "$E2E_RUN_DIR/image-$kind")" || return 2
+    for kv in "$@"; do envs+=(-e "$kv"); done
+    "$E2E_ENGINE" run -d --name "$name" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
+        -e HOST_BIN="$bin" ${envs[@]+"${envs[@]}"} "$img" >/dev/null || return 1
+    for _ in $(seq 1 60); do
+        if e2e_client "$name" serverinfo >/dev/null 2>&1; then
+            echo "$name"; return 0
+        fi
+        sleep 0.5
+    done
+    echo "host $name did not become ready" >&2
+    "$E2E_ENGINE" logs "$name" 2>&1 | tail -20 >&2
+    return 1
+}
+
+e2e_host_logs() {
+    mkdir -p "$E2E_ART"
+    "$E2E_ENGINE" logs "$1" >"$E2E_ART/$1.log" 2>&1 || true
+}
+
+e2e_host_stop() {
+    e2e_host_logs "$1"
+    "$E2E_ENGINE" rm -f -t 3 "$1" >/dev/null 2>&1 || true
+}
+
+e2e_pair() {
+    local n; n="$(od -An -N2 -tu2 /dev/urandom | tr -d ' ')"
+    e2e_client "$1" pair --pin "$(printf '%04d' $((n % 10000)))" >/dev/null
+}
+
+e2e_stream() {
+    local host="$1" out="$2" rc=0; shift 2
+    mkdir -p "$E2E_ART"
+    e2e_client "$host" stream "$@" >"$E2E_ART/$out.json" 2>"$E2E_ART/$out.stderr" || rc=$?
+    if [ $rc -ne 0 ] || [ ! -s "$E2E_ART/$out.json" ]; then
+        e2e_log "stream $out: e2e_client failed (rc=$rc), see $E2E_ART/$out.stderr"
+        tail -5 "$E2E_ART/$out.stderr" >&2
+        return 2
+    fi
+    rc="$(e2e_json "$E2E_ART/$out.json" 'd["stream"]["rc"]')"
+    e2e_log "stream $out: $(e2e_json "$E2E_ART/$out.json" '" ".join(d["stream"]["lines"][-1:])')"
+    return "$rc"
+}
+
+# EXPR is evaluated by Python: it comes from our own test files (trusted), never from host data.
+e2e_json() {
+    "$E2E_ENGINE" exec "$E2E_CLIENT" python3 -c \
+        'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$(_e2e_cpath "$1")" "$2"
+}
+
+e2e_expect() {
+    local desc="$1"; shift
+    if "$@" >/dev/null 2>&1; then
+        echo "      ok   $desc" >&2
+    else
+        echo "      FAIL $desc" >&2
+        E2E_FAILS=$((E2E_FAILS + 1))
+    fi
+}
+
+e2e_expect_int() {
+    local desc="$1" v="$2" op="$3" lim="$4"
+    case "$v" in ''|*[!0-9-]*) echo "      FAIL $desc (value '$v' not an integer)" >&2; E2E_FAILS=$((E2E_FAILS + 1)); return ;; esac
+    if test "$v" "$op" "$lim"; then
+        echo "      ok   $desc ($v $op $lim)" >&2
+    else
+        echo "      FAIL $desc ($v $op $lim)" >&2
+        E2E_FAILS=$((E2E_FAILS + 1))
+    fi
+}
+
+e2e_host_bitrate() { awk '/Streaming bitrate is/ {v=$NF} END {print v}' "$1"; }
+
+e2e_skip() { echo "      skip: $*" >&2; echo "$*" >"$E2E_ART/SKIPPED"; exit 77; }
+
+e2e_done() { [ "$E2E_FAILS" -eq 0 ] && exit 0; exit 1; }

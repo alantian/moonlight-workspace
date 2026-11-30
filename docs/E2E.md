@@ -1,0 +1,149 @@
+# End-to-end stream tests (`tools/e2e/`) — experimental
+
+These tests stream from a real Sunshine or Vibeshine host to our moonlight-common-c on one machine.
+The host runs headless in a container (Xvfb, x11 capture, libx264, a pulse null sink). It needs no
+GPU, no uinput and no privileges. A headless client pairs on its own (the PIN goes through the
+host's web API), launches Desktop and streams. Each test then checks the protocol results. Use it
+on protocol, common-c or connection changes before they merge.
+
+```sh
+tools/e2e/run.sh                         # all quick tests vs stock Sunshine + Vibeshine
+tools/e2e/run.sh --host vibeshine        # one host
+tools/e2e/run.sh --test smoke-h264       # one test (repeatable; also selects --slow tests by name)
+tools/e2e/run.sh --commonc worktrees/cc-foo/moonlight-common-c   # test a common-c branch/worktree
+tools/e2e/run.sh --slow                  # include tests tagged slow
+tools/e2e/run.sh --list                  # tests, their hosts/tags/description
+tools/e2e/run.sh --keep                  # leave containers + network up for poking (prints label)
+```
+The script prints `PASS|FAIL|SKIP  <host>  <test>  (<s>)` and exits non-zero if any test fails.
+Artifacts go to `build/e2e/runs/<run-id>/`: host logs, the JSON for each stream, the stderr of
+e2e-stream, and the common-c build log. Requirements: podman (or docker via `CONTAINER_ENGINE`),
+curl and network access on the first run. It has been tested on Linux (x86_64). On macOS, podman
+machine should work but is untested. The packages are x86_64 only.
+
+**Timings** (32-core devbox, 2026-11-30):
+- Cold run: 107 s. That includes 59 s to download the pinned packages and build the host and
+  client images. The archlinux base image was already pulled.
+- Warm run (images cached): about 50 s for the 4 test×host pairs.
+- Per test: smoke-h264 takes about 12 s. Each host takes about 2 s to start and pair.
+- Building common-c and e2e-stream takes about 5 s per run.
+- Several runs can go at once. Each run uses its own network and its own container names.
+
+## What is covered
+| test | hosts | checks |
+|---|---|---|
+| `smoke-h264` | sunshine, vibeshine | 10 s H.264 session at 1280x720@60: at least 200 video frames (about 600 arrive), at least 100 Opus packets, an IDR, negotiated format 0x1, decoder set up at 1280x720, no early termination |
+| `stock-compat` | sunshine | The client offers H.264, all PyroWave formats, AC3/E-AC3 and a 200 Mbps PyroWave bitrate with an 8 Mbps fallback. Stock Sunshine must still give H.264 (no SCM_MPEG2↔PyroWave mixup) and Opus, and its session bitrate must be the fallback |
+| `pyrowave-negotiation` | vibeshine | The same offer. If PyroWave is advertised, it must be negotiated. Otherwise the test checks a clean H.264 fallback and fallback bitrate, then reports **SKIP** with the host's reason |
+
+**PyroWave in the container** is not feasible without a GPU. Vibeshine's encoder needs a DRM render
+node and skips `VK_PHYSICAL_DEVICE_TYPE_CPU` devices (`src/platform/linux/pyrowave_core.cpp`), so
+Mesa lavapipe is rejected on purpose. The positive path needs a GPU passed through: backlog
+`e2e-pyrowave-gpu`.
+
+Not covered yet (backlog rows `e2e-*`): picture content, HEVC/AV1, Dolby, input, reconnect, the
+real Qt client, real app launch/resume, soak, and CI.
+
+## How it works
+- **Hosts** (`tools/e2e/host.Containerfile`, `entrypoint.sh`, `hosts.conf`): the official
+  **Arch release packages** of Sunshine (SunshineStream/Sunshine) and Vibeshine (Nonary/vibeshine).
+  Each is pinned by tag and sha256 in `hosts.conf` and installed with `pacman -U --noscriptlet` on
+  `archlinux:latest`. The scriptlets would set caps, udev rules and systemd units, which we don't
+  want. `openssl-3` is added because the Sunshine release links libssl.so.3.
+  - The entrypoint starts Xvfb (`RES`, default 1280x720) with a root window whose colour keeps
+    changing, plus pulseaudio with a null sink called `e2e`.
+  - It writes a config with `capture=x11`, `encoder=software`, `sw_preset=ultrafast`,
+    `audio_sink=e2e`, `system_tray=disabled` and `origin_web_ui_allowed=wan`. Add more lines with
+    `EXTRA_CONF`.
+  - It sets the web credentials (`--creds e2e e2e`).
+  - **Why not build from source?** The refs' official recipe is `docker/*.dockerfile` →
+    `scripts/linux_build.sh`. It installs CUDA and builds all the third-party submodules (WebRTC,
+    depot_tools, …). That costs tens of minutes and GBs, and it would run ref-repo scripts. The
+    release packages are the same upstream builds, checked by hash. A source build would only be
+    worth it for unreleased host commits, for example a Vibeshine canary (`e2e-capture-timing`).
+  - Pinned versions: Sunshine `v2026.914.233613`, Vibeshine `2.23.0` (nightly). To bump one, edit
+    `hosts.conf` (tag, asset, sha256) and re-run. The image tag changes, so it rebuilds.
+- **Client** (`tools/e2e/client/`, image `client.Containerfile`):
+  - `e2e_client.py` is a Python port of moonlight-qt's NvHTTP. It does serverinfo, the full PIN
+    pairing handshake (SHA-256 gen 7+) and applist, then launch/resume with rikey and cancel.
+    During pairing it submits the PIN through `POST /api/pin` with basic auth. Newer stock Sunshine
+    needs the `pairing_id` from `GET /api/pin`; Vibeshine takes `{pin,name}`.
+  - `e2e-stream.c` is a minimal common-c client. It calls `LiStartConnection` with fake decoder
+    and audio callbacks that count frames, IDRs, bytes and audio packets, and it can dump the
+    Annex-B stream (`--dump-video`). It prints `E2E key=value` lines. It is compiled at test time
+    from the read-only mounted `--commonc` checkout. Fork-only fields such as
+    `pyrowaveFallbackBitrate` and `supportedAudioCodecs` are detected from `Limelight.h`, so an
+    upstream checkout builds too.
+- **Isolation:** each run has a run id. The network is `e2e-<id>` and the containers are labelled
+  `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published: the
+  client container is on the same network.
+- **Caching:** image tags are `e2e-host-<kind>:<tag>-<cksum of Containerfile+entrypoint>` and
+  `e2e-client:<cksum of client files>`. Use `--rebuild` to force a rebuild (it still uses the
+  layer cache). Downloads are cached under `build/e2e/pkgs/`.
+
+## Writing a test
+Add one file, `tools/e2e/tests/<name>.sh`. Tests are discovered automatically, so there is no
+registry to edit. Header lines tell run.sh which hosts and tags apply. Define `e2e_test`, which
+uses the helpers in `tools/e2e/lib/e2e.sh` (the API is documented at the top of that file):
+
+```bash
+# shellcheck shell=bash
+# hosts: sunshine vibeshine          # or one of them
+# tags: quick                        # "slow" = only with --slow or --test <name>
+# desc: one line for --list
+e2e_test() {
+    local f="$E2E_ART/stream.json" rc=0
+    e2e_stream "$E2E_HOST_NAME" stream --width 1280 --height 720 --fps 60 \
+        -- --formats 0x1 --seconds 5 --min-frames 100 || rc=$?
+    e2e_expect_int "exit code" "$rc" -eq 0
+    e2e_expect_int "frames" "$(e2e_json "$f" 'd["stream"]["frames"]')" -ge 100
+    e2e_done                         # exit 1 if any expectation failed
+}
+```
+- **Environment:** `E2E_HOST` (kind), `E2E_HOST_NAME` (a shared host of that kind, already paired
+  with the run's client identity), `E2E_ART` (this test's artifact dir), `E2E_RUN_DIR` and
+  `E2E_CLIENT`.
+- **Helpers:**
+  - `e2e_stream HOST OUT [e2e_client stream opts] [-- e2e-stream opts]`: launch, stream and
+    cancel. Writes `$E2E_ART/OUT.json` with `serverinfo`, `launch` and `stream` (all the
+    `E2E key=value` fields plus `rc`).
+  - `e2e_client HOST <subcmd>`: raw calls (`serverinfo`, `applist`, `pair`, `cancel`, `stream`).
+  - `e2e_host_start KIND [NAME] [K=V…]`: start a dedicated host with its own config (for example
+    `EXTRA_CONF=$'hevc_mode = 2'` or `RES=1920x1080`), then `e2e_pair`.
+  - `e2e_host_stop NAME`.
+  - `e2e_host_logs NAME`, which saves to `$E2E_ART/NAME.log`.
+  - `e2e_host_bitrate LOG`.
+  - `e2e_json FILE EXPR`: a Python expression over `d`, run in the client container, so the host
+    machine needs no Python.
+  - `e2e_expect`, `e2e_expect_int`.
+  - `e2e_skip REASON` exits with 77, which run.sh reports as SKIP.
+- **Options:**
+  - Stream options: `--app NAME|ID`, `--width/--height/--fps`, `--resume`, `--no-cancel`,
+    `--launch-extra '&clientName=x'`.
+  - e2e-stream options: `--formats MASK`, `--bitrate KBPS`, `--seconds N`, `--min-frames N`,
+    `--min-audio N`, `--pyrowave-fallback-bitrate KBPS`, `--audio-codecs MASK`,
+    `--dump-video FILE`, `--verbose` (common-c log).
+- **New client capability:** if you need input, reconnect and so on, extend `e2e-stream.c` with
+  a flag. If you change client files, the image tag changes and the image rebuilds by itself.
+- **Limits:** each test runs under a 300 s timeout (`E2E_TEST_TIMEOUT`). Keep quick tests under
+  about 15 s, and tag anything longer `slow`.
+- **Before committing:** run shellcheck and `tools/tests/portability.sh` (it covers
+  `tools/e2e/`).
+
+## Workflow integration
+- **Before merging** protocol, common-c or connection changes (common-c, or a client's
+  connection/launch code), run `tools/e2e/run.sh --commonc <the branch's common-c>`.
+- `E2E=1 tools/merge-feature.sh …` runs the suite after a green build for common-c/qt/android
+  (using that repo's common-c). A failure blocks the push. It is off by default for now.
+- The catch-up workflow's review step runs it when a feature touches common-c or connection code.
+
+## Recommendation / next steps
+- **Locally:** run it before merges that touch protocol code (above).
+- **CI:** use GitHub Actions `ubuntu-latest` on the workspace repo (backlog `e2e-ci`). It needs no
+  GPU; podman and docker are preinstalled. Run it nightly and on common-c `vibe` pushes, and
+  upload `build/e2e/runs/*` as artifacts. A cold run is about 2 min.
+- **Risks:**
+  - `archlinux:latest` drift can break a fresh image build. The Sunshine package already needed
+    `openssl-3`. Cached images are not affected; if this becomes a problem, pin a dated archlinux
+    tag.
+  - Nightly Vibeshine releases might be pruned. Bump the pin when that happens.

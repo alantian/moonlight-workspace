@@ -112,7 +112,7 @@ done.push(...await parallel(rest.map(i => () => agent(implPrompt(i), { label: `i
 phase('Review')
 const ready = done.filter(Boolean).filter(d => d.buildsGreen && d.status !== 'blocked')
 const reviews = await parallel(ready.map(d => () =>
-  agent(`${RULES}\nReview feat/${d.id} branches (in mine/*) against vibe as a skeptical reviewer: correctness, backward compatibility with stock Sunshine (feature detection!), no regressions, origin recorded in commits. Fix real problems on the feat branch and rebuild. Return {ok, notes}.`,
+  agent(`${RULES}\nReview feat/${d.id} branches (in mine/*) against vibe as a skeptical reviewer: correctness, backward compatibility with stock Sunshine (feature detection!), no regressions, origin recorded in commits. If the feature touches moonlight-common-c or client connection/launch/stream-setup code, run the end-to-end stream tests: tools/e2e/run.sh --commonc <the feat branch's common-c checkout (worktree or client submodule)> (docs/E2E.md; requires podman/docker) — any FAIL means not ok; add a tools/e2e/tests/ case if the feature is testable against a software-encoding host. Fix real problems on the feat branch and rebuild. Return {ok, notes}.`,
     { label: `review:${d.id}`, phase: 'Review', schema: { type: 'object', properties: { ok: { type: 'boolean' }, notes: { type: 'string' } }, required: ['ok', 'notes'] } })))
 // merges touch the shared vibe branches -> strictly serial
 const merged = []

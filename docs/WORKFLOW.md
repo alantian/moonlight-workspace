@@ -34,6 +34,8 @@ Phases:
 4. **Review** — skeptical compat review per feature, then **serial** merges into
    `vibe` (common-c first, submodule bumps), rebuild, push (`tools/merge-feature.sh`; a
    rejected push → merge `origin/vibe`, rebuild, retry). Workspace commits use `tools/ws-commit.sh`.
+   Features touching common-c or client connection/launch code must also pass the local
+   end-to-end stream tests (`tools/e2e/run.sh --commonc <branch's common-c>`, docs/E2E.md) in review.
 
 ## Manual equivalents
 ```sh
@@ -44,6 +46,8 @@ tools/build-android.sh mine/moonlight-android
 tools/claim.sh <backlog-id>              # creates feat/<id> on origin = the claim; prints CLAIM_TOKEN=<tok>
 tools/claim.sh <id> --token <tok>        # re-run: no-op success while that claim is still yours (release: tools/claim.sh <id> release --token <tok>)
 tools/merge-feature.sh <qt|android|common-c> feat/<id> <backlog-id> "msg"   # merge reviewed branch, build, push
+tools/e2e/run.sh [--commonc <common-c checkout>]   # e2e stream tests vs containerized Sunshine + Vibeshine (docs/E2E.md)
+E2E=1 tools/merge-feature.sh ...         # same, as a merge gate after the build (default off)
 ```
 
 ## Re-run safety

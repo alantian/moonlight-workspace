@@ -1,0 +1,258 @@
+/*
+ * e2e-stream: minimal headless moonlight-common-c client for tools/e2e.
+ *
+ * HTTP pairing/launch is done by e2e_client.py; this binary only runs the
+ * RTSP/ENet/RTP session with fake decoder/audio renderers and prints counters.
+ *
+ * Output: "E2E key=value" lines (machine-readable), one final summary line.
+ * Exit: 0 if the session ran for --seconds and got >= --min-frames video frames
+ * (and >= --min-audio audio packets), 2 on connection failure, 3 on threshold miss.
+ */
+#include <Limelight.h>
+
+#include <errno.h>
+#include <inttypes.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+static atomic_int g_frames, g_idr, g_audio, g_terminated, g_term_code, g_started;
+static atomic_long g_bytes;
+static int g_setup_format = -1, g_setup_w, g_setup_h, g_setup_fps;
+static int g_audio_cfg = -1;
+static FILE *g_dump;
+static int g_verbose;
+
+static int dr_setup(int videoFormat, int width, int height, int redrawRate, void *ctx, int drFlags) {
+  g_setup_format = videoFormat;
+  g_setup_w = width;
+  g_setup_h = height;
+  g_setup_fps = redrawRate;
+  printf("E2E video_setup format=0x%x width=%d height=%d fps=%d\n", videoFormat, width, height, redrawRate);
+  fflush(stdout);
+  return 0;
+}
+
+static int dr_submit(PDECODE_UNIT du) {
+  atomic_fetch_add(&g_frames, 1);
+  atomic_fetch_add(&g_bytes, du->fullLength);
+  if (du->frameType == FRAME_TYPE_IDR) {
+    atomic_fetch_add(&g_idr, 1);
+  }
+  if (g_dump) {
+    for (PLENTRY e = du->bufferList; e; e = e->next) {
+      fwrite(e->data, 1, (size_t) e->length, g_dump);
+    }
+  }
+  return DR_OK;
+}
+
+static int ar_init(int audioConfiguration, const POPUS_MULTISTREAM_CONFIGURATION opus, void *ctx, int arFlags) {
+  g_audio_cfg = audioConfiguration;
+  printf("E2E audio_init config=0x%x samplerate=%d channels=%d\n", audioConfiguration, opus ? opus->sampleRate : 0,
+         opus ? opus->channelCount : 0);
+  fflush(stdout);
+  return 0;
+}
+
+static void ar_sample(char *data, int len) {
+  atomic_fetch_add(&g_audio, 1);
+}
+
+static void cl_stage_failed(int stage, int err) {
+  printf("E2E stage_failed stage=%s error=%d\n", LiGetStageName(stage), err);
+  fflush(stdout);
+}
+
+static void cl_started(void) {
+  atomic_store(&g_started, 1);
+  printf("E2E connection_started\n");
+  fflush(stdout);
+}
+
+static void cl_terminated(int err) {
+  atomic_store(&g_term_code, err);
+  atomic_store(&g_terminated, 1);
+  printf("E2E connection_terminated error=%d\n", err);
+  fflush(stdout);
+}
+
+static void cl_log(const char *fmt, ...) {
+  if (!g_verbose) {
+    return;
+  }
+  va_list ap;
+  va_start(ap, fmt);
+  fputs("common-c: ", stderr);
+  vfprintf(stderr, fmt, ap);
+  va_end(ap);
+}
+
+static int hexval(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+static void usage(void) {
+  fprintf(stderr,
+          "usage: e2e-stream --launch-query\n"
+          "       e2e-stream --address A --appver V --gfever V --rtsp-url U --scm N --rikey HEX32 --rikeyid N\n"
+          "                  [--width 1280 --height 720 --fps 60 --bitrate 10000 --formats 0x1 --seconds 10]\n"
+          "                  [--min-frames N --min-audio N --dump-video FILE --verbose]\n"
+          "                  [--pyrowave-fallback-bitrate KBPS --audio-codecs MASK]   (fork-only fields)\n");
+}
+
+int main(int argc, char **argv) {
+  SERVER_INFORMATION si;
+  STREAM_CONFIGURATION sc;
+  CONNECTION_LISTENER_CALLBACKS cl;
+  DECODER_RENDERER_CALLBACKS dr;
+  AUDIO_RENDERER_CALLBACKS ar;
+  const char *rikey = NULL, *dump = NULL;
+  long rikeyid = 0;
+  int seconds = 10, min_frames = 1, min_audio = 0;
+
+  LiInitializeServerInformation(&si);
+  LiInitializeStreamConfiguration(&sc);
+  sc.width = 1280;
+  sc.height = 720;
+  sc.fps = 60;
+  sc.bitrate = 10000;
+  sc.packetSize = 1392;
+  sc.streamingRemotely = STREAM_CFG_LOCAL;
+  sc.audioConfiguration = AUDIO_CONFIGURATION_STEREO;
+  sc.supportedVideoFormats = VIDEO_FORMAT_H264;
+  sc.encryptionFlags = ENCFLG_AUDIO;
+
+  for (int i = 1; i < argc; i++) {
+    const char *a = argv[i];
+    const char *v = (i + 1 < argc) ? argv[i + 1] : NULL;
+#define ARG(name) (strcmp(a, name) == 0 && v && (i++, 1))
+    if (strcmp(a, "--launch-query") == 0) {
+      printf("%s\n", LiGetLaunchUrlQueryParameters());
+      return 0;
+    } else if (strcmp(a, "--verbose") == 0) {
+      g_verbose = 1;
+    } else if (ARG("--address")) si.address = v;
+    else if (ARG("--appver")) si.serverInfoAppVersion = v;
+    else if (ARG("--gfever")) si.serverInfoGfeVersion = v;
+    else if (ARG("--rtsp-url")) si.rtspSessionUrl = v;
+    else if (ARG("--scm")) si.serverCodecModeSupport = (int) strtol(v, NULL, 0);
+    else if (ARG("--width")) sc.width = atoi(v);
+    else if (ARG("--height")) sc.height = atoi(v);
+    else if (ARG("--fps")) sc.fps = atoi(v);
+    else if (ARG("--bitrate")) sc.bitrate = atoi(v);
+    else if (ARG("--formats")) sc.supportedVideoFormats = (int) strtol(v, NULL, 0);
+    else if (ARG("--rikey")) rikey = v;
+    else if (ARG("--rikeyid")) rikeyid = strtol(v, NULL, 0);
+    else if (ARG("--seconds")) seconds = atoi(v);
+    else if (ARG("--min-frames")) min_frames = atoi(v);
+    else if (ARG("--min-audio")) min_audio = atoi(v);
+    else if (ARG("--dump-video")) dump = v;
+    else if (ARG("--pyrowave-fallback-bitrate")) {
+#ifdef HAVE_PYROWAVEFALLBACKBITRATE
+      sc.pyrowaveFallbackBitrate = atoi(v);
+#else
+      fprintf(stderr, "e2e-stream: common-c lacks pyrowaveFallbackBitrate\n");
+      return 65;
+#endif
+    } else if (ARG("--audio-codecs")) {
+#ifdef HAVE_SUPPORTEDAUDIOCODECS
+      sc.supportedAudioCodecs = (int) strtol(v, NULL, 0);
+#else
+      fprintf(stderr, "e2e-stream: common-c lacks supportedAudioCodecs\n");
+      return 65;
+#endif
+    }
+    else {
+      usage();
+      return 64;
+    }
+#undef ARG
+  }
+  if (!si.address || !si.serverInfoAppVersion || !rikey || strlen(rikey) != 32) {
+    usage();
+    return 64;
+  }
+  for (int i = 0; i < 16; i++) {
+    int hi = hexval(rikey[2 * i]), lo = hexval(rikey[2 * i + 1]);
+    if (hi < 0 || lo < 0) {
+      usage();
+      return 64;
+    }
+    sc.remoteInputAesKey[i] = (char) (hi << 4 | lo);
+  }
+  memset(sc.remoteInputAesIv, 0, sizeof(sc.remoteInputAesIv));
+  {
+    uint32_t id = (uint32_t) rikeyid;
+    sc.remoteInputAesIv[0] = (char) (id >> 24);
+    sc.remoteInputAesIv[1] = (char) (id >> 16);
+    sc.remoteInputAesIv[2] = (char) (id >> 8);
+    sc.remoteInputAesIv[3] = (char) id;
+  }
+  if (dump && !(g_dump = fopen(dump, "wb"))) {
+    perror(dump);
+    return 64;
+  }
+
+  LiInitializeConnectionCallbacks(&cl);
+  cl.stageFailed = cl_stage_failed;
+  cl.connectionStarted = cl_started;
+  cl.connectionTerminated = cl_terminated;
+  cl.logMessage = cl_log;
+  LiInitializeVideoCallbacks(&dr);
+  dr.setup = dr_setup;
+  dr.submitDecodeUnit = dr_submit;
+  dr.capabilities = CAPABILITY_DIRECT_SUBMIT;
+  LiInitializeAudioCallbacks(&ar);
+  ar.init = ar_init;
+  ar.decodeAndPlaySample = ar_sample;
+  ar.capabilities = CAPABILITY_DIRECT_SUBMIT;
+
+  struct timespec t0, t1;
+  clock_gettime(CLOCK_MONOTONIC, &t0);
+  int rc = LiStartConnection(&si, &sc, &cl, &dr, &ar, NULL, 0, NULL, 0);
+  clock_gettime(CLOCK_MONOTONIC, &t1);
+  long connect_ms = (t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000;
+  if (rc != 0) {
+    printf("E2E result=connect_failed rc=%d connect_ms=%ld\n", rc, connect_ms);
+    if (g_dump) fclose(g_dump);
+    return 2;
+  }
+#ifdef HAVE_NEGOTIATED_GETTERS
+  int negotiated = LiGetNegotiatedVideoFormat();
+  int negotiated_audio = LiGetNegotiatedAudioCodec();
+#else
+  int negotiated = g_setup_format, negotiated_audio = 0;
+#endif
+  printf("E2E connected connect_ms=%ld negotiated_format=0x%x negotiated_audio_codec=%d\n", connect_ms, negotiated,
+         negotiated_audio);
+  fflush(stdout);
+
+  for (int s = 0; s < seconds * 10 && !atomic_load(&g_terminated); s++) {
+    usleep(100 * 1000);
+    if (s % 10 == 9) {
+      printf("E2E tick t=%d frames=%d audio=%d\n", (s + 1) / 10, atomic_load(&g_frames), atomic_load(&g_audio));
+      fflush(stdout);
+    }
+  }
+  int terminated = atomic_load(&g_terminated);
+  LiStopConnection();
+  if (g_dump) fclose(g_dump);
+
+  int frames = atomic_load(&g_frames), audio = atomic_load(&g_audio);
+  int ok = !terminated && frames >= min_frames && audio >= min_audio;
+  printf("E2E result=%s frames=%d idr=%d bytes=%ld audio=%d negotiated_format=0x%x setup_format=0x%x "
+         "setup_size=%dx%d setup_fps=%d audio_config=0x%x terminated=%d term_code=%d connect_ms=%ld\n",
+         ok ? "ok" : "threshold_miss", frames, atomic_load(&g_idr), atomic_load(&g_bytes), audio, negotiated,
+         g_setup_format, g_setup_w, g_setup_h, g_setup_fps, g_audio_cfg, terminated, atomic_load(&g_term_code),
+         connect_ms);
+  return ok ? 0 : 3;
+}

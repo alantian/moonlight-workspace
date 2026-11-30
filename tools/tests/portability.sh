@@ -11,13 +11,13 @@ pass() { echo "PASS $*"; }
 fail() { echo "FAIL $*"; FAIL=$((FAIL + 1)); }
 
 echo "bash $BASH_VERSION on $(uname -s) $(uname -m)"
-for f in "$TOOLS"/*.sh "$TOOLS"/lib/*.sh "$TOOLS"/tests/*.sh; do
+for f in "$TOOLS"/*.sh "$TOOLS"/lib/*.sh "$TOOLS"/tests/*.sh "$TOOLS"/e2e/*.sh "$TOOLS"/e2e/lib/*.sh "$TOOLS"/e2e/tests/*.sh; do
     if bash -n "$f"; then pass "syntax $(basename "$f")"; else fail "syntax $f"; fi
 done
 
 # GNU-only / bash>=4 constructs (common.sh may mention them in comments / guarded fallbacks).
 PATTERN='(^|[^_[:alnum:]])(mapfile|readarray|declare -A|local -A|numfmt|nproc[^_[:alnum:]]|stat -c|date -I|grep -P|readlink -f|sed -i)|\$\{[[:alnum:]_]+(,,|\^\^)\}'
-hits="$(grep -nE "$PATTERN" "$TOOLS"/*.sh "$TOOLS"/tests/*.sh 2>/dev/null | grep -v 'tests/portability.sh' || true)"
+hits="$(grep -nE "$PATTERN" "$TOOLS"/*.sh "$TOOLS"/tests/*.sh "$TOOLS"/e2e/run.sh "$TOOLS"/e2e/lib/*.sh "$TOOLS"/e2e/tests/*.sh 2>/dev/null | grep -v 'tests/portability.sh' || true)"
 if [[ -z "$hits" ]]; then pass "no GNU-only/bash4 constructs"; else fail "non-portable constructs:"; echo "$hits"; fi
 
 eq() { if [[ "$2" == "$3" ]]; then pass "$1"; else fail "$1: got '$2', want '$3'"; fi; }

@@ -43,6 +43,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `tools/devbox.sh` | `status` (session start: pull + report) / `handoff` (session end: verify all pushed) | yes |
 | `tools/pyrowave-pin-check.sh` | PyroWave pin/drift check: shared codec pin vs Vibeshine, common-c allowlist, client submodules on moonlight-pyrowave vibe (docs/WORKFLOW.md "PyroWave sync") | yes |
 | `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |
+| `tools/e2e/` | end-to-end stream tests: containerized Sunshine/Vibeshine + headless common-c client (`run.sh`, tests/*.sh; docs/E2E.md) | yes |
 | `docs/` | research + plans (see below) | yes |
 | `build/` | build outputs (ignored) | — |
 
@@ -120,6 +121,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/capability-spec.md` — host-capability gating rules + shared test vectors.
 - `docs/backlog.md` — feature backlog & status per repo (source of truth for "what's done").
 - `docs/building.md` — how to verify compilation.
+- `docs/E2E.md` — local end-to-end stream tests (`tools/e2e/run.sh`), how to add a test.
 
 ## Owner preferences (durable — keep here, not in machine-local memory)
 - **Release tags are pre-approved** (owner, 2026-11-29): tag `v<upstream>-vibe.<n>` on a fork's `vibe`
@@ -183,6 +185,9 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - Never `git commit -a` (or `git add -A`) in a `mine/*` worktree after a merge or branch switch
   without `git submodule update` first: it stages the stale submodule checkout and silently reverts
   the moonlight-common-c / moonlight-pyrowave pointers (bitten 2026-11-30). Stage paths explicitly.
+- Protocol / common-c / connection-code changes: run `tools/e2e/run.sh --commonc <branch's common-c>`
+  (docs/E2E.md) before merge, or merge with `E2E=1 tools/merge-feature.sh ...`; add a test under
+  `tools/e2e/tests/` when a feature is testable against a software-encoding host.
 - Android gate before pushing: `tools/build-android.sh <worktree> build` (the merge gate runs
   `build`, which includes lint — the default `assembleNonRootDebug` misses lint NewApi errors).
 - This repo is meant to be publishable: never commit personal debug artifacts (owner logs,
