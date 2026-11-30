@@ -35,7 +35,7 @@ machine should work but is untested. The packages are x86_64 only.
 | `smoke-h264` | sunshine, vibeshine | 10 s H.264 session at 1280x720@60: at least 200 video frames (about 600 arrive), at least 100 Opus packets, an IDR, negotiated format 0x1, decoder set up at 1280x720, no early termination |
 | `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
 | `input-roundtrip` | sunshine, vibeshine | A dedicated host with `min_log_level = verbose`. The client sends key A, Shift+Z, a relative and an absolute mouse move, left and right button, vertical and horizontal scroll, UTF-8 text, and a controller arrival plus one state packet through common-c (`e2e-stream --input`). Each must show up in the host's input log with the same values. This proves the path client → common-c → encrypted control stream → host decode. It does **not** prove injection into the OS: both hosts need `/dev/uinput` for that (there is no XTest fallback), and the containers have none on purpose |
-| `qt-headless` | sunshine, vibeshine | The **real moonlight-qt binary** (a `tools/build-qt.sh` container build), headless in its own container. `moonlight pair <host> --pin` (the harness enters the PIN in the host's web API) must save the host with its server certificate; `moonlight list` must show Desktop; `moonlight --debug stream <host> Desktop` (720p60 H.264, software decode) must run for two 5 s debug heartbeats that each decode and render frames, with at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), audio, a chosen renderer and no `Qt Critical` line; after SIGTERM it must leave the stream as requested, stop the connection and exit 0 within 20 s; `moonlight quit <host>` must end the app on the host. **SKIP** when there is no Qt build |
+| `qt-headless` | sunshine, vibeshine | The **real moonlight-qt binary** (a `tools/build-qt.sh` container build), headless in its own container. `moonlight pair <host> --pin` (the harness enters the PIN in the host's web API) must save the host with its server certificate; `moonlight list` must show Desktop; `moonlight --debug stream <host> Desktop` (720p60 H.264, software decode) must run for two 5 s debug heartbeats that each decode and render frames, with at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), audio, a chosen renderer, received frames and `status: ok` in every heartbeat, and no `Qt Critical` line; after SIGTERM it must leave the stream as requested, stop the connection and exit 0 within 20 s; `moonlight quit <host>` must end the app on the host and exit by itself. **SKIP** when there is no Qt build |
 | `reconnect` | sunshine, vibeshine | A dedicated host is taken off the network for 4 s in the middle of a 13 s stream (`network disconnect` / `connect`). No frames may arrive during the outage, at least 100 must arrive after it, the session must not terminate, and the host must have seen one session only. Recovery happens inside the session (a second IDR is logged) |
 | `reconnect-resume` (slow) | sunshine, vibeshine | The same, but the network stays away. The client must report termination (common-c does after about 10 s, error -1), the host must log `CLIENT DISCONNECTED`, and the app must still be running (`currentgame` ≠ 0). After the network returns, `/resume` must give a stream with at least 100 frames in 5 s. About 25 s |
 | `real-use` | sunshine, vibeshine | A dedicated host with its own apps.json (`Desktop` and `E2E Pattern` = `e2e-xapp`). (1) Launching the app starts the process, and the decoded picture is the app's. (2) After the client quits the app keeps running (`currentgame` ≠ 0, same pid); `/resume` at 960x540@30 sets the decoder up at that size and rate, gives about 120 frames in 4 s, and the picture is right at the new size. (3) `/cancel` ends the process and `currentgame` returns to 0. (4) `virtualDisplay=1`: stock Sunshine ignores it; Vibeshine honours it and, having no private display here, refuses with a clean 503. (5) A Desktop session with `clientName`, `virtualDisplay=0` and `scaleFactor` works on both. 23 to 30 s |
@@ -106,17 +106,17 @@ path, OS-level input injection (needs uinput) and Qt auto-reconnect.
     `QT_QPA_PLATFORM=offscreen`. SDL draws to the container's own Xvfb (`SDL_VIDEODRIVER=x11`,
     GL through llvmpipe, so the SDL renderer is chosen) and uses the dummy audio driver.
   - **SDL's `dummy` video driver does not work**: the SDL renderer needs `SDL_GetWindowWMInfo`,
-    which `dummy` does not have, and the Vulkan renderer crashes in it (backlog
-    `qt-plvk-novulkan-crash`). `E2E_QT_SDL_VIDEODRIVER=dummy` reproduces that.
+    which `dummy` does not have, and the Vulkan renderer crashed in it before backlog
+    `qt-plvk-novulkan-crash` (now it fails cleanly). `E2E_QT_SDL_VIDEODRIVER=dummy` shows that.
   - Qt pairs by itself with a fresh identity, so its pairing code is tested too. The settings
     (with the client key) stay in the container and are not written to the artifacts.
   - The stream is stopped with SIGTERM, which moonlight-qt turns into a normal quit.
   - Artifacts: `qt-{version,pair,list,stream,quit}.log`. After a crash the stream is run again
     under gdb and the backtrace goes to `qt-crash-backtrace.log` and the console.
-  - Known moonlight-qt bugs are printed as `xfail` and do not fail the test: the debug
-    heartbeat's "received" counter (`qt-debug-heartbeat-received`) and `moonlight quit` not
-    exiting (`qt-cli-quit-hang`). When one is fixed the line turns into `ok … looks fixed`;
-    make it a hard check then.
+  - Regression checks for bugs this test found: every debug heartbeat must count received
+    frames and say `status: ok` (`qt-debug-heartbeat-received`), and `moonlight quit` must exit
+    by itself within 5 s of the app quitting (`qt-cli-quit-hang`). Builds without those fixes
+    fail these two checks.
 - **Isolation:** each run has a run id. The network is `e2e-<id>` and the containers are labelled
   `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published: the
   client container is on the same network.

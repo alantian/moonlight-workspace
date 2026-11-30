@@ -7,12 +7,11 @@
 # `tools/build-qt.sh` writes for mine/moonlight-qt). It runs in its own container
 # (tools/e2e/qt.Containerfile = the Qt build image + Xvfb) with QT_QPA_PLATFORM=offscreen,
 # SDL video on that container's Xvfb (SDL_VIDEODRIVER=x11) and SDL_AUDIODRIVER=dummy.
-# E2E_QT_SDL_VIDEODRIVER=dummy reproduces the crash noted below (and shows the failure output).
+# E2E_QT_SDL_VIDEODRIVER=dummy shows the failure output (no renderer works on SDL's dummy driver;
+# before backlog qt-plvk-novulkan-crash it was a SIGSEGV in PlVkRenderer::initialize).
 # Logs: $E2E_ART/qt-{version,pair,list,stream,quit}.log (+ qt-crash-backtrace.log after a crash).
-#
-# Known moonlight-qt bugs this test reports as "xfail" instead of failing (docs/backlog.md):
-#   qt-debug-heartbeat-received   heartbeat says "received +0 ... no video from host" on a healthy stream
-#   qt-cli-quit-hang              `moonlight quit <host>` cancels the app but may never exit
+# Regression checks for bugs this test found (docs/backlog.md): qt-debug-heartbeat-received
+# (heartbeat "received +0 ... no video from host"), qt-cli-quit-hang (`quit` never exited).
 
 QT_HOME=/tmp/qt-home
 QT_CONF="$QT_HOME/.config/Moonlight Game Streaming Project/Moonlight.conf"
@@ -26,16 +25,6 @@ qt_exec() {
 
 # qt_tail FILE: the end of a Qt log without the per-port wake-on-LAN noise
 qt_tail() { grep -v 'Sent WoL packet' "$1" 2>/dev/null | tail -"${2:-15}" | cut -c1-300 | sed 's/^/        | /' >&2; }
-
-# qt_xfail BUG DESC CMD...: a check that is expected to fail because of a known product bug.
-qt_xfail() {
-    local bug="$1" desc="$2"; shift 2
-    if "$@" >/dev/null 2>&1; then
-        echo "      ok   $desc (backlog $bug looks fixed: make this a hard check)" >&2
-    else
-        echo "      xfail $desc (known bug, backlog $bug)" >&2
-    fi
-}
 
 # qt_wait_exit PID SECONDS: 0 once the background job PID has ended
 qt_wait_exit() {
@@ -155,8 +144,9 @@ e2e_test() {
     e2e_expect "stream: connection stopped cleanly" grep -q '\[debug\] Connection stopped in' "$log"
     e2e_expect "stream: Qt application quit" grep -q 'Application is quitting' "$log"
     e2e_expect_int "stream: Qt Critical lines in the log" "$(grep -c 'Qt Critical' "$log")" -eq 0
-    qt_xfail qt-debug-heartbeat-received "stream: heartbeat counts received frames / reports status ok" \
-        sh -c "grep '\[debug\] heartbeat t=' '$log' | tail -1 | grep -q 'status: ok'"
+    # every heartbeat interval counted received frames and ended "status: ok" (qt-debug-heartbeat-received)
+    e2e_expect_int "stream: heartbeat intervals without received frames" "$(grep '\[debug\] heartbeat t=' "$log" | grep -c 'received +0 ')" -eq 0
+    e2e_expect_int "stream: heartbeat intervals not reporting status ok" "$(grep '\[debug\] heartbeat t=' "$log" | grep -vc 'status: ok$')" -eq 0
     [ "$E2E_FAILS" -eq 0 ] || qt_tail "$log" 25
 
     # --- quit: the host app is still running (no --quit-after); end it with Qt's quit command --
@@ -168,7 +158,7 @@ e2e_test() {
     e2e_expect "quit: Qt saw the app still running and the host accepted /cancel" grep -q 'Quit response: .*<cancel>1</cancel>' "$log"
     e2e_expect "quit: host reports no running app" test "$(qt_host_currentgame "$E2E_HOST_NAME")" = 0
     gone=1; qt_wait_exit $pid 5 || gone=0
-    qt_xfail qt-cli-quit-hang "quit: moonlight exits by itself after the app quit" test "$gone" -eq 1
+    e2e_expect_int "quit: moonlight exits by itself after the app quit (qt-cli-quit-hang)" "$gone" -eq 1
     if [ "$gone" -eq 0 ]; then qt_term; qt_wait_exit $pid 10 || qt_exec pkill -KILL -x moonlight || true; fi
     wait $pid 2>/dev/null || true
     [ "$E2E_FAILS" -eq 0 ] || qt_tail "$log"
