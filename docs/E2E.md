@@ -38,6 +38,8 @@ machine should work but is untested. The packages are x86_64 only.
 | `qt-headless` | sunshine, vibeshine | The **real moonlight-qt binary** (a `tools/build-qt.sh` container build), headless in its own container. `moonlight pair <host> --pin` (the harness enters the PIN in the host's web API) must save the host with its server certificate; `moonlight list` must show Desktop; `moonlight --debug stream <host> Desktop` (720p60 H.264, software decode) must run for two 5 s debug heartbeats that each decode and render frames, with at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), audio, a chosen renderer and no `Qt Critical` line; after SIGTERM it must leave the stream as requested, stop the connection and exit 0 within 20 s; `moonlight quit <host>` must end the app on the host. **SKIP** when there is no Qt build |
 | `reconnect` | sunshine, vibeshine | A dedicated host is taken off the network for 4 s in the middle of a 13 s stream (`network disconnect` / `connect`). No frames may arrive during the outage, at least 100 must arrive after it, the session must not terminate, and the host must have seen one session only. Recovery happens inside the session (a second IDR is logged) |
 | `reconnect-resume` (slow) | sunshine, vibeshine | The same, but the network stays away. The client must report termination (common-c does after about 10 s, error -1), the host must log `CLIENT DISCONNECTED`, and the app must still be running (`currentgame` ≠ 0). After the network returns, `/resume` must give a stream with at least 100 frames in 5 s. About 25 s |
+| `real-use` | sunshine, vibeshine | A dedicated host with its own apps.json (`Desktop` and `E2E Pattern` = `e2e-xapp`). (1) Launching the app starts the process, and the decoded picture is the app's. (2) After the client quits the app keeps running (`currentgame` ≠ 0, same pid); `/resume` at 960x540@30 sets the decoder up at that size and rate, gives about 120 frames in 4 s, and the picture is right at the new size. (3) `/cancel` ends the process and `currentgame` returns to 0. (4) `virtualDisplay=1`: stock Sunshine ignores it; Vibeshine honours it and, having no private display here, refuses with a clean 503. (5) A Desktop session with `clientName`, `virtualDisplay=0` and `scaleFactor` works on both. 23 to 30 s |
+| `real-use-soak` (slow) | sunshine, vibeshine | A 2 min stream of the test picture: at least 95 % of the frames, no second with fewer than 30 frames or 100 audio packets, no termination, and host / e2e-stream RSS growth below 64 MB / 16 MB between 20 s and the end (0 is measured) |
 | `stock-compat` | sunshine | The client offers H.264, all PyroWave formats, AC3/E-AC3 and a 200 Mbps PyroWave bitrate with an 8 Mbps fallback. Stock Sunshine must still give H.264 (no SCM_MPEG2↔PyroWave mixup) and Opus, and its session bitrate must be the fallback |
 | `pyrowave-negotiation` | vibeshine | The same offer. If PyroWave is advertised, it must be negotiated. Otherwise the test checks a clean H.264 fallback and fallback bitrate, then reports **SKIP** with the host's reason |
 
@@ -46,8 +48,15 @@ node and skips `VK_PHYSICAL_DEVICE_TYPE_CPU` devices (`src/platform/linux/pyrowa
 Mesa lavapipe is rejected on purpose. The positive path needs a GPU passed through: backlog
 `e2e-pyrowave-gpu`.
 
-Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, OS-level input injection, reconnect, real
-app launch/resume, and soak.
+Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, capture timing, the PyroWave positive
+path, OS-level input injection (needs uinput) and Qt auto-reconnect.
+
+**Host behaviour seen by these tests** (not client bugs; Vibeshine 2.23.0, Linux build):
+- Vibeshine logs `Ignoring unknown input packet magic 0x0000000D` once per session. That is the
+  haptics-enable packet every Moonlight client sends. Stock Sunshine ignores it silently.
+- After `/cancel`, Vibeshine does not notice that the app has exited (the killed process stays a
+  zombie), so `/cancel` answers only after its 10 s exit timeout. Stock Sunshine answers in 2 s.
+- Vibeshine's applist has two built-in entries (`Remote Input`, `Remote Monitor`) besides apps.json.
 
 ## How it works
 - **Hosts** (`tools/e2e/host.Containerfile`, `entrypoint.sh`, `hosts.conf`): the official
@@ -59,7 +68,8 @@ app launch/resume, and soak.
     changing, plus pulseaudio with a null sink called `e2e`.
   - It writes a config with `capture=x11`, `encoder=software`, `sw_preset=ultrafast`,
     `audio_sink=e2e`, `system_tray=disabled` and `origin_web_ui_allowed=wan`. Add more lines with
-    `EXTRA_CONF`.
+    `EXTRA_CONF`. `APPS_JSON` replaces the package's apps.json (see `real-use`), and
+    `LOG_LEVEL` sets `min_log_level`.
   - It sets the web credentials (`--creds e2e e2e`).
   - **Why not build from source?** The refs' official recipe is `docker/*.dockerfile` →
     `scripts/linux_build.sh`. It installs CUDA and builds all the third-party submodules (WebRTC,

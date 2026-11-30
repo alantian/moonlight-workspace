@@ -1,6 +1,7 @@
 #!/bin/bash
 # Container entrypoint: Xvfb + null pulse sink + host binary with test config.
-# Env: HOST_BIN (sunshine|vibeshine), E2E_USER/E2E_PASS (web UI creds), RES (WxH), EXTRA_CONF (lines).
+# Env: HOST_BIN (sunshine|vibeshine), E2E_USER/E2E_PASS (web UI creds), RES (WxH), EXTRA_CONF (lines),
+# APPS_JSON (apps.json content), LOG_LEVEL, AUDIO_SINK.
 set -eu
 HOST_BIN=${HOST_BIN:-sunshine}
 RES=${RES:-1280x720}
@@ -14,6 +15,12 @@ pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit -n \
   --load="module-native-protocol-unix" --load="module-null-sink sink_name=e2e" >/tmp/pulse.log 2>&1 || true
 CONF_DIR=$HOME/.config/$HOST_BIN
 mkdir -p "$CONF_DIR"
+# APPS_JSON: the whole apps.json to use instead of the package default (tests that launch a real app)
+if [ -n "${APPS_JSON:-}" ]; then
+  printf '%s\n' "$APPS_JSON" >"$CONF_DIR/e2e-apps.json"
+  EXTRA_CONF="file_apps = $CONF_DIR/e2e-apps.json
+${EXTRA_CONF:-}"
+fi
 cat >"$CONF_DIR/e2e.conf" <<CONF
 capture = x11
 encoder = software
