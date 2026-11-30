@@ -112,3 +112,8 @@ Decided by the owner on 2026-11-30 (being implemented on `feat/owner-settings-*`
 7. **Bitrate overlay line** → add iOS's "Bitrate" overlay line to Qt and Android.
 8. **DualSense haptics default** → **off** on Qt and Android (no exception to "default off").
 9. **Metal renderer HDR (macOS)** → owner checked: not an issue; closed.
+10. **No client-side bitrate cap for stock codecs** (owner, 2026-11-30): every codec's bitrate setting
+    goes up to the same maximum as PyroWave (5–3000 Mbps) on every client, so a user can choose e.g.
+    1000 Mbps for HEVC/AV1. Defaults are unchanged (stock default per resolution/fps; PyroWave ≥ 200);
+    no launch-time clamp of a stock codec. Limits the host reports (e.g. runtime-bitrate `max_bitrate_kbps`)
+    still apply — those are host limits, not client caps. Backlog `bitrate-uncapped`.
