@@ -26,6 +26,13 @@
 #   e2e_expect DESC CMD...               record a check: runs CMD, prints ok/FAIL DESC
 #   e2e_expect_int DESC VALUE OP LIMIT   integer check (OP: -ge -gt -eq -ne -le -lt)
 #   e2e_host_logs NAME                   save container log to $E2E_ART/NAME.log
+#   e2e_host_exec NAME CMD...            run CMD inside a host container (DISPLAY set to the Xvfb screen)
+#   e2e_host_spawn NAME CMD...           same, detached (returns at once; the process keeps running)
+#   e2e_pattern_start NAME / _stop NAME  show / remove the known test picture (colour bars + moving
+#                                        marker, tools/e2e/host/e2e-xapp.c) on the host's screen
+#   e2e_video_check DUMP OUT [opts]      decode an `e2e-stream --dump-video` file with FFmpeg and check it
+#                                        shows that picture (client/e2e_video_check.py); writes
+#                                        $E2E_ART/OUT.json, PNGs to $E2E_ART/OUT-png/ on failure
 #   e2e_host_bitrate LOGFILE             last "Streaming bitrate is N" (bps) in a saved host log
 #   e2e_skip REASON                      mark test skipped (exit 77)
 #   e2e_done                             end of test: exit 1 if any e2e_expect failed, else 0
@@ -71,6 +78,25 @@ e2e_host_start() {
 e2e_host_logs() {
     mkdir -p "$E2E_ART"
     "$E2E_ENGINE" logs "$1" >"$E2E_ART/$1.log" 2>&1 || true
+}
+
+e2e_host_exec() { local n="$1"; shift; "$E2E_ENGINE" exec -e DISPLAY=:99 "$n" "$@"; }
+e2e_host_spawn() { local n="$1"; shift; "$E2E_ENGINE" exec -d -e DISPLAY=:99 "$n" "$@"; }
+
+e2e_pattern_start() {
+    e2e_host_spawn "$1" e2e-xapp || return 1
+    for _ in $(seq 1 30); do
+        e2e_host_exec "$1" pgrep -x e2e-xapp >/dev/null 2>&1 && { sleep 0.3; return 0; }
+        sleep 0.1
+    done
+    return 1
+}
+e2e_pattern_stop() { e2e_host_exec "$1" pkill -x e2e-xapp >/dev/null 2>&1 || true; }
+
+e2e_video_check() {
+    local dump="$1" out="$2"; shift 2
+    "$E2E_ENGINE" exec "$E2E_CLIENT" python3 /opt/e2e-client/e2e_video_check.py "$(_e2e_cpath "$dump")" \
+        --png-dir "$(_e2e_cpath "$E2E_ART/$out-png")" "$@" >"$E2E_ART/$out.json"
 }
 
 e2e_host_stop() {

@@ -83,7 +83,7 @@ ensure_host_image() {  # kind -> writes image ref to $E2E_RUN_DIR/image-<kind>
     line="$(grep "^$kind|" "$E2E_DIR/hosts.conf")" || die "unknown host kind: $kind"
     repo="$(echo "$line" | cut -d'|' -f2)"; tag="$(echo "$line" | cut -d'|' -f3)"
     asset="$(echo "$line" | cut -d'|' -f4)"; sum="$(echo "$line" | cut -d'|' -f5)"
-    img="localhost/e2e-host-$kind:$tag-$(inputs_hash "$E2E_DIR/host.Containerfile" "$E2E_DIR/entrypoint.sh")"
+    img="localhost/e2e-host-$kind:$tag-$(inputs_hash "$E2E_DIR/host.Containerfile" "$E2E_DIR/entrypoint.sh" "$E2E_DIR"/host/*)"
     if [ $REBUILD -eq 1 ] || ! image_exists "$img"; then
         pkgdir="$WS_ROOT/build/e2e/pkgs"; mkdir -p "$pkgdir"
         if [ ! -f "$pkgdir/$asset" ] || [ "$(sha256_of "$pkgdir/$asset")" != "$sum" ]; then
@@ -93,7 +93,7 @@ ensure_host_image() {  # kind -> writes image ref to $E2E_RUN_DIR/image-<kind>
             mv "$pkgdir/$asset.part" "$pkgdir/$asset"
         fi
         ctx="$(mktempdir e2e-ctx)"
-        cp "$pkgdir/$asset" "$E2E_DIR/entrypoint.sh" "$ctx/"
+        cp "$pkgdir/$asset" "$E2E_DIR/entrypoint.sh" "$E2E_DIR"/host/* "$ctx/"
         say "building $img"
         local t; t=$(date +%s)
         "$E2E_ENGINE" build -q -t "$img" --build-arg "PKG=$asset" -f "$E2E_DIR/host.Containerfile" "$ctx" \
@@ -106,7 +106,7 @@ ensure_host_image() {  # kind -> writes image ref to $E2E_RUN_DIR/image-<kind>
 
 ensure_client_image() {
     local c="$E2E_DIR/client" img
-    img="localhost/e2e-client:$(inputs_hash "$E2E_DIR/client.Containerfile" "$c/e2e_client.py" "$c/e2e-stream.c" "$c/CMakeLists.txt")"
+    img="localhost/e2e-client:$(inputs_hash "$E2E_DIR/client.Containerfile" "$c"/*)"
     if [ $REBUILD -eq 1 ] || ! image_exists "$img"; then
         say "building $img"
         "$E2E_ENGINE" build -q -t "$img" -f "$E2E_DIR/client.Containerfile" "$c" \

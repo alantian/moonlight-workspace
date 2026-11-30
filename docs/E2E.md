@@ -33,6 +33,7 @@ machine should work but is untested. The packages are x86_64 only.
 | test | hosts | checks |
 |---|---|---|
 | `smoke-h264` | sunshine, vibeshine | 10 s H.264 session at 1280x720@60: at least 200 video frames (about 600 arrive), at least 100 Opus packets, an IDR, negotiated format 0x1, decoder set up at 1280x720, no early termination |
+| `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
 | `stock-compat` | sunshine | The client offers H.264, all PyroWave formats, AC3/E-AC3 and a 200 Mbps PyroWave bitrate with an 8 Mbps fallback. Stock Sunshine must still give H.264 (no SCM_MPEG2↔PyroWave mixup) and Opus, and its session bitrate must be the fallback |
 | `pyrowave-negotiation` | vibeshine | The same offer. If PyroWave is advertised, it must be negotiated. Otherwise the test checks a clean H.264 fallback and fallback bitrate, then reports **SKIP** with the host's reason |
 
@@ -41,7 +42,7 @@ node and skips `VK_PHYSICAL_DEVICE_TYPE_CPU` devices (`src/platform/linux/pyrowa
 Mesa lavapipe is rejected on purpose. The positive path needs a GPU passed through: backlog
 `e2e-pyrowave-gpu`.
 
-Not covered yet (backlog rows `e2e-*`): picture content, HEVC/AV1, Dolby, input, reconnect, the
+Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, input, reconnect, the
 real Qt client, real app launch/resume, soak, and CI.
 
 ## How it works
@@ -63,6 +64,10 @@ real Qt client, real app launch/resume, soak, and CI.
     worth it for unreleased host commits, for example a Vibeshine canary (`e2e-capture-timing`).
   - Pinned versions: Sunshine `v2026.914.233613`, Vibeshine `2.23.0` (nightly). To bump one, edit
     `hosts.conf` (tag, asset, sha256) and re-run. The image tag changes, so it rebuilds.
+  - `e2e-xapp` (`tools/e2e/host/e2e-xapp.c`, built in a first image stage) is a tiny X client. It
+    covers the screen with the test picture: 8 colour bars on the top 3/4 and a white marker
+    moving along a black strip below. It is not started by default: a test shows it with
+    `e2e_pattern_start`.
 - **Client** (`tools/e2e/client/`, image `client.Containerfile`):
   - `e2e_client.py` is a Python port of moonlight-qt's NvHTTP. It does serverinfo, the full PIN
     pairing handshake (SHA-256 gen 7+) and applist, then launch/resume with rikey and cancel.
@@ -74,6 +79,9 @@ real Qt client, real app launch/resume, soak, and CI.
     from the read-only mounted `--commonc` checkout. Fork-only fields such as
     `pyrowaveFallbackBitrate` and `supportedAudioCodecs` are detected from `Limelight.h`, so an
     upstream checkout builds too.
+  - `e2e_video_check.py` decodes a `--dump-video` file with FFmpeg (software) and checks that it
+    shows the `e2e-xapp` picture: bar colours, marker visible, marker moving forward at the right
+    speed. It prints JSON with a `checks` map and writes PNGs when a check fails.
 - **Isolation:** each run has a run id. The network is `e2e-<id>` and the containers are labelled
   `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published: the
   client container is on the same network.
@@ -113,6 +121,11 @@ e2e_test() {
   - `e2e_host_stop NAME`.
   - `e2e_host_logs NAME`, which saves to `$E2E_ART/NAME.log`.
   - `e2e_host_bitrate LOG`.
+  - `e2e_host_exec NAME CMD…` and `e2e_host_spawn NAME CMD…` (detached): run a command in a host
+    container with `DISPLAY` set to the Xvfb screen.
+  - `e2e_pattern_start NAME` and `e2e_pattern_stop NAME`: show and remove the test picture.
+  - `e2e_video_check DUMP OUT [--fps N --tolerance N --codec h264]`: check a video dump against
+    the test picture. Writes `$E2E_ART/OUT.json`; PNGs go to `$E2E_ART/OUT-png/` on failure.
   - `e2e_json FILE EXPR`: a Python expression over `d`, run in the client container, so the host
     machine needs no Python.
   - `e2e_expect`, `e2e_expect_int`.
