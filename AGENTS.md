@@ -185,6 +185,11 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   gate must fail on the build command's own exit status, never just "the artifact exists" (a stale
   binary from an earlier build passed `build-qt.sh` until fixed), and must not reuse a build dir
   across different source checkouts.
+- Parallel agents share the workspace checkout and `tools/ws-commit.sh` commits whole files (bitten
+  2026-11-30: half-written rows went out under another agent's commit). Edit a shared doc
+  (`docs/backlog.md`, `PARITY.md`, `glossary.md`, `STATUS.md`, `E2E.md`) and commit it **in the same
+  shell command** (`git pull --rebase --autostash && <edit> && tools/ws-commit.sh "<msg>" <file>`); never
+  leave such an edit uncommitted across tool calls or with placeholders in it.
 - Never `git commit -a` (or `git add -A`) in a `mine/*` worktree after a merge or branch switch
   without `git submodule update` first: it stages the stale submodule checkout and silently reverts
   the moonlight-common-c / moonlight-pyrowave pointers (bitten 2026-11-30). Stage paths explicitly.
