@@ -187,9 +187,9 @@ dropped or rewritten upstream in Nonary. All other regression checks and all 7 c
 > **Update (882dea7):** the 3 obsolete `input_motion` checks were replaced by wrap-around checks
 > (mod 4 for GFE, mod 16 for Sunshine-family hosts); `run-regressions.sh` is now fully green.
 
-## Last-reviewed shas (catch-up triage 2026-11-29)
+## Last-reviewed shas (catch-up triage 2026-11-30)
 
-All tracked common-c forks are unchanged since the survey (origin branch tip = recorded head):
+All tracked common-c forks are unchanged since the 2026-11-29 pass (origin branch tip = recorded head, re-checked 2026-11-30):
 Nonary master `f0de13cb` (2026-11-29: take `f0de13c` fresher capture-clock bound → `cc-capture-clock-bound`); ClassicOldSong master `c999436`; jlobue10 pyrowave `45bc817`; karsyboy master `3264a53`;
 qiin2333 mic `45c997f`; MoonCastDev mooncast-android `f71557e`; andygrundman andyg.xbox-oct-2026 `8d665ce`.
 (Several local clones have a different checked-out HEAD, e.g. upstream commits; compare against `origin/<branch>`.)

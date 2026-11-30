@@ -156,16 +156,16 @@ Licence: every fork below is GPL-3.0, the same as upstream. PyroWave itself is M
 5. **Artemis and Artemide: vendor low-latency decoder flags** (`c5f203b6`, `431ffebf`, `bb54ded9`, `56d5de76`) and the AAudio renderer (`cfea5985`).
 6. **Moonlight V+: HDR10+/Dolby Vision routing** (`1e4149c5`, `202c7338`) and the perf HUD. The mic and clipboard are worth porting only if Vibeshine's protocol matches Foundation Sunshine's (unverified).
 
-## Last-reviewed shas (catch-up triage 2026-11-29)
+## Last-reviewed shas (catch-up triage 2026-11-30)
 
-The survey above did not record branch tips; these are the tips reviewed in this pass (next triage starts here).
+Tips reviewed in this pass (next triage starts here). Previous pass: 2026-11-29.
 
-| Fork | Branch | Last-reviewed | New since survey (what matters) |
+| Fork | Branch | Last-reviewed | New since previous pass (what matters) |
 |---|---|---|---|
-| MoreOrLessSoftware (Moonlight X) | mlsoft-x | `74f0d6d6` | 24 commits 2026-11-22..28. **`d99d9e1f` send controller rumble only when the 8-bit amplitudes change (+30 s refresh)** — avoids a system_server restart on some Android 14 builds; small, upstream-based, cherry-pickable. `423694dd` host player LEDs via 0x5504 — collides with Vibeshine's 0x5504 Steam haptic, do not port. `357fb2fd` refresh-multiple warning depends on MLX's DisplayRefreshMeter. The rest is UI (compact layout, editable resolution/fps lists, overrides, Quick Launch). |
-| DELOS-STREAM (Delos) | main | `a967a0ee` | 2026-11-29 triage: take `0f768dc3`+`a967a0ee` (controller rumble intensity + Haptic rumble feel) → `and-rumble-intensity`. The rest (design system, PS Remote Play tabs/swipes, coverage) not needed. Earlier: `3357805c` DualSense haptics (done via and-dualsense-haptics). |
-| qiin2333 (V+) | master | `be9d9b05` | #927/#928 perf-HUD fixes (V+ HUD), #931 i18n, #932/#933 special-keys panel (matrix view, QR share) — optional idea `and-special-keys-panel` (not Vibeshine-related). |
-| derflacco (Artemide) | Artemide_Experimental_Async | `bfdadbb8` | none since survey (2026-11-26 batch already covered). |
+| MoreOrLessSoftware (Moonlight X) | mlsoft-x | `133ea8d9` | 2026-11-30: 8 commits after `74f0d6d6`, all MLX home-screen UI (overrides above Quick Launch, jitter-buffer override, struck-through app-card settings, "Run with" menu item, grid swap, 1000 Mbps PyroWave slider — covered by our bitrate-uncapped, `f02c70dd` fps-vs-refresh warning). Nothing to port. Earlier: `d99d9e1f` → and-rumble-dedupe (done); `423694dd` 0x5504 player LEDs collide with Vibeshine, do not port. |
+| DELOS-STREAM (Delos) | main | `6fff34a9` | 2026-11-30: 55 commits after `a967a0ee`. Take as ideas: **`7367a765`+`44b98b30`** Haptic rumble feel synthesized on a wired DualSense's voice coils (80/160 Hz), one owner, motor stop on hand-over → `and-dualsense-voicecoil-rumble` (Port: Kotlin + own USB driver; our and-dualsense-haptics-pcm already closes/reopens the track on unplug, A8). **`2edc3f39`+`ea6f8010`** Joy-Con pair rumble (stronger of low/high on both halves; joycond-merged 057e:2008) → `and-joycon-combined-rumble` (the 0x2008 case is upstream behaviour). Not taken: `c5dbbf87` rumble intensity capped to 100 % (Delos owner choice; our cross-client spec keeps 0–200 %), per-app settings (`b37170fd`, parked per-app-stream-settings), settings/stream-menu regroup, interface haptics, TV-remote keys for Delos's shell (`388e1036`, `a7849b38`, `6fff34a9`), PS Remote Play, l10n, Discord bot / coverage tooling. |
+| qiin2333 (V+) | master | `a044d085` | 2026-11-30: #934 Start-hold wheel interaction (V+ own UI) — skip. Earlier: special-keys panel idea `and-special-keys-panel`. |
+| derflacco (Artemide) | Artemide_Experimental_Async | `bfdadbb8` | none |
 | ClassicOldSong (Artemis) | moonlight-noir | `c5cf27f4` | none |
 | joemossjr16 | pyrowave | `387d3a5c` | none |
 | Koloses (Aurora) | master | `4c8d1aff` | none |
@@ -173,4 +173,4 @@ The survey above did not record branch tips; these are the tips reviewed in this
 | Axixi2233 | master | `feb975a3` | none |
 | jlobue10 | moonlight-noir | `7cdbe465` | none (already ported, see backlog and-steam-controller) |
 
-GitHub re-scan (forks of moonlight-stream/moonlight-android pushed after 2026-11-22; `gh search repos` pyrowave/vibepollo): nothing newly important. Seen: `daniel-zn/artemis-android-tv` (15 ahead, TV card UI), `chent1030` (23 ahead, CN multi-screen signage), `qingyechan` (15 ahead, quick bar/clipboard paste, Sunshine 409 pairing recovery), `tonocarvacho` (9 ahead, pinch zoom + hotkey editor), `captantan` (touchpad rotation), `waw1w1` "Moonlight Glass", `Xu-Perry/sidelantern-android`, `ineedmypills/Vibemis` (Rust core, not portable). None added to repos.tsv.
+GitHub re-scan 2026-11-30 (forks of moonlight-stream/moonlight-android pushed after 2026-11-27; `gh search repos` pyrowave/vibeshine updated after 2026-11-27): nothing newly important. Seen: `dknz22/moonlight-android-foghub` (14 ahead, rental-cloud branding), `predmore/foldcade-moonlight` (11 ahead, dual-screen foldable trackpad), `chenjunhuayu` (11 ahead, CI/keystore), `Soleil-des-chats/moonlight-vr` (3 ahead). Outside the network: `RamazanKara/nightjar` (246 stars, Rust+Android/desktop client for its own Rubylight host, not a Moonlight fork — own protocol ecosystem; not added). Earlier scan (2026-11-29): `daniel-zn/artemis-android-tv`, `chent1030`, `qingyechan` (Sunshine 409 pairing recovery), `tonocarvacho`, `captantan`, `waw1w1`, `Xu-Perry/sidelantern-android`, `ineedmypills/Vibemis`. None added to repos.tsv.

@@ -235,7 +235,7 @@ Nothing was cloned for this survey (read-only `gh api`); only `ref-repos/forks/a
 8. **andygrundman Metal renderer + pacing + 4:4:4**, then spatial audio / float32 Opus.
 9. **Auto-reconnect / in-stream quality change** (kiyor `f6bf0330`, `c0b845be`); stream menu from Penumbra `d767f3d5`.
 
-## Last-reviewed shas (survey 2026-11-29)
+## Last-reviewed shas (survey 2026-11-29, re-checked 2026-11-30)
 
 Next triage starts from these.
 
@@ -256,7 +256,8 @@ Next triage starts from these.
 | craigmdennis/moonlight-tvos | master | `e25b30d1` |
 | ottogiron | otto | `14280664` |
 | jonahnm | master | `90143f91` |
-| DELOS-STREAM/DELOS-apple | main | `fef1adeb` |
+| DELOS-STREAM/DELOS-apple | main | `136967f5` |
 | upstream open PRs | — | newest seen #739 (2026-11-19) |
 
+- 2026-11-30 triage: all tracked iOS forks unchanged except DELOS-STREAM/DELOS-apple (47 commits, Swift rewrite: mirrors Delos Android — rumble intensity/Haptic feel `66c97a56` (already done as ios-rumble-intensity), Joy-Con pair rumble `9a7799ff`, audio-engine stall rebuild + media-services-reset recovery `a9b4a13d` (AVAudioEngine-specific, not our AudioQueue path), PS Remote Play, per-app settings, UI regroup). Nothing to port; the Joy-Con idea is tracked for Android (`and-joycon-combined-rumble`). The-Fried-Fish/VoidLink is gone (404).
 - 2026-11-30: JKGiova/moonlight-tvos-pyrowave read at main `8167259`; ported files as of `beb3820` (Apple5 portable decoder, MIT) into ios vibe c7e335a. Upstreamable note for JKGiova: their 10-bit pack `round(v*1023)<<6` is off by one LSB for codes ≥ ~512 when the host sends P010-style (code<<6) values; we write the decoder's R16 values unchanged.
