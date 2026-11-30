@@ -25,7 +25,7 @@ machine should work but is untested. The packages are x86_64 only.
 - Cold run: 107 s. That includes 59 s to download the pinned packages and build the host and
   client images. The archlinux base image was already pulled.
 - Warm run (images cached): about 50 s for the 4 test×host pairs.
-- Per test: smoke-h264 takes about 12 s. Each host takes about 2 s to start and pair.
+- Per test: smoke-h264 takes about 12 s, qt-headless about 23 s. Each host takes about 2 s to start and pair.
 - Building common-c and e2e-stream takes about 5 s per run.
 - Several runs can go at once. Each run uses its own network and its own container names.
 
@@ -35,6 +35,7 @@ machine should work but is untested. The packages are x86_64 only.
 | `smoke-h264` | sunshine, vibeshine | 10 s H.264 session at 1280x720@60: at least 200 video frames (about 600 arrive), at least 100 Opus packets, an IDR, negotiated format 0x1, decoder set up at 1280x720, no early termination |
 | `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
 | `input-roundtrip` | sunshine, vibeshine | A dedicated host with `min_log_level = verbose`. The client sends key A, Shift+Z, a relative and an absolute mouse move, left and right button, vertical and horizontal scroll, UTF-8 text, and a controller arrival plus one state packet through common-c (`e2e-stream --input`). Each must show up in the host's input log with the same values. This proves the path client → common-c → encrypted control stream → host decode. It does **not** prove injection into the OS: both hosts need `/dev/uinput` for that (there is no XTest fallback), and the containers have none on purpose |
+| `qt-headless` | sunshine, vibeshine | The **real moonlight-qt binary** (a `tools/build-qt.sh` container build), headless in its own container. `moonlight pair <host> --pin` (the harness enters the PIN in the host's web API) must save the host with its server certificate; `moonlight list` must show Desktop; `moonlight --debug stream <host> Desktop` (720p60 H.264, software decode) must run for two 5 s debug heartbeats that each decode and render frames, with at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), audio, a chosen renderer and no `Qt Critical` line; after SIGTERM it must leave the stream as requested, stop the connection and exit 0 within 20 s; `moonlight quit <host>` must end the app on the host. **SKIP** when there is no Qt build |
 | `stock-compat` | sunshine | The client offers H.264, all PyroWave formats, AC3/E-AC3 and a 200 Mbps PyroWave bitrate with an 8 Mbps fallback. Stock Sunshine must still give H.264 (no SCM_MPEG2↔PyroWave mixup) and Opus, and its session bitrate must be the fallback |
 | `pyrowave-negotiation` | vibeshine | The same offer. If PyroWave is advertised, it must be negotiated. Otherwise the test checks a clean H.264 fallback and fallback bitrate, then reports **SKIP** with the host's reason |
 
@@ -43,8 +44,8 @@ node and skips `VK_PHYSICAL_DEVICE_TYPE_CPU` devices (`src/platform/linux/pyrowa
 Mesa lavapipe is rejected on purpose. The positive path needs a GPU passed through: backlog
 `e2e-pyrowave-gpu`.
 
-Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, OS-level input injection, reconnect, the
-real Qt client, real app launch/resume, soak, and CI.
+Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, OS-level input injection, reconnect, real
+app launch/resume, soak, and CI.
 
 ## How it works
 - **Hosts** (`tools/e2e/host.Containerfile`, `entrypoint.sh`, `hosts.conf`): the official
@@ -83,6 +84,27 @@ real Qt client, real app launch/resume, soak, and CI.
   - `e2e_video_check.py` decodes a `--dump-video` file with FFmpeg (software) and checks that it
     shows the `e2e-xapp` picture: bar colours, marker visible, marker moving forward at the right
     speed. It prints JSON with a `checks` map and writes PNGs when a check fails.
+- **Qt client** (`tests/qt-headless.sh`, image `qt.Containerfile`): the first test that runs the Qt
+  session code (ComputerManager, NvHTTP, pairing, Session, the FFmpeg decoder and a renderer).
+  - It tests the build in `E2E_QT_BUILD` (default `build/qt-moonlight-qt`, the output of
+    `tools/build-qt.sh` for `mine/moonlight-qt`). For a branch:
+    `tools/build-qt.sh worktrees/<wt>` then `E2E_QT_BUILD=build/qt-<wt> tools/e2e/run.sh --test qt-headless`.
+    Without a container-mode build (or the `moonlight-qt-build` image) the test reports SKIP.
+  - The binary runs in the image it was built in, plus Xvfb and gdb. Qt uses
+    `QT_QPA_PLATFORM=offscreen`. SDL draws to the container's own Xvfb (`SDL_VIDEODRIVER=x11`,
+    GL through llvmpipe, so the SDL renderer is chosen) and uses the dummy audio driver.
+  - **SDL's `dummy` video driver does not work**: the SDL renderer needs `SDL_GetWindowWMInfo`,
+    which `dummy` does not have, and the Vulkan renderer crashes in it (backlog
+    `qt-plvk-novulkan-crash`). `E2E_QT_SDL_VIDEODRIVER=dummy` reproduces that.
+  - Qt pairs by itself with a fresh identity, so its pairing code is tested too. The settings
+    (with the client key) stay in the container and are not written to the artifacts.
+  - The stream is stopped with SIGTERM, which moonlight-qt turns into a normal quit.
+  - Artifacts: `qt-{version,pair,list,stream,quit}.log`. After a crash the stream is run again
+    under gdb and the backtrace goes to `qt-crash-backtrace.log` and the console.
+  - Known moonlight-qt bugs are printed as `xfail` and do not fail the test: the debug
+    heartbeat's "received" counter (`qt-debug-heartbeat-received`) and `moonlight quit` not
+    exiting (`qt-cli-quit-hang`). When one is fixed the line turns into `ok … looks fixed`;
+    make it a hard check then.
 - **Isolation:** each run has a run id. The network is `e2e-<id>` and the containers are labelled
   `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published: the
   client container is on the same network.
