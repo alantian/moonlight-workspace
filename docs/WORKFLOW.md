@@ -48,6 +48,8 @@ tools/claim.sh <id> --token <tok>        # re-run: no-op success while that clai
 tools/merge-feature.sh <qt|android|common-c> feat/<id> <backlog-id> "msg"   # merge reviewed branch, build, push
 tools/e2e/run.sh [--commonc <common-c checkout>]   # e2e stream tests vs containerized Sunshine + Vibeshine (docs/E2E.md)
 tools/merge-feature.sh ...               # runs the e2e suite after the build by default (common-c/qt/android; E2E=0 skips)
+tools/merge-feature.sh qt ...            # also builds Windows x64 (MSVC under Wine, tools/build-qt-windows.sh) after the Linux build;
+                                         #   FAILED blocks, SKIP (no podman / not Linux x86_64 / versions.env pins stale) doesn't; WIN=0 skips (say why)
 ```
 
 ## Re-run safety

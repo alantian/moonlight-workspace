@@ -17,6 +17,12 @@
 # APK via android-headless, which other merges skip); a failing E2E run blocks the push
 # like a failed build. E2E=0 skips it (say why in the report). Off by default when
 # MERGE_BUILD_CMD is set (tool tests / custom checks) unless E2E=1.
+# WIN (default ON for qt, owner 2026-12-01): after the green Linux build (before E2E), also build
+# Windows x64 with MSVC under Wine (tools/build-qt-windows.sh, persistent build dir
+# build/qt-win-moonlight-qt, so successive merges are incremental). FAILED blocks the push like a
+# failed build; SKIP (no podman, not Linux x86_64, pins in tools/winbuild/versions.env out of date)
+# is printed but does not block. WIN=0 skips it (say why in the report). Off by default when
+# MERGE_BUILD_CMD is set unless WIN=1.
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 ROOT="$WS_ROOT"
@@ -95,6 +101,26 @@ else
   exit 1
 fi
 
+win_gate() {  # Windows x64 build of the merged qt tree; 1 only on a real failure
+  local win_default=1 verdict t0
+  [[ -n "${MERGE_BUILD_CMD:-}" ]] && win_default=0
+  if [[ "${WIN:-$win_default}" != 1 ]]; then
+    [[ "${WIN:-}" == 0 ]] && echo ">> WIN=0: Windows (MSVC/Wine) build skipped"
+    return 0
+  fi
+  echo ">> windows: tools/build-qt-windows.sh $REPO"
+  t0=$(date +%s)
+  echo "== windows build (tools/build-qt-windows.sh) ==" >> "$LOG"
+  "$WS_TOOLS/build-qt-windows.sh" "$ROOT/$REPO" >> "$LOG" 2>&1
+  verdict="$(grep "RESULT :" "$LOG" | tail -1)"
+  case "$verdict" in
+    *"RESULT : OK"*) echo ">> windows: OK ($(( $(date +%s) - t0 ))s)" ;;
+    *"RESULT : SKIP"*) grep '^!! ' "$LOG" | tail -2
+                       echo ">> windows: NOT BUILT — ${verdict#*RESULT : } (does not block the merge)" ;;
+    *) tail -12 "$LOG"; echo "!! Windows (MSVC/Wine) build failed"; return 1 ;;
+  esac
+}
+
 build() {  # -> 0 if green; log path in $LOG
   g submodule update -q --init --recursive
   LOG=$(mktemp "${TMPDIR:-/tmp}/merge-feature.XXXXXX")
@@ -109,6 +135,7 @@ build() {  # -> 0 if green; log path in $LOG
   tail -3 "$LOG"
   # only the last verdict counts (a gate may run several steps, each printing RESULT)
   [[ "$(grep "RESULT :" "$LOG" | tail -1)" == *"RESULT : OK"* ]] || return 1
+  if [[ "$1" == qt ]]; then win_gate || return 1; fi
   local e2e_default=1
   [[ -n "${MERGE_BUILD_CMD:-}" ]] && e2e_default=0
   [[ "${E2E:-$e2e_default}" == 1 ]] || { [[ "${E2E:-}" == 0 ]] && echo ">> E2E=0: end-to-end tests skipped"; return 0; }

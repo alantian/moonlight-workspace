@@ -12,7 +12,10 @@
 #        BUILD_DIR (default build/qt-win-<checkout-name>), KEEP_SUBMODULES=1, LTCG=1 (CI's
 #        /GL + /LTCG; off by default: slow and not needed for a compile check)
 # Output: <BUILD_DIR>/app/<config>/Moonlight.exe (not deployed: no windeployqt/MSI/zip).
-# Prints "RESULT : OK" only if qmake+jom exited 0 and Moonlight.exe was linked by this run.
+# Prints "RESULT : OK" only if qmake+jom exited 0 and Moonlight.exe was linked by this run;
+# "RESULT : SKIP (<why>)" (exit 0) without podman, off Linux x86_64, or when the checkout's CI Qt
+# version / setup-deps.ps1 tag no longer match versions.env. Part of the qt merge gate
+# (tools/merge-feature.sh, WIN=0 opts out).
 # Re-run safe: the build dir is persistent per checkout+config, so re-runs are incremental.
 set -euo pipefail
 
@@ -44,7 +47,8 @@ ci_qt="$(awk '/os: windows/ {m=1; next} m && /qt_version:/ {print $2; exit}' \
 # shellcheck disable=SC2016  # literal $Tag in the PowerShell source
 deps_tag="$(sed -nE 's/^\$Tag[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$SRC/setup-deps.ps1" | head -1)"
 if [[ -n "$ci_qt" && "$ci_qt" != "$(pin QT_VERSION)" ]]; then
-    die "the checkout's Windows CI uses Qt $ci_qt but tools/winbuild/versions.env pins $(pin QT_VERSION): update QT_VERSION there"
+    echo "!! the checkout's Windows CI uses Qt $ci_qt but the image pins $(pin QT_VERSION): update QT_VERSION in tools/winbuild/versions.env"
+    echo "RESULT : SKIP (pins mismatch: Qt $ci_qt vs $(pin QT_VERSION); update tools/winbuild/versions.env)"; exit 0
 fi
 ci_aqt="$(sed -nE "s/^[[:space:]]*aqtsource:[[:space:]]*['\"]?([^'\"]+)['\"]?.*/\1/p" \
     "$SRC/.github/workflows/build-win-mac.yml" 2>/dev/null | head -1)"
@@ -52,7 +56,8 @@ if [[ -n "$ci_aqt" && "$ci_aqt" != "$(pin AQT_SOURCE)" ]]; then
     echo ">> note: the checkout's CI installs aqtinstall from $ci_aqt; the image uses $(pin AQT_SOURCE)"
 fi
 if [[ -n "$deps_tag" && "$deps_tag" != "$(pin DEPS_TAG)" ]]; then
-    die "setup-deps.ps1 uses deps $deps_tag but versions.env pins $(pin DEPS_TAG): update DEPS_TAG and DEPS_SHA256 (sha256 of moonlight-qt-deps/releases/download/$deps_tag/windows-x64.zip)"
+    echo "!! setup-deps.ps1 uses deps $deps_tag but the image pins $(pin DEPS_TAG): update DEPS_TAG and DEPS_SHA256 in tools/winbuild/versions.env (sha256 of moonlight-stream/moonlight-qt-deps/releases/download/$deps_tag/windows-x64.zip)"
+    echo "RESULT : SKIP (pins mismatch: deps $deps_tag vs $(pin DEPS_TAG); update tools/winbuild/versions.env)"; exit 0
 fi
 
 # --- image: build once per set of inputs, otherwise reuse ---------------------------------

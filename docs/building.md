@@ -67,7 +67,15 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 on a Linux x86_64 host with the real MSVC toolchain running under Wine, entirely inside a
 local rootless podman image (`tools/winbuild/Containerfile`); prints `RESULT : SKIP` without
 podman. Output: `build/qt-win-<basename>/app/release/Moonlight.exe` (compile + link check
-only: no windeployqt / MSI / portable zip). Not part of the merge gate.
+only: no windeployqt / MSI / portable zip).
+
+**Merge gate (qt, default on):** `tools/merge-feature.sh qt …` runs it on the merged
+`mine/moonlight-qt` after the green Linux build and before E2E, with the persistent build dir
+`build/qt-win-moonlight-qt` (successive merges are incremental, ~10 s–2 min). `RESULT : FAILED`
+blocks the push; `RESULT : SKIP (<why>)` — no podman, not Linux x86_64, or the checkout's CI Qt
+version / `setup-deps.ps1` tag no longer matching `tools/winbuild/versions.env` (then update the
+pins + hash there) — is printed and does not block. `WIN=0` opts out (say why in the report); off
+when `MERGE_BUILD_CMD` is set unless `WIN=1`. The first run on a devbox also builds the image.
 
 **Licence:** building the image downloads Microsoft Visual Studio Build Tools and the Windows
 SDK (msvc-wine's `vsdownload.py --accept-license`), so using this tool means accepting

@@ -40,7 +40,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `tools/claim.sh`, `tools/ws-commit.sh` | claim/release a backlog item (creates/deletes `feat/<id>` on origin) / commit+push workspace paths safely | yes |
 | `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
 | `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
-| `tools/build-qt-windows.sh` | optional local Windows x64 Qt build: real MSVC under Wine in a podman image (`tools/winbuild/`; implies accepting Microsoft's Build Tools licence) | yes |
+| `tools/build-qt-windows.sh` | local Windows x64 Qt build: real MSVC under Wine in a podman image (`tools/winbuild/`; implies accepting Microsoft's Build Tools licence); part of the qt merge gate | yes |
 | `tools/devbox.sh` | `status` (session start: pull + report) / `handoff` (session end: verify all pushed) | yes |
 | `tools/pyrowave-pin-check.sh` | PyroWave pin/drift check: shared codec pin vs Vibeshine, common-c allowlist, client submodules on moonlight-pyrowave vibe (docs/WORKFLOW.md "PyroWave sync") | yes |
 | `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |
@@ -211,6 +211,9 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - Protocol / common-c / connection-code changes: run `tools/e2e/run.sh --commonc <branch's common-c>`
   (docs/E2E.md) before merge (`tools/merge-feature.sh` now runs it by default for common-c/qt/android merges; `E2E=0` skips, say why); add a test under
   `tools/e2e/tests/` when a feature is testable against a software-encoding host.
+- Qt merge gate also builds Windows x64 (`tools/build-qt-windows.sh`, MSVC under Wine; docs/building.md): a
+  failure blocks the push, a SKIP (no podman / not Linux x86_64 / stale `tools/winbuild/versions.env` pins —
+  update them) doesn't; `WIN=0` opts out (say why).
 - Android gate before pushing: `tools/build-android.sh <worktree> build` (the merge gate runs
   `build`, which includes lint — the default `assembleNonRootDebug` misses lint NewApi errors).
 - This repo is meant to be publishable: never commit personal debug artifacts (owner logs,
