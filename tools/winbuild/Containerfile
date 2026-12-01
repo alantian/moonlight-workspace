@@ -1,0 +1,91 @@
+# Windows x64 build environment for moonlight-qt: the real MSVC toolchain + Windows SDK
+# (fetched by mstorsjo/msvc-wine), the official Qt MSVC binaries (aqtinstall) and the
+# moonlight-qt-deps prebuilt libraries, all run under Wine. Used by tools/build-qt-windows.sh,
+# which tags the image with a hash of this file + versions.env + aqt-requirements.txt and
+# reuses it (no rebuild) while that tag exists.
+#
+# Building this image downloads Microsoft Visual Studio Build Tools and the Windows SDK and
+# passes --accept-license to msvc-wine's vsdownload.py: building it means accepting
+# Microsoft's licence (https://go.microsoft.com/fwlink/?LinkId=2086102). The image is local
+# only and must not be pushed to a registry (the toolchain isn't redistributable).
+#
+# Every source, version and hash is pinned in versions.env (passed as --build-arg by the
+# tool) and aqt-requirements.txt; the base image is pinned by digest below.
+#
+# Layers are ordered by how rarely they change: Wine -> MSVC/SDK -> Qt -> jom -> deps, so a
+# Qt or deps bump does not re-download MSVC.
+FROM docker.io/library/ubuntu:24.04@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a
+
+ENV DEBIAN_FRONTEND=noninteractive WINEDEBUG=-all WINEARCH=win64
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends wine64 python3 python3-venv msitools \
+        ca-certificates winbind git curl unzip && \
+    apt-get clean -y && rm -rf /var/lib/apt/lists/*
+# Ubuntu's wine64 package (without the "wine" wrapper package) keeps its binaries here.
+ENV PATH=/usr/lib/wine:$PATH
+# Initialise the Wine prefix (root's; the build runs as container root, which rootless
+# podman maps to the invoking user). Wait for wineserver so the prefix isn't corrupted.
+RUN wine64 wineboot --init && while pgrep wineserver >/dev/null; do sleep 1; done
+
+# --- MSVC Build Tools + Windows SDK (x64 target only) ---------------------------------
+ARG MSVC_WINE_COMMIT
+ARG MSVC_MAJOR
+ARG MSVC_VERSION
+ARG SDK_VERSION
+RUN test -n "$MSVC_WINE_COMMIT" && \
+    git init -q /opt/msvc-wine && cd /opt/msvc-wine && \
+    git fetch -q --depth 1 https://github.com/mstorsjo/msvc-wine.git "$MSVC_WINE_COMMIT" && \
+    git checkout -q FETCH_HEAD && \
+    PYTHONUNBUFFERED=1 ./vsdownload.py --accept-license --dest /opt/msvc \
+        --major "$MSVC_MAJOR" --msvc-version "$MSVC_VERSION" --sdk-version "$SDK_VERSION" \
+        --architecture x64 --with-asan no --with-atl no --with-dia no --with-msbuild no \
+        --with-devcmd no && \
+    ./install.sh /opt/msvc && \
+    cd / && rm -rf /opt/msvc-wine && \
+    while pgrep wineserver >/dev/null; do sleep 1; done
+
+# --- Qt (official MSVC x64 binaries via aqtinstall) -----------------------------------
+# aqtinstall: the pinned commit the fork's Windows CI uses (3.3.0 on PyPI can't install Qt
+# 6.12), its dependencies from PyPI with --require-hashes.
+# aqt downloads from download.qt.io (base URL forced below) and verifies every archive
+# against the SHA-256 it fetches from download.qt.io (aqt's default; never disabled here).
+COPY aqt-requirements.txt /tmp/aqt-requirements.txt
+ARG AQT_SOURCE
+ARG QT_VERSION
+RUN test -n "$QT_VERSION" && test -n "$AQT_SOURCE" && python3 -m venv /tmp/aqt && \
+    /tmp/aqt/bin/pip install -q --require-hashes --only-binary :all: -r /tmp/aqt-requirements.txt && \
+    /tmp/aqt/bin/pip install -q --no-deps "$AQT_SOURCE" && \
+    /tmp/aqt/bin/aqt install-qt -b https://download.qt.io/ -O /opt/Qt \
+        windows desktop "$QT_VERSION" win64_msvc2022_64 && \
+    test -f "/opt/Qt/$QT_VERSION/msvc2022_64/bin/qmake.exe" && \
+    rm -rf /tmp/aqt /tmp/aqt-requirements.txt /root/.cache aqtinstall.log
+
+# --- jom (parallel nmake; the fork's build-arch.bat prefers it) ------------------------
+ARG JOM_URL
+ARG JOM_SHA256
+RUN curl -sSLf -o /tmp/jom.zip "$JOM_URL" && \
+    echo "$JOM_SHA256  /tmp/jom.zip" | sha256sum -c - && \
+    mkdir -p /opt/jom && unzip -q /tmp/jom.zip -d /opt/jom && rm /tmp/jom.zip
+
+# --- moonlight-qt-deps prebuilt libraries (what setup-deps.ps1 fetches; x64 only) -----
+ARG DEPS_TAG
+ARG DEPS_SHA256
+RUN test -n "$DEPS_TAG" && test -n "$DEPS_SHA256" && \
+    curl -sSLf -o /tmp/deps.zip \
+        "https://github.com/moonlight-stream/moonlight-qt-deps/releases/download/$DEPS_TAG/windows-x64.zip" && \
+    echo "$DEPS_SHA256  /tmp/deps.zip" | sha256sum -c - && \
+    mkdir -p /opt/moonlight-deps/windows && unzip -q /tmp/deps.zip -d /opt/moonlight-deps/windows && \
+    rm /tmp/deps.zip
+
+# --- Wine runtime fixups for Qt's MSVC host tools (qmake/moc/rcc/uic) -----------------
+# 1. Qt6Core.dll imports Windows' system icuuc.dll, which Wine lacks: install a tiny stub
+#    (icuuc-stub.c, built here with the MSVC above) into the prefix's system32.
+# 2. Qt's tools need the MSVC 14.4x C++ runtime; Wine's builtin msvcp140 is older. Put
+#    the toolchain's own x64 CRT DLLs next to the Qt tools (only used inside the image).
+COPY icuuc-stub.c icuuc.def /tmp/icuuc/
+RUN cd /tmp/icuuc && /opt/msvc/bin/x64/cl /nologo /O2 /LD icuuc-stub.c /link /DEF:icuuc.def /OUT:icuuc.dll && \
+    cp icuuc.dll /root/.wine/drive_c/windows/system32/icuuc.dll && \
+    cp /opt/msvc/VC/Redist/MSVC/*/x64/Microsoft.VC14*.CRT/*.dll "/opt/Qt/$QT_VERSION/msvc2022_64/bin/" && \
+    cd / && rm -rf /tmp/icuuc && while pgrep wineserver >/dev/null; do sleep 1; done
+
+ENV QT_VERSION=$QT_VERSION

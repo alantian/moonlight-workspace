@@ -40,6 +40,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `tools/claim.sh`, `tools/ws-commit.sh` | claim/release a backlog item (creates/deletes `feat/<id>` on origin) / commit+push workspace paths safely | yes |
 | `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
 | `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
+| `tools/build-qt-windows.sh` | optional local Windows x64 Qt build: real MSVC under Wine in a podman image (`tools/winbuild/`; implies accepting Microsoft's Build Tools licence) | yes |
 | `tools/devbox.sh` | `status` (session start: pull + report) / `handoff` (session end: verify all pushed) | yes |
 | `tools/pyrowave-pin-check.sh` | PyroWave pin/drift check: shared codec pin vs Vibeshine, common-c allowlist, client submodules on moonlight-pyrowave vibe (docs/WORKFLOW.md "PyroWave sync") | yes |
 | `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |

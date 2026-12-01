@@ -7,6 +7,7 @@ summary block ending in `RESULT : OK|FAILED` plus the artifact path.
 |---|---|---|
 | `tools/build-qt.sh [path] [-- qmake args]` | `mine/moonlight-qt` | Linux: `build/qt-<basename>/app/moonlight`; macOS: `build/qt-<basename>/app/Moonlight.app` |
 | `tools/build-android.sh [path] [gradle tasks…]` | `mine/moonlight-android` | `<path>/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk` |
+| `tools/build-qt-windows.sh [path] [-- qmake args]` (Linux + podman, optional) | `mine/moonlight-qt` | `build/qt-win-<basename>/app/release/Moonlight.exe` |
 | `tools/build-ios.sh [path] [ios\|tvos\|all]` (macOS + full Xcode) | `mine/moonlight-ios` | `build/ios-<basename>/Moonlight-iOS.ipa`, `Moonlight-tvOS.ipa` (unsigned) |
 
 All accept a plain clone or a `git worktree` checkout. Missing submodules get
@@ -59,6 +60,55 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
   (`qmltest:` line in the summary). `SKIP_QML_SELFTEST=1` skips it; checkouts without the self-test
   (pre `feat/qt-debug-mode`) are skipped automatically. Output: `build/qt-<name>/qml-selftest.{txt,log}`.
   QML errors are runtime-only, so this is what catches a page that silently fails to load.
+
+## Windows build under Wine (local, optional)
+
+`tools/build-qt-windows.sh [path] [-- qmake args]` compiles moonlight-qt for **Windows x64**
+on a Linux x86_64 host with the real MSVC toolchain running under Wine, entirely inside a
+local rootless podman image (`tools/winbuild/Containerfile`); prints `RESULT : SKIP` without
+podman. Output: `build/qt-win-<basename>/app/release/Moonlight.exe` (compile + link check
+only: no windeployqt / MSI / portable zip). Not part of the merge gate.
+
+**Licence:** building the image downloads Microsoft Visual Studio Build Tools and the Windows
+SDK (msvc-wine's `vsdownload.py --accept-license`), so using this tool means accepting
+Microsoft's Build Tools licence. The image is local only and must never be pushed to a
+registry (the toolchain isn't redistributable).
+
+- **Pinned, official sources only, every download verified** (`tools/winbuild/versions.env`,
+  `aqt-requirements.txt`): base `docker.io/library/ubuntu:24.04` by digest; Wine 9.0 from
+  Ubuntu's signed apt repo; `github.com/mstorsjo/msvc-wine` at a reviewed commit, whose
+  `vsdownload.py` fetches MSVC 14.44 (VS 17.14) + Windows SDK 10.0.26100 from Microsoft's VS
+  channel manifest (SHA-256 checked per payload); Qt (same version as the fork's Windows CI,
+  `win64_msvc2022_64`) from download.qt.io via aqtinstall (archives SHA-256 checked) —
+  aqtinstall itself from `github.com/miurahr/aqtinstall` at the commit the fork's CI pins,
+  because PyPI's latest (3.3.0) can't install Qt 6.12; its dependencies from PyPI with
+  `--require-hashes`; jom from download.qt.io (SHA-256 pinned); the
+  `moonlight-stream/moonlight-qt-deps` `windows-x64.zip` at `setup-deps.ps1`'s tag (SHA-256
+  pinned). The tool refuses to run if the checkout's CI Qt version or deps tag differs from the
+  pins (bump `versions.env`).
+- **Built once, reused**: the tag is a hash of the Containerfile + `versions.env` +
+  `aqt-requirements.txt`; an existing tag is used as-is (no `podman build`), superseded tags are
+  removed after a rebuild. Layers go Wine → MSVC/SDK → Qt → jom → deps → fixups, so a Qt/deps
+  bump doesn't re-download MSVC. `REBUILD_IMAGE=1` forces a `--no-cache` rebuild.
+- **Incremental**: the build dir is persistent per checkout + config + image (wiped only when one
+  of those changes, or with `CLEAN=1`). `Moonlight.exe` is deleted before each build, so
+  `RESULT : OK` means qmake + jom exited 0 *and* this run linked the exe.
+- Mirrors `scripts/build-arch.bat`'s configure/compile steps: `qmake.exe` + `jom.exe release`
+  with the msvc-wine x64 environment. The prebuilt deps are copied from the image into a tmpfs
+  over `<checkout>/libs/windows` (the checkout stays read-only). LTCG (CI's `/GL` + `/LTCG`)
+  is off by default; `LTCG=1` enables it. Env: `JOBS`, `CONFIG_NAME=debug`, `CLEAN=1`, `BUILD_DIR`.
+- PyroWave's Windows subproject (Granite/Vulkan, `wsi_dxgi`) builds and links as-is.
+- Wine quirks worked around (no source changes): Qt 6's `Qt6Core.dll` imports Windows' system
+  `icuuc.dll`, which Wine lacks — a 20-function stub (`tools/winbuild/icuuc-stub.c`, built with
+  the image's MSVC, only in the image's Wine prefix) answers "no converters"; Qt's tools need the
+  MSVC 14.4x C++ runtime (copied next to them, `msvcp140*=n,b`); qmake's `system()` reports
+  success for failing commands under Wine, so all `qtCompileTest()`s would "pass" (selecting the
+  Steam Link build) — they are pre-marked done/negative (`CONFIG+=done_config_<test>`), which is
+  what Windows CI gets; jom skips MSVC batch-mode inference rules under Wine, so qmake gets
+  `CONFIG+=no_batch` (one rule per source).
+- Timings (32 cores, 2026-12-01): first image build ~3–11 min (182 s with a fast Ubuntu mirror;
+  the Ubuntu apt layer alone took 8 min once), image 7.7 GB; cold compile with an existing image
+  130 s; warm rebuild with one `.cpp` changed 9 s; no-change rebuild (relink only) 3 s.
 
 ## Shared PyroWave stack (mine/moonlight-pyrowave)
 
@@ -125,6 +175,9 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
 | NDK 29 download/install (first time) | ~1–2 min (not precisely timed) |
 | moonlight-android cold build (incl. gradle 9.7.1 download) | 40 s |
 | moonlight-android no-op rebuild | ~2 s |
+| qt Windows/Wine image build (first time, 2026-12-01) | ~3–11 min (7.7 GB) |
+| moonlight-qt Windows x64 cold compile under Wine | 130 s |
+| moonlight-qt Windows x64 one-file rebuild / relink only | 9 s / 3 s |
 
 ## Known issues
 
