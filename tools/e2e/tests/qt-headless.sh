@@ -38,26 +38,7 @@ qt_wait_exit() {
 
 qt_term() { qt_exec pkill -TERM -x moonlight >/dev/null 2>&1 || true; }
 
-# Enter the PIN in the host's web UI, like a person would (runs in the host container, which
-# has curl + jq). Newer Sunshine wants the id of the pending pairing; Vibeshine takes {pin,name}.
-qt_submit_pin() {
-    # shellcheck disable=SC2016  # expanded by the container shell
-    "$E2E_ENGINE" exec -e PIN="$2" "$1" sh -c '
-        api=https://localhost:47990/api/pin; auth="${E2E_USER:-e2e}:${E2E_PASS:-e2e}"; i=0
-        while [ $i -lt 80 ]; do
-            i=$((i + 1))
-            body="{\"pin\":\"$PIN\",\"name\":\"qt\"}"
-            code=$(curl -sk -u "$auth" -o /tmp/qt-pin.json -w "%{http_code}" "$api")
-            if [ "$code" = 200 ]; then
-                body=$(jq -c --arg pin "$PIN" "select((.pairings // []) | length > 0) | {pin:\$pin, name:\"qt\", pairing_id:.pairings[-1].id}" /tmp/qt-pin.json 2>/dev/null)
-                [ -n "$body" ] || { sleep 0.3; continue; }
-            fi
-            r=$(curl -sk -u "$auth" -H "Content-Type: application/json" -d "$body" "$api")
-            echo "$r" | jq -e ".status == true or .status == \"true\"" >/dev/null 2>&1 && exit 0
-            sleep 0.5
-        done
-        exit 1'
-}
+qt_submit_pin() { e2e_web_pin "$1" "$2" qt; }
 
 qt_host_currentgame() {
     e2e_client "$1" serverinfo --https 2>/dev/null | sed -n 's/.*"currentgame": *"\([0-9]*\)".*/\1/p'

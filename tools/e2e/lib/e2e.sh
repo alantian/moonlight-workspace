@@ -39,6 +39,8 @@
 #                                        shows that picture (client/e2e_video_check.py); writes
 #                                        $E2E_ART/OUT.json, PNGs to $E2E_ART/OUT-png/ on failure
 #   e2e_host_bitrate LOGFILE             last "Streaming bitrate is N" (bps) in a saved host log
+#   e2e_web_pin HOSTNAME PIN [NAME]      enter a client's pairing PIN in the host's web UI API, like a
+#                                        person would (retries until the host has the pending pairing)
 #   e2e_skip REASON                      mark test skipped (exit 77)
 #   e2e_done                             end of test: exit 1 if any e2e_expect failed, else 0
 
@@ -182,6 +184,27 @@ e2e_expect_int() {
         echo "      FAIL $desc ($v $op $lim)" >&2
         E2E_FAILS=$((E2E_FAILS + 1))
     fi
+}
+
+# Runs in the host container (it has curl + jq). Newer Sunshine wants the id of the pending
+# pairing from GET /api/pin; Vibeshine takes {pin,name}.
+e2e_web_pin() {
+    # shellcheck disable=SC2016  # expanded by the container shell
+    "$E2E_ENGINE" exec -e PIN="$2" -e NAME="${3:-e2e}" "$1" sh -c '
+        api=https://localhost:47990/api/pin; auth="${E2E_USER:-e2e}:${E2E_PASS:-e2e}"; i=0
+        while [ $i -lt 80 ]; do
+            i=$((i + 1))
+            body=$(jq -nc --arg pin "$PIN" --arg name "$NAME" "{pin:\$pin, name:\$name}")
+            code=$(curl -sk -u "$auth" -o /tmp/e2e-pin.json -w "%{http_code}" "$api")
+            if [ "$code" = 200 ]; then
+                body=$(jq -c --arg pin "$PIN" --arg name "$NAME" "select((.pairings // []) | length > 0) | {pin:\$pin, name:\$name, pairing_id:.pairings[-1].id}" /tmp/e2e-pin.json 2>/dev/null)
+                [ -n "$body" ] || { sleep 0.3; continue; }
+            fi
+            r=$(curl -sk -u "$auth" -H "Content-Type: application/json" -d "$body" "$api")
+            echo "$r" | jq -e ".status == true or .status == \"true\"" >/dev/null 2>&1 && exit 0
+            sleep 0.5
+        done
+        exit 1'
 }
 
 e2e_host_bitrate() { awk '/Streaming bitrate is/ {v=$NF} END {print v}' "$1"; }

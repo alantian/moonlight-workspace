@@ -27,6 +27,8 @@ machine should work but is untested. The packages are x86_64 only.
 - Warm run (images cached): about 50 s for the 4 test×host pairs.
 - Per test: smoke-h264 takes about 12 s, qt-headless about 23 s. Each host takes about 2 s to start and pair.
 - Building common-c and e2e-stream takes about 5 s per run.
+- android-headless (2026-12-01): about 70 s on the first host (25 to 30 s of it is the emulator's
+  cold boot) and about 50 s on the second, which reuses the emulator: about 2 min per run.
 - Several runs can go at once. Each run uses its own network and its own container names.
 
 ## What is covered
@@ -36,6 +38,7 @@ machine should work but is untested. The packages are x86_64 only.
 | `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
 | `input-roundtrip` | sunshine, vibeshine | A dedicated host with `min_log_level = verbose`. The client sends key A, Shift+Z, a relative and an absolute mouse move, left and right button, vertical and horizontal scroll, UTF-8 text, and a controller arrival plus one state packet through common-c (`e2e-stream --input`). Each must show up in the host's input log with the same values. This proves the path client → common-c → encrypted control stream → host decode. It does **not** prove injection into the OS: both hosts need `/dev/uinput` for that (there is no XTest fallback), and the containers have none on purpose |
 | `qt-headless` | sunshine, vibeshine | The **real moonlight-qt binary** (a `tools/build-qt.sh` container build), headless in its own container. `moonlight pair <host> --pin` (the harness enters the PIN in the host's web API) must save the host with its server certificate; `moonlight list` must show Desktop; `moonlight --debug stream <host> Desktop` (720p60 H.264, software decode) must run for two 5 s debug heartbeats that each decode and render frames, with at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), audio, a chosen renderer, received frames and `status: ok` in every heartbeat, and no `Qt Critical` line; after SIGTERM it must leave the stream as requested, stop the connection and exit 0 within 20 s; `moonlight quit <host>` must end the app on the host and exit by itself. **SKIP** when there is no Qt build |
+| `android-headless` | sunshine, vibeshine | The **real moonlight-android debug APK** (a `tools/build-android.sh` build) in a headless x86_64 Android emulator (API 35, KVM) in its own container. Fresh install with Debug logging on, H.264 only, 1280x720 at 60 FPS and 8 Mbps. **Add PC Manually** with the host's address must list the host; tapping it must show the PIN dialog, and after the harness enters that PIN in the host's web API the app list must open. A `moonlight://stream?host=<address>&app=Desktop` deep link must ask for confirmation; after **Yes** the stream must run for two 5 s debug heartbeats, each with received, decoded and rendered frames and `status: ok`, and at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), a 1280x720x60 launch, an H.264 decoder, video and audio. Back (on Vibeshine: Back, then **Disconnect** in the stream menu) must stop and clean up the connection with no unexpected termination, crash or ANR, and the app must stay alive. **SKIP** without Linux + KVM, an SDK with the emulator, the system image and adb, or the APK, and for an APK without the Debug logging heartbeat |
 | `reconnect` | sunshine, vibeshine | A dedicated host is taken off the network for 4 s in the middle of a 13 s stream (`network disconnect` / `connect`). No frames may arrive during the outage, at least 100 must arrive after it, the session must not terminate, and the host must have seen one session only. Recovery happens inside the session (a second IDR is logged) |
 | `reconnect-resume` (slow) | sunshine, vibeshine | The same, but the network stays away. The client must report termination (common-c does after about 10 s, error -1), the host must log `CLIENT DISCONNECTED`, and the app must still be running (`currentgame` ≠ 0). After the network returns, `/resume` must give a stream with at least 100 frames in 5 s. About 25 s |
 | `real-use` | sunshine, vibeshine | A dedicated host with its own apps.json (`Desktop` and `E2E Pattern` = `e2e-xapp`). (1) Launching the app starts the process, and the decoded picture is the app's. (2) After the client quits the app keeps running (`currentgame` ≠ 0, same pid); `/resume` at 960x540@30 sets the decoder up at that size and rate, gives about 120 frames in 4 s, and the picture is right at the new size. (3) `/cancel` ends the process and `currentgame` returns to 0. (4) `virtualDisplay=1`: stock Sunshine ignores it; Vibeshine honours it and, having no private display here, refuses with a clean 503. (5) A Desktop session with `clientName`, `virtualDisplay=0` and `scaleFactor` works on both. 23 to 30 s |
@@ -122,6 +125,45 @@ Vibeshine `src/input.cpp` allocates a generic pad on a state packet without an a
     frames and say `status: ok` (`qt-debug-heartbeat-received`), and `moonlight quit` must exit
     by itself within 5 s of the app quitting (`qt-cli-quit-hang`). Builds without those fixes
     fail these two checks.
+- **Android client** (`tests/android-headless.sh`, image `android.Containerfile`, `android/`): runs
+  the app's own add-PC, pairing, deep-link, Game and MediaCodec code.
+  - **Prerequisites** (the test SKIPs, naming what is missing): Linux with a usable `/dev/kvm`; an
+    Android SDK (`ANDROID_HOME`, else the defaults of `tools/build-android.sh`) with the
+    `emulator` package, the x86_64 **Google APIs** system image for API 35
+    (`system-images;android-35;google_apis;x86_64`) and platform-tools. The test installs
+    nothing: setting up the SDK is the machine owner's job. The SDK is mounted read-only into the
+    container, which only adds the shared libraries the emulator links against.
+  - **APK:** `E2E_ANDROID_APK`, default `mine/moonlight-android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk`
+    (what `tools/build-android.sh` builds). For a branch: `tools/build-android.sh worktrees/<wt>`
+    then `E2E_ANDROID_APK=worktrees/<wt>/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk tools/e2e/run.sh --test android-headless`.
+    The checks read the **Debug logging frame-flow heartbeat** (`[debug] heartbeat t=…`, same
+    wording as Qt; backlog `e2e-android-hooks`), so an APK without it is a SKIP, not a FAIL.
+  - Other knobs: `E2E_ANDROID_IMAGE` (default `android-35;google_apis;x86_64`), `E2E_ANDROID=0`
+    (skip; `tools/merge-feature.sh` sets it for non-Android merges).
+  - **Emulator:** the emulator runs in a container on the run's network with `--device /dev/kvm`
+    (`-no-window -no-audio -gpu swiftshader_indirect`). The guest reaches the host containers
+    through the emulator's user-mode NAT, TCP and UDP, with no published ports. The emulator on
+    the host machine could not: rootless podman networks are not reachable from the host. The
+    AVD (`android/config.ini`, 1280x720 landscape, 4 cores, 4 GB) is created in the container
+    and boots cold with `-wipe-data` (25 to 30 s), once per run. The second host's test reuses
+    the running emulator, with the app uninstalled and installed again. There is no snapshot:
+    a cold boot is quick enough, and a snapshot would tie a cached AVD to one emulator version.
+  - **Privacy:** the emulator runs with `-no-metrics -crash-report-mode disabled` (no usage
+    statistics, no crash reports to Google). netsim's WiFi packet streamer, web UI and CLI UI and
+    UWB are off (`-feature -WiFiPacketStream -feature -NetsimWebUi -feature -NetsimCliUi -feature -Uwb`).
+    `netsimd` itself still starts for Bluetooth, inside the container only. The emulator's home
+    and the AVD live only in the container, so no consent or metrics files land in the user's
+    home and nothing persists between runs.
+  - **Driving the UI:** `adb` plus `android/ui.py` (`uiautomator dump`, find a view by resource id
+    or text, tap its centre). Settings are written before the first start with `run-as`, since the
+    debug APK is debuggable. Animations and the "Viewing full screen" hint are turned off. The PC
+    is added by address, because mDNS does not cross the NAT. The decoder is the emulator's
+    `c2.goldfish.h264.decoder` (decoded in the emulator process, no GPU), which the app picks
+    over Android's software `c2.android.avc.decoder`.
+  - Artifacts: `app.log` (app and common-c logcat), `logcat.txt` (everything), `stream.png` and
+    `after.png`, `install.log`, plus `ui-*.txt` and a screenshot of the failing step.
+  - The emulator stays up (idle) while the other tests run, until the run ends.
+  - CI (`e2e.yml`) builds no APK, so the test SKIPs there.
 - **Isolation:** each run has a run id. The network is `e2e-<id>` and the containers are labelled
   `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published: the
   client container is on the same network.
@@ -196,7 +238,9 @@ e2e_test() {
 - **Before merging** protocol, common-c or connection changes (common-c, or a client's
   connection/launch code), run `tools/e2e/run.sh --commonc <the branch's common-c>`.
 - `tools/merge-feature.sh …` runs the suite after every green build for common-c/qt/android (default on since 2026-11-30, owner; `E2E=0` skips)
-  (using that repo's common-c). A failure blocks the push. It is off by default for now.
+  (using that repo's common-c). A failure blocks the push. Android merges run `android-headless`
+  on the debug APK that the gate just built from the merged tree (`E2E_ANDROID_APK`). Other merges
+  skip it (`E2E_ANDROID=0`), because an APK from another build says nothing about them.
 - The catch-up workflow's review step runs it when a feature touches common-c or connection code.
 
 ## CI (`.github/workflows/e2e.yml`)

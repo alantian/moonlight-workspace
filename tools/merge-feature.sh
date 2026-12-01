@@ -13,7 +13,8 @@
 # print "RESULT : OK") — for tests / custom checks.
 # E2E (default ON for common-c / qt / android, owner 2026-11-30): after a green build, also run the
 # local end-to-end stream tests (tools/e2e/run.sh, docs/E2E.md) against the merged common-c (Qt
-# merges also exercise the just-built client via qt-headless); a failing E2E run blocks the push
+# merges also exercise the just-built client via qt-headless, Android merges the just-built debug
+# APK via android-headless, which other merges skip); a failing E2E run blocks the push
 # like a failed build. E2E=0 skips it (say why in the report). Off by default when
 # MERGE_BUILD_CMD is set (tool tests / custom checks) unless E2E=1.
 set -uo pipefail
@@ -111,15 +112,19 @@ build() {  # -> 0 if green; log path in $LOG
   local e2e_default=1
   [[ -n "${MERGE_BUILD_CMD:-}" ]] && e2e_default=0
   [[ "${E2E:-$e2e_default}" == 1 ]] || { [[ "${E2E:-}" == 0 ]] && echo ">> E2E=0: end-to-end tests skipped"; return 0; }
-  local cc
+  local cc and_env
+  # android-headless tests an APK: on Android merges the one just built from the merged tree,
+  # elsewhere none (an APK left over from another build says nothing about this merge)
+  and_env=(E2E_ANDROID=0)
   case "$1" in
     common-c) cc="$REPO" ;;
     qt) cc="$REPO/moonlight-common-c/moonlight-common-c" ;;
-    android) cc="$REPO/app/src/main/jni/moonlight-core/moonlight-common-c" ;;
+    android) cc="$REPO/app/src/main/jni/moonlight-core/moonlight-common-c"
+             and_env=(E2E_ANDROID=1 "E2E_ANDROID_APK=$ROOT/$REPO/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk") ;;
     *) echo ">> e2e: no end-to-end tests for $1; skipped"; return 0 ;;
   esac
-  echo ">> e2e: tools/e2e/run.sh --commonc $cc"
-  if ! "$WS_TOOLS/e2e/run.sh" --commonc "$cc" >> "$LOG" 2>&1; then
+  echo ">> e2e: ${and_env[*]} tools/e2e/run.sh --commonc $cc"
+  if ! env "${and_env[@]}" "$WS_TOOLS/e2e/run.sh" --commonc "$cc" >> "$LOG" 2>&1; then
     tail -8 "$LOG"; echo "!! end-to-end tests failed"; return 1
   fi
   tail -6 "$LOG"
