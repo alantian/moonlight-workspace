@@ -142,6 +142,10 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   Play) → skip (record the last-reviewed sha, no row).
 - **Don't wait for device tests** (owner, 2026-11-30): personal, vibe-coded forks — keep building and merging on
   build/CI/e2e/review evidence; the owner reports bugs when found. Don't list "untested on hardware" as a blocker.
+- **Host setup is not this repo's job** (owner, 2026-12-01): installing toolchains or system pieces on a devbox
+  (Android emulator/system images, packages, KVM/udev/groups) is managed by the owner's separate host-setup
+  tooling, not here (this repo is public). Agents must not install such things ad hoc; ask the owner/coordinator.
+  Workspace tools only detect a missing prerequisite and SKIP/fail with a clear message naming it.
 - **e2e means local** (owner, 2026-11-30): `tools/e2e/run.sh` on the devbox is the real test; the nightly
   GitHub run is only a safety net. Don't add cross-repo CI triggers/tokens for it.
 - **Subagent model** (owner, 2026-11-30, to save cost): spawn subagents on **Opus** by default
