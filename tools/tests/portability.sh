@@ -19,6 +19,9 @@ done
 PATTERN='(^|[^_[:alnum:]])(mapfile|readarray|declare -A|local -A|numfmt|nproc[^_[:alnum:]]|stat -c|date -I|grep -P|readlink -f|sed -i)|\$\{[[:alnum:]_]+(,,|\^\^)\}'
 hits="$(grep -nE "$PATTERN" "$TOOLS"/*.sh "$TOOLS"/tests/*.sh "$TOOLS"/e2e/run.sh "$TOOLS"/e2e/lib/*.sh "$TOOLS"/e2e/tests/*.sh 2>/dev/null | grep -v 'tests/portability.sh' || true)"
 if [[ -z "$hits" ]]; then pass "no GNU-only/bash4 constructs"; else fail "non-portable constructs:"; echo "$hits"; fi
+# BSD sed writes a literal "r" for \r in a replacement: make CRs with awk (printf "%s\r\n")
+hits="$(grep -nE 'sed[^|]*s/[^/]*/[^/]*\\r' "$TOOLS"/*.sh "$TOOLS"/lib/*.sh "$TOOLS"/tests/*.sh "$TOOLS"/e2e/run.sh "$TOOLS"/e2e/lib/*.sh "$TOOLS"/e2e/tests/*.sh 2>/dev/null | grep -v 'tests/portability.sh' || true)"
+if [[ -z "$hits" ]]; then pass "no sed \\r replacements"; else fail "sed replacement with \\r (GNU-only):"; echo "$hits"; fi
 
 eq() { if [[ "$2" == "$3" ]]; then pass "$1"; else fail "$1: got '$2', want '$3'"; fi; }
 case "$(uname -s)" in Darwin) eq os_name "$(os_name)" macos ;; Linux) eq os_name "$(os_name)" linux ;; esac

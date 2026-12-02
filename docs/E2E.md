@@ -31,7 +31,7 @@ machine should work but is untested. The packages are x86_64 only.
   cold boot) and about 50 s on the second, which reuses the emulator: about 2 min per run.
 - qt-windows (2026-12-03, interactive session on the 8-vCPU VM): 134-139 s per host (lock, session
   check and unpacking about 20 s; every remote step costs 1.5-2.5 s of PowerShell start-up); `ssh`
-  session mode 110 s.
+  session mode 110 s; with a self-healing reboot (Disc session) 195-207 s (VM back in 45-62 s).
 - PyroWave on lavapipe (2026-12-02): `pyrowave-stream` about 16 s, `qt-pyrowave` about 24 s (each
   starts its own host; the probe takes about 3 s). `android-pyrowave` (slow) about 2 min with its own
   emulator boot. A full default run (both hosts, Android, other runs in parallel) took 6:20.
@@ -228,14 +228,19 @@ gets the host's ingress. The kernel loads `sch_netem`, `ifb`, `act_mirred` and `
   the app built by `tools/build-qt-winvm.sh` on the Windows VM of `WINVM_SSH` (machine-local; setup
   and VM requirements in docs/building.md "Windows x64 natively on a Windows VM").
   - **Package:** `E2E_QT_WINBUILD`, default `build/qt-winvm-moonlight-qt/MoonlightPortable-x64.zip`.
+    The test logs the commit it was built from (`.source` next to the zip) and notes when, for the
+    default package, that isn't `mine/moonlight-qt`'s HEAD.
     For a branch: `tools/build-qt-winvm.sh worktrees/<wt>` then
     `E2E_QT_WINBUILD=build/qt-winvm-<wt>/MoonlightPortable-x64.zip tools/e2e/run.sh --test qt-windows`.
   - **Network:** the run's hosts aren't reachable from the LAN (rootless podman network), so the test
     starts its own host with `port = <base>` (a random base in 40005-45605) and publishes its ports on
-    this machine: TCP base-5 (HTTPS), base (HTTP), base+1 (web UI), base+21 (RTSP), UDP base+9..base+13
-    (video, control, audio, mic). Moonlight derives every port from the HTTP port, so the app is
-    pointed at `<addr>:<base>`; `<addr>` is this machine's address as the VM sees it (`SSH_CLIENT` of
-    the ssh session), nothing is hard-coded. The VM's inbound traffic may be blocked: all
+    this machine, bound to `<addr>` only: TCP base-5 (HTTPS), base (HTTP), base+21 (RTSP), UDP
+    base+9..base+13 (video, control, audio, mic). The web UI (base+1, test credentials) is not
+    published: the PIN goes in through `exec` inside the container. Moonlight derives every port from
+    the HTTP port, so the app is pointed at `<addr>:<base>`; `<addr>` is this machine's address as the
+    VM sees it (`WINVM_CLIENT_ADDR`, else the client address in the VM's `SSH_CONNECTION`; set the
+    variable when ssh goes through a jump host or NAT), nothing is hard-coded. The host is stopped by
+    the test's EXIT trap, also after a SKIP or an early FAIL. The VM's inbound traffic may be blocked: all
     connections go from the VM to this machine. This machine's firewall must let the LAN reach those
     ports (it did here with no rule changes). `E2E_HOST_RUN_ARGS` / `E2E_HOST_PORT` in `lib/e2e.sh`
     and `E2E_HTTP_PORT` in `e2e_client.py` exist for this.
@@ -255,12 +260,16 @@ gets the host's ingress. The kernel loads `sch_netem`, `ifb`, `act_mirred` and `
     test. There the app runs as deployed: Qt on its `windows` platform with the D3D11 RHI, SDL's
     `direct3d11` renderer, both on WARP ("Microsoft Basic Render Driver", no GPU), about 40 fps
     rendered. A disconnected session (`Disc`, e.g. after an RDP logon) does not work: the task starts
-    there but SDL fails with `SDL_InitSubSystem(SDL_INIT_VIDEO) failed: No displays available`. When no
-    session is Active (disconnected or none) and
+    there but SDL fails with `SDL_InitSubSystem(SDL_INIT_VIDEO) failed: No displays available`. When the
+    ssh user's session is plainly `Disc` or absent, **no other user has an Active session**,
     `WINVM_REBOOT` isn't 0 and `WINVM_BUSY_FILE` isn't fresh, the test **reboots the VM** (lock held,
-    re-stamped after the boot) to get the auto-logon console session back, waiting up to
-    `WINVM_SESSION_WAIT` (300 s); the test's timeout is 900 s for this (`# timeout:` header). If that
-    fails too, `auto` falls back to `ssh` and `interactive` SKIPs. **`ssh`** runs in the ssh logon's
+    re-stamped on the first contact after the boot) to get the auto-logon console session back,
+    waiting up to `WINVM_SESSION_WAIT` (300 s). The ssh user's own disconnected session (e.g. a left
+    RDP logon) is rebooted away; the owner accepted that (2026-12-03). A session state that can't be
+    read (ssh or PowerShell failure) never leads to a reboot. If the VM doesn't come back or the lock
+    was lost meanwhile, the test SKIPs (it never continues without the lock); if it comes back without
+    an Active session, `auto` falls back to `ssh` and `interactive` SKIPs. The test's timeout is
+    1500 s (`# timeout:` header) so that lock wait (300 s), reboot and the test itself fit. **`ssh`** runs in the ssh logon's
     session 0 (no desktop): `QT_QPA_PLATFORM=offscreen` (the test copies `qoffscreen.dll` of the same
     Qt version from the VM's Qt into its copy of the app, since `windeployqt` doesn't deploy it), and
     SDL's `windows` video driver still creates its window on the non-interactive window station, with

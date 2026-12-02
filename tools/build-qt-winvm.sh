@@ -4,7 +4,7 @@
 # `scripts\build-arch.bat Release x64` with Qt's bin on PATH), and fetch the portable package.
 # Usage: tools/build-qt-winvm.sh [path-to-moonlight-qt]       (docs/building.md "Windows VM")
 # Config (machine-local, tools/lib/winvm.sh): WINVM_SSH=<ssh target> in the environment or in
-#   $WS_ROOT/.env.local (git-ignored). Unset = SKIP.
+#   $WS_ROOT/.env.local (git-ignored); the environment wins, also when set to empty. Empty or WINVM=0 = SKIP.
 # Ships the checkout's tracked files (with submodules, at the checked-out commits; uncommitted
 #   edits to tracked files included, untracked files not; no .git) to a fresh job dir
 #   C:\ci\mlq-build-<id> on the VM, runs the CI steps there, copies back and removes the job dir.
@@ -18,7 +18,8 @@
 #   no .git on the VM, so the debug log's "commit" is empty.
 # Env: BUILD_DIR (default build/qt-winvm-<checkout-name>), KEEP_JOB=1 (leave the VM job dir),
 #   WINVM_VCVARS=0 (don't pre-set vcvars64 / VC_REDIST_DLL_PATH: for checkouts whose build-arch.bat
-#   has upstream-fix/build-arch-buildtools), WINVM_WAIT, WINVM_LOCK_WAIT, WINVM_BUSY_FILE (lib/winvm.sh).
+#   has upstream-fix/build-arch-buildtools), WINVM_REBOOT_WAIT (900: how long to wait for the VM
+#   after a lost connection before deciding), WINVM_WAIT, WINVM_LOCK_WAIT, WINVM_BUSY_FILE (lib/winvm.sh).
 # Output: <BUILD_DIR>/MoonlightPortable-x64.zip (deployed app: Moonlight.exe + Qt/FFmpeg/SDL DLLs,
 #   portable.dat), <BUILD_DIR>/build.log, <BUILD_DIR>/.source (commit + tree hash). Used by
 #   tools/e2e/tests/qt-windows.sh.
@@ -46,7 +47,7 @@ ZIP="$BUILD_DIR/MoonlightPortable-x64.zip"
 # A run that doesn't build leaves no package behind (the e2e test must not pick up an old one).
 rm -f "$ZIP" "$BUILD_DIR/.source"
 skip() { echo "RESULT : SKIP ($*)"; exit 0; }
-[[ -n "$(winvm_target)" ]] || skip "no Windows VM configured: set WINVM_SSH (environment or .env.local)"
+[[ -n "$(winvm_target)" ]] || skip "no Windows VM configured (WINVM_SSH unset or empty in the environment and .env.local, or WINVM=0)"
 have ssh && have scp || skip "ssh/scp not found"
 have iconv && have base64 || skip "iconv/base64 not found"
 
@@ -110,9 +111,10 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 lrc=0; winvm_lock build || lrc=$?
 case $lrc in 0) ;; 2) skip "VM busy: lock C:\\ci\\mlq.lock still held after ${WINVM_LOCK_WAIT:-3600} s" ;;
+    3) echo "RESULT : FAILED (taking the VM lock failed with the VM reachable; see above)"; exit 1 ;;
     *) skip "Windows VM $(winvm_target) unreachable while taking the lock" ;; esac
 JOB="$(winvm_job_dir build)"
-BOOT_ID="$(winvm_boot_id)"
+BOOT_ID="$(winvm_boot_id)" || { echo "RESULT : FAILED (can't read the VM's boot time)"; exit 1; }
 JOBF="$(printf '%s' "$JOB" | tr '\\' '/')"
 CACHE="$WINVM_ROOT\\cache"
 
@@ -143,7 +145,7 @@ echo ^>^> step: scripts\\build-arch.bat Release x64
 call scripts\\build-arch.bat Release x64
 exit /b %ERRORLEVEL%
 EOF
-} | sed 's/$/\r/' > "$CMDF"
+} | awk '{ printf "%s\r\n", $0 }' > "$CMDF"
 
 T0=$(date +%s)
 rc=0; winvm_ps <<EOF || rc=$?
@@ -172,7 +174,8 @@ winvm_ssh "cmd /c $JOBF/build.cmd 2>&1; exit \$LASTEXITCODE" > "$LOG" 2>&1 </dev
 T_BUILD=$(( $(date +%s) - T1 ))
 # ssh's own failure (255): if the VM rebooted meanwhile (e.g. an unattended Windows Update), start
 # over once; the lock and job dir of this attempt are cleaned up first.
-if [[ $rc -eq 255 ]] && winvm_wait_up && [[ "$(winvm_boot_id 2>/dev/null)" != "$BOOT_ID" ]]; then
+# (a Windows Update reboot can take long: wait up to WINVM_REBOOT_WAIT s, default 900)
+if [[ $rc -eq 255 ]] && WINVM_WAIT="${WINVM_REBOOT_WAIT:-900}" winvm_wait_up && [[ "$(winvm_boot_id 2>/dev/null)" != "$BOOT_ID" ]]; then
     echo ">> the VM rebooted during the build (after ${T_BUILD}s)"
     if [[ -z "${WINVM_RETRIED:-}" ]]; then
         cleanup || true; trap - EXIT

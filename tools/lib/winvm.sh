@@ -4,16 +4,21 @@
 #
 # Machine-local configuration (never committed; the workspace repo is public):
 #   WINVM_SSH      ssh target of the VM, e.g. "user@host" (or a Host alias from ~/.ssh/config).
-#                  Read from the environment, else from the line WINVM_SSH=... in $WS_ROOT/.env.local
-#                  (git-ignored via ".env*"). Unset = the VM tools SKIP.
+#                  Read from the environment (also when set to empty), else, only if unset there, from
+#                  the line WINVM_SSH=... in $WS_ROOT/.env.local (git-ignored via ".env*"). Empty in
+#                  both (or WINVM=0) = the VM tools SKIP. Every setting below is read the same way.
+#   WINVM_CLIENT_ADDR  address the VM must use to reach THIS machine (default: the client address of
+#                  the VM's ssh session; set it when ssh goes through a jump host or NAT)
 #   WINVM_ROOT     work root on the VM (default C:\ci). Jobs use <root>\mlq-<kind>-<id>, the lock
 #                  <root>\mlq.lock, caches <root>\cache\... (persistent, see docs/building.md).
 #   WINVM_WAIT     seconds to keep retrying an unreachable VM (default 120; it may be rebooting)
 #   WINVM_LOCK_WAIT  seconds to wait for the VM lock (default 3600)
+#   WINVM_LOCK_STALE, WINVM_LOCK_REBOOT_GRACE  lock staleness (see "VM lock"; tests shorten them);
+#                  WINVM_LOCK_TEST_DELAY (tests only) sleeps between judging a lock stale and breaking it
 #   WINVM_BUSY_FILE  optional path of a file on THIS machine that another tool (e.g. the owner's
 #                  host-setup tooling) holds while it changes the VM; while it exists and is younger
 #                  than WINVM_BUSY_MAX_AGE s (default 7200) the VM tools SKIP and never reboot the VM.
-#                  Unset = no check.
+#                  Unset = no check. A per-devbox path (each machine has its own host tooling copy).
 #   WINVM_REBOOT   0 = never reboot the VM to get the user's console session back (tests/qt-windows.sh)
 # What the VM must provide (docs/building.md "Windows VM"): OpenSSH server with key auth whose
 # default shell is Windows PowerShell; Visual Studio 2022 Build Tools (MSVC x64 + Windows SDK);
@@ -29,25 +34,26 @@
 #   winvm_wait_up               wait up to WINVM_WAIT s until the VM answers; 1 if it never does
 #   winvm_put LOCAL REMOTE      scp a file to the VM (REMOTE like C:/ci/x/y)
 #   winvm_get REMOTE LOCAL      scp a file from the VM
-#   winvm_lock KIND / winvm_unlock   VM-wide mutex (see below); winvm_unlock is idempotent
+#   winvm_lock KIND / winvm_unlock   VM-wide mutex (see "VM lock"); winvm_unlock is idempotent
 #   winvm_job_dir KIND          prints a fresh job dir name (Windows path) for this process
 #   winvm_busy                  0 (+ prints why) if WINVM_BUSY_FILE says the VM is being changed
-#   winvm_session               state of the ssh user's desktop session: "Active <name>",
-#                               "Disc <name>" or "none" (from `query user`)
-#   winvm_boot_id               the VM's last boot time (yyyyMMddHHmmss)
-#   winvm_reboot_for_session    reboot the VM (lock held, no session Active) and wait up to
-#                               WINVM_SESSION_WAIT s (default 300) for an Active session; re-stamps the lock
+#   winvm_session_info          "<state>:<name> <active sessions of other users>" of the ssh user's
+#                               desktop session (state Active|Disc|none), or "unknown" + status 1
+#   winvm_boot_id               the VM's last boot time (yyyyMMddHHmmss); status 1 if unknown
+#   winvm_reboot_for_session    reboot the VM to restore the auto-logon session (see the function)
 
 winvm_conf() {
-    local v
-    eval "v=\${$1:-}"
-    if [ -z "$v" ] && [ -f "$WS_ROOT/.env.local" ]; then
+    local v isset
+    eval "v=\${$1:-}; isset=\${$1+set}"
+    # set in the environment (even empty) wins over .env.local; only unset falls back to the file
+    if [ -z "$isset" ] && [ -f "$WS_ROOT/.env.local" ]; then
         v="$(sed -n "s/^$1=//p" "$WS_ROOT/.env.local" | tail -1 | sed -e 's/^["'\'']//' -e 's/["'\'']$//')"
     fi
     printf '%s' "$v"
 }
 
-winvm_target() { winvm_conf WINVM_SSH; }
+# WINVM=0 (or WINVM_SSH set to empty) turns the VM off for every tool: they SKIP.
+winvm_target() { [ "${WINVM:-}" = 0 ] || winvm_conf WINVM_SSH; }
 WINVM_ROOT="${WINVM_ROOT:-C:\\ci}"
 
 # One shared connection per target for a minute (ControlMaster): each call then costs only the
@@ -93,96 +99,170 @@ winvm_busy() {
     return 0
 }
 
-winvm_session() {
-    winvm_ps <<'PS' | tr -d '\r'
-$st = 'none'
+# winvm_session_info: one line "<state>:<session name> <others>" for the ssh user's desktop session
+# (state Active | Disc | none; name "-" when disconnected or none) and the number of Active sessions
+# of OTHER users. Prints "unknown" and returns 1 when the VM can't be asked (never guess "none").
+winvm_session_info() {
+    local out rc=0
+    out="$(winvm_ps <<'PS'
+$self = 'none:-'; $others = 0; $n = 0
 foreach ($l in @(cmd /c "query user 2>nul")) {
     $f = @(($l.TrimStart('>') -split '\s+') | Where-Object { $_ -ne '' })
-    if ($f.Count -ge 4 -and $f[0] -eq $env:USERNAME) {
-        # USERNAME [SESSIONNAME] ID STATE ...: SESSIONNAME is empty for a disconnected session
-        if ($f[1] -match '^\d+$') { $s = "$($f[2]) -" } else { $s = "$($f[3]) $($f[1])" }
-        if ($st -notlike 'Active *') { $st = $s }
-    }
+    if ($f.Count -lt 4 -or $f[0] -eq 'USERNAME') { continue }
+    $n++
+    # USERNAME [SESSIONNAME] ID STATE ...: SESSIONNAME is empty for a disconnected session
+    if ($f[1] -match '^\d+$') { $st = $f[2]; $name = '-' } else { $st = $f[3]; $name = $f[1] }
+    if ($f[0] -eq $env:USERNAME) { if ($self -notlike 'Active:*') { $self = "${st}:$name" } }
+    elseif ($st -eq 'Active') { $others++ }
 }
-Write-Output $st
+Write-Output "MLQSESSION $self $others"
 PS
+)" || rc=$?
+    out="$(printf '%s\n' "$out" | tr -d '\r' | sed -n 's/^MLQSESSION //p' | tail -1)"
+    if [ $rc -ne 0 ] || [ -z "$out" ]; then echo unknown; return 1; fi
+    echo "$out"
 }
 
 winvm_boot_id() {
-    printf '%s\n' "(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('yyyyMMddHHmmss')" | winvm_ps | tr -d '\r'
+    local out
+    out="$(printf '%s\n' "Write-Output ('MLQBOOT ' + (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('yyyyMMddHHmmss'))" | winvm_ps)" || return 1
+    out="$(printf '%s\n' "$out" | tr -d '\r' | sed -n 's/^MLQBOOT \([0-9]\{14\}\)$/\1/p' | tail -1)"
+    [ -n "$out" ] || return 1
+    echo "$out"
 }
 
+# winvm_reboot_for_session: reboot the VM so that the user's auto-logon console session comes back.
+# Call only with the VM lock held. Refuses (returns 4) unless the ssh user's session is explicitly
+# Disc or none, no other user has an Active session and WINVM_BUSY_FILE isn't fresh; the ssh user's
+# own disconnected session (e.g. an RDP logon left Disc) is rebooted away (owner, 2026-12-03).
+# Returns 0: back with an Active session (lock re-stamped); 2: back, lock still ours, but no Active
+# session within WINVM_SESSION_WAIT s (default 300); 3: lost the lock or the VM didn't come back:
+# the caller must stop (never continue without the lock); 4: refused (nothing done).
 winvm_reboot_for_session() {
-    local boot0 t0 b st
-    boot0="$(winvm_boot_id)" || return 1
+    local boot0 t0 b info
+    info="$(winvm_session_info)" || return 4
+    case "$info" in Disc:*" 0"|none:*" 0") ;; *) return 4 ;; esac
+    if winvm_busy >/dev/null; then return 4; fi
+    boot0="$(winvm_boot_id)" || return 4
     t0=$(date +%s)
-    echo ">> rebooting the VM to get the user's console session back (WINVM_REBOOT=0 disables this)" >&2
+    echo ">> rebooting the VM to get the user's console session back ($info; WINVM_REBOOT=0 disables this)" >&2
     winvm_ssh 'shutdown /r /t 0 /c "moonlight e2e: restore the auto-logon console session"' >/dev/null 2>&1 </dev/null || true
     while [ $(( $(date +%s) - t0 )) -lt "${WINVM_SESSION_WAIT:-300}" ]; do
         sleep 10
-        b="$(winvm_boot_id 2>/dev/null </dev/null)" || continue
-        [ -n "$b" ] && [ "$b" != "$boot0" ] || continue
-        winvm_lock_restamp || { echo "!! lost the VM lock across the reboot" >&2; return 1; }
-        st="$(winvm_session 2>/dev/null </dev/null)"
-        case "$st" in Active*) echo ">> VM back after $(( $(date +%s) - t0 )) s, session $st" >&2; return 0 ;; esac
+        b="$(winvm_boot_id 2>/dev/null)" || continue
+        [ "$b" != "$boot0" ] || continue
+        # first contact after the boot: re-stamp at once (waiters treat a lock from an older boot as
+        # stale only after WINVM_LOCK_REBOOT_GRACE s of uptime without a heartbeat)
+        winvm_lock_restamp || { echo "!! lost the VM lock across the reboot" >&2; return 3; }
+        while [ $(( $(date +%s) - t0 )) -lt "${WINVM_SESSION_WAIT:-300}" ]; do
+            info="$(winvm_session_info 2>/dev/null)" || info=unknown
+            case "$info" in Active:*) echo ">> VM back after $(( $(date +%s) - t0 )) s, session $info" >&2; return 0 ;; esac
+            sleep 5
+        done
+        return 2
     done
-    return 1
+    echo "!! the VM did not come back within ${WINVM_SESSION_WAIT:-300} s" >&2
+    return 3
 }
 
 # --- VM lock ------------------------------------------------------------------------------------
 # One job at a time on the VM (builds and stream tests would distort each other's timing, and
 # several devboxes/agents may share the VM). The lock is the directory <root>\mlq.lock (mkdir is
-# atomic) with owner.txt = "<token> <boot time> <kind>". The holder refreshes owner.txt's mtime
-# every 60 s from a background loop. A lock is stale when the VM rebooted since it was taken
-# (boot time differs) or its heartbeat is older than 10 min (holder killed with -9, network gone);
-# a stale lock is removed. On taking the lock, leftover job dirs (<root>\mlq-*) and Moonlight
-# processes started from them are removed: with the lock held, nothing else can be using them.
+# atomic) with owner.txt = "<token> <boot time> <kind>"; the holder refreshes owner.txt's mtime every
+# 60 s from a background loop that ends when the holder's shell is gone (also after kill -9).
+# Stale (removable) when its heartbeat is older than WINVM_LOCK_STALE s (default 600: holder killed,
+# network gone), or when it was taken in an earlier boot of the VM and neither the heartbeat nor
+# the VM's uptime is younger than WINVM_LOCK_REBOOT_GRACE s (default 180: the holder re-stamps it
+# on its first contact after a reboot it caused, and its heartbeat touches it within 60 s).
+# Breaking a stale lock happens under a second mutex, <root>\mlq.lock.break (mkdir): the breaker
+# re-reads owner.txt there and renames + deletes the lock only if it is still the stale one, so of
+# two waiters that both judged it stale only one breaks it and the other finds the new owner's
+# fresh lock. A break mutex older than 60 s (breaker killed within that second) is removed by
+# renaming it to a unique name first.
+# Whoever takes the lock removes leftover job dirs (<root>\mlq-*), Moonlight processes started
+# from them and moonlight-e2e-* tasks: with the lock held nothing else can be using them.
+# winvm_lock KIND -> 0 taken; 1 VM unreachable; 2 still held by someone else after WINVM_LOCK_WAIT s
+# (default 3600); 3 lock script failed with the VM reachable (a real fault: callers FAIL).
+# A lock whose owner.txt already carries our token counts as taken (a retry after a failure that
+# happened after our mkdir).
 WINVM_LOCK_TOKEN=""
 WINVM_HB_PID=""
 winvm_lock() {
     local kind="$1" tok deadline rc out
     tok="$(rand_hex 8)"
     deadline=$(( $(date +%s) + ${WINVM_LOCK_WAIT:-3600} ))
+    # set now: if a later step fails after our mkdir, winvm_unlock (cleanup) still removes our lock
+    WINVM_LOCK_TOKEN="$tok"
     while :; do
         rc=0
         out="$(winvm_ps <<EOF
-\$root = '$WINVM_ROOT'; \$lock = Join-Path \$root 'mlq.lock'
-\$boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('yyyyMMddHHmmss')
-if (Test-Path \$lock) {
-    \$o = Join-Path \$lock 'owner.txt'
-    \$stale = \$true
-    if (Test-Path \$o) {
-        \$f = Get-Item \$o; \$parts = (Get-Content \$o -Raw).Trim() -split ' '
-        \$age = ((Get-Date) - \$f.LastWriteTime).TotalSeconds
-        if (\$parts.Count -ge 2 -and \$parts[1] -eq \$boot -and \$age -lt 600) { \$stale = \$false }
-        if (-not \$stale) { Write-Output ("held by " + \$parts[2] + ", heartbeat " + [int]\$age + " s ago"); exit 3 }
-    } elseif (((Get-Date) - (Get-Item \$lock).LastWriteTime).TotalSeconds -lt 60) { Write-Output 'being taken'; exit 3 }
-    Write-Output 'removing a stale lock'
-    Remove-Item -Recurse -Force \$lock
+\$root = '$WINVM_ROOT'; \$lock = Join-Path \$root 'mlq.lock'; \$brk = Join-Path \$root 'mlq.lock.break'
+\$o = Join-Path \$lock 'owner.txt'
+\$os = Get-CimInstance Win32_OperatingSystem
+\$boot = \$os.LastBootUpTime.ToString('yyyyMMddHHmmss'); \$uptime = ((Get-Date) - \$os.LastBootUpTime).TotalSeconds
+function Mlq-Owner { if (Test-Path \$o) { try { return @{ Text = (Get-Content \$o -Raw); Time = (Get-Item \$o).LastWriteTimeUtc } } catch { } }; return \$null }
+function Mlq-IsStale(\$ow) {
+    if (-not \$ow) { return (((Get-Date) - (Get-Item \$lock).LastWriteTime).TotalSeconds -ge 60) }   # owner.txt never written
+    \$age = ((Get-Date).ToUniversalTime() - \$ow.Time).TotalSeconds; \$p = \$ow.Text.Trim() -split ' '
+    if (\$age -ge $(( ${WINVM_LOCK_STALE:-600} ))) { return \$true }
+    if (\$p.Count -ge 2 -and \$p[1] -ne \$boot -and \$age -ge $(( ${WINVM_LOCK_REBOOT_GRACE:-180} )) -and \$uptime -ge $(( ${WINVM_LOCK_REBOOT_GRACE:-180} ))) { return \$true }
+    return \$false
 }
-& cmd.exe /c ('mkdir "' + \$lock + '" 2>nul')
-if (\$LASTEXITCODE -ne 0) { Write-Output 'lost the race'; exit 3 }
-Set-Content -NoNewline -Path (Join-Path \$lock 'owner.txt') -Value "$tok \$boot $kind"
+\$ow = if (Test-Path \$lock) { Mlq-Owner } else { \$null }
+if (\$ow -and \$ow.Text.StartsWith('$tok ')) { Write-Output 'already ours' }
+else {
+    if (Test-Path \$lock) {
+        if (-not (Mlq-IsStale \$ow)) {
+            if (\$ow) { \$p = \$ow.Text.Trim() -split ' '; Write-Output ("held by " + \$p[2] + ", heartbeat " + [int]((Get-Date).ToUniversalTime() - \$ow.Time).TotalSeconds + " s ago") } else { Write-Output 'being taken' }
+            exit 3
+        }
+        Start-Sleep -Seconds $(( ${WINVM_LOCK_TEST_DELAY:-0} ))   # (tests: widen the judged-stale -> break window)
+        # break it under the break mutex, only if it is still the same stale lock
+        if ((Test-Path \$brk) -and ((Get-Date) - (Get-Item \$brk).LastWriteTime).TotalSeconds -ge 60) {
+            Rename-Item \$brk ("mlq.lock.break.old-$tok") -ErrorAction SilentlyContinue
+            Remove-Item -Recurse -Force (Join-Path \$root "mlq.lock.break.old-$tok") -ErrorAction SilentlyContinue
+        }
+        & cmd.exe /c ('mkdir "' + \$brk + '" 2>nul')
+        if (\$LASTEXITCODE -ne 0) { Write-Output 'someone else is breaking a stale lock'; exit 3 }
+        try {
+            \$now = if (Test-Path \$lock) { Mlq-Owner } else { \$null }
+            \$same = (Test-Path \$lock) -and (((-not \$ow) -and (-not \$now)) -or (\$ow -and \$now -and \$now.Text -eq \$ow.Text -and \$now.Time -eq \$ow.Time))
+            if (-not \$same) { Write-Output 'the lock changed hands meanwhile'; exit 3 }
+            Write-Output ('removing a stale lock (' + (\$(if (\$ow) { \$ow.Text.Trim() } else { 'no owner' })) + ')')
+            Rename-Item \$lock ("mlq.lock.stale-$tok")
+            Remove-Item -Recurse -Force (Join-Path \$root "mlq.lock.stale-$tok")
+        } finally { Remove-Item -Recurse -Force \$brk -ErrorAction SilentlyContinue }
+    }
+    & cmd.exe /c ('mkdir "' + \$lock + '" 2>nul')
+    if (\$LASTEXITCODE -ne 0) { Write-Output 'lost the race'; exit 3 }
+    Set-Content -NoNewline -Path \$o -Value "$tok \$boot $kind"
+}
 # with the lock held, leftovers of killed jobs are garbage
 Get-CimInstance Win32_Process -Filter "Name='Moonlight.exe'" | Where-Object { \$_.ExecutablePath -like "\$root\\mlq-*" } |
     ForEach-Object { Write-Output ("killing leftover Moonlight.exe pid " + \$_.ProcessId); Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }
 Get-ScheduledTask -TaskName 'moonlight-e2e-*' -ErrorAction SilentlyContinue | ForEach-Object {
-    Write-Output ("removing leftover task " + \$_.TaskName); Unregister-ScheduledTask -TaskName \$_.TaskName -Confirm:\$false }
-Get-ChildItem -Directory -Path \$root -Filter 'mlq-*' | ForEach-Object {
-    Write-Output ("removing leftover job dir " + \$_.Name); cmd /c rmdir /s /q "\$(\$_.FullName)" }
+    Write-Output ("removing leftover task " + \$_.TaskName); Unregister-ScheduledTask -TaskName \$_.TaskName -Confirm:\$false -ErrorAction SilentlyContinue }
+Get-ChildItem -Directory -Path \$root | Where-Object { \$_.Name -like 'mlq-*' -or \$_.Name -like 'mlq.lock.stale-*' -or \$_.Name -like 'mlq.lock.break.old-*' } | ForEach-Object {
+    Write-Output ("removing leftover " + \$_.Name); cmd /c rmdir /s /q "\$(\$_.FullName)" }
 exit 0
 EOF
 )" || rc=$?
-        [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/>> vm lock: /' >&2
-        if [ $rc -eq 0 ]; then break; fi
-        if [ $rc -ne 3 ] && ! winvm_wait_up; then return 1; fi
+        [ -n "$out" ] && printf '%s\n' "$out" | tr -d '\r' | sed 's/^/>> vm lock: /' >&2
+        case $rc in
+            0) break ;;
+            3) ;;
+            255) winvm_wait_up || return 1 ;;   # ssh itself failed: VM rebooting or unreachable
+            *) echo "!! vm lock: the lock script failed (exit $rc) with the VM reachable" >&2; return 3 ;;
+        esac
         [ "$(date +%s)" -ge "$deadline" ] && return 2
         sleep 15
     done
-    WINVM_LOCK_TOKEN="$tok"
-    # heartbeat (also keeps the lock alive while a long build runs in one ssh call)
+    # heartbeat (also keeps the lock alive while a long build runs in one ssh call); it stops as soon
+    # as the shell that took the lock is gone, so a killed holder's lock goes stale
     (
+        holder=$$
         while sleep 60; do
+            kill -0 "$holder" 2>/dev/null || exit 0
             printf '%s\n' "\$o = '$WINVM_ROOT\\mlq.lock\\owner.txt'; if ((Test-Path \$o) -and (Get-Content \$o -Raw).StartsWith('$tok ')) { (Get-Item \$o).LastWriteTime = Get-Date }" \
                 | winvm_ps >/dev/null 2>&1 || true
         done
@@ -191,8 +271,8 @@ EOF
     return 0
 }
 
-# After a reboot the lock's boot stamp is old (= stale for everyone else): re-stamp it if it is
-# still ours. 1 if someone else took it meanwhile.
+# After a reboot the lock's boot stamp is old: re-stamp it (and its heartbeat) if it is still ours.
+# 1 if someone else took it meanwhile or it can't be checked.
 winvm_lock_restamp() {
     [ -n "$WINVM_LOCK_TOKEN" ] || return 1
     winvm_ps >/dev/null 2>&1 <<EOF
@@ -210,7 +290,8 @@ winvm_unlock() {
     [ -n "$WINVM_LOCK_TOKEN" ] || return 0
     winvm_ps >/dev/null 2>&1 <<EOF || true
 \$lock = '$WINVM_ROOT\\mlq.lock'; \$o = Join-Path \$lock 'owner.txt'
-if ((Test-Path \$o) -and (Get-Content \$o -Raw).StartsWith('$WINVM_LOCK_TOKEN ')) { Remove-Item -Recurse -Force \$lock }
+if ((Test-Path \$o) -and (Get-Content \$o -Raw).StartsWith('$WINVM_LOCK_TOKEN ')) {
+    Rename-Item \$lock 'mlq.lock.stale-$WINVM_LOCK_TOKEN'; Remove-Item -Recurse -Force '$WINVM_ROOT\\mlq.lock.stale-$WINVM_LOCK_TOKEN' }
 EOF
     WINVM_LOCK_TOKEN=""
 }

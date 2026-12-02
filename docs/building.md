@@ -149,10 +149,14 @@ skips: LTCG, `windeployqt`, the WiX MSI and the portable zip. The zip comes back
 (docs/E2E.md).
 
 **Configuration (machine-local, never committed):** `WINVM_SSH=<ssh target>` in the environment or
-as a line in `<workspace>/.env.local` (git-ignored). Unset = `RESULT : SKIP`. Optional:
-`WINVM_BUSY_FILE=<path on this machine>`: a file another tool (e.g. host-setup tooling) holds while
-it changes the VM. While it exists and is younger than 2 h (`WINVM_BUSY_MAX_AGE`), the VM tools
-SKIP and never reboot the VM. `WINVM_REBOOT=0`: the e2e test never reboots the VM. All settings and
+as a line in `<workspace>/.env.local` (git-ignored). A variable set in the environment wins even
+when empty, so `WINVM_SSH=` (or `WINVM=0`) turns the VM off for one command although `.env.local`
+names it; empty/unset everywhere = `RESULT : SKIP`. Every setting below is read the same way.
+Optional: `WINVM_BUSY_FILE=<path on this machine>`: a file another tool (e.g. host-setup tooling)
+holds while it changes the VM; a per-devbox path. While it exists and is younger than 2 h
+(`WINVM_BUSY_MAX_AGE`), the VM tools SKIP and never reboot the VM. `WINVM_REBOOT=0`: the e2e test
+never reboots the VM. `WINVM_CLIENT_ADDR`: the address the VM must use to reach this machine, when
+ssh goes through a jump host or NAT (default: the client address of the VM's ssh session). All settings and
 helpers: `tools/lib/winvm.sh`. `tools/doctor.sh` reports whether the VM answers, its Qt versions,
 Build Tools and the desktop session.
 
@@ -172,11 +176,19 @@ settings, except per-run scheduled tasks `moonlight-e2e-*` of the e2e test and, 
 - `C:\ci\cache\`: persistent downloads: `jom_1_1_7` (sha256-checked) and `nuget` (`NUGET_PACKAGES`:
   the WiX SDK the MSI step restores). Safe to delete; the next run fetches them again.
 - `C:\ci\mlq.lock`: one job at a time on the VM (several devboxes or agents may share it). It holds
-  a token, the VM's boot time and the job kind; the holder refreshes it every 60 s. It is stale when
-  the VM has rebooted since (boot time differs) or the refresh is older than 10 min (holder killed),
-  and is then removed by the next run. Whoever takes the lock removes leftover job dirs, Moonlight
-  processes started from them and `moonlight-e2e-*` tasks: with the lock held nothing can use them.
-  A busy VM is waited for (`WINVM_LOCK_WAIT`, default 1 h for builds), then SKIP.
+  a token, the VM's boot time and the job kind; the holder refreshes it every 60 s from a background
+  loop that stops as soon as the holder's shell is gone (also after `kill -9`). It is stale when the
+  refresh is older than 10 min (`WINVM_LOCK_STALE`), or when it was taken in an earlier boot of the
+  VM and neither the refresh nor the VM's uptime is younger than 180 s (`WINVM_LOCK_REBOOT_GRACE`; a
+  holder that rebooted the VM itself re-stamps it on its first contact, its refresh touches it
+  within 60 s). A stale lock is broken under a second mutex `C:\ci\mlq.lock.break`: the breaker
+  re-reads the owner there and renames + deletes the lock only if it is still the stale one, so two
+  waiters that judged it stale at the same time can't both take it (tested: 3 rounds with the
+  window widened by `WINVM_LOCK_TEST_DELAY`; the loser logs "the lock changed hands meanwhile").
+  Whoever takes the lock removes leftover job dirs, Moonlight processes started from them and
+  `moonlight-e2e-*` tasks: with the lock held nothing can use them. A busy VM is waited for
+  (`WINVM_LOCK_WAIT`, default 1 h for builds), then SKIP; a lock script that fails while the VM
+  answers is a FAILED, not a SKIP.
 
 **How the build matches CI:** the checkout's tracked files (with submodules, at their checked-out
 commits; uncommitted edits to tracked files included; untracked files and `.git` not) are shipped
@@ -184,7 +196,10 @@ as a tarball, so the debug log's commit field (`git rev-parse` at qmake time) is
 builds. `build-arch.bat` and `setup-deps.ps1` run unchanged; the tool only prepares the environment:
 - `vcvars64.bat` and `VC_REDIST_DLL_PATH` are set before `build-arch.bat`, because its `vswhere`
   calls lack `-products *` and so find only full Visual Studio installs, not Build Tools (then it
-  silently skips `vcvarsall` and the redistributable copy). That is an upstream script limitation.
+  silently skips `vcvarsall` and the redistributable copy). That is an upstream script limitation,
+  fixed on `upstream-fix/build-arch-buildtools` (`-products * -requires
+  Microsoft.VisualStudio.Component.VC.Tools.x86.x64`); `WINVM_VCVARS=0` skips the workaround to
+  check such a checkout.
 - jom 1.1.7 from download.qt.io on `PATH`. CI gets jom from Qt Creator. jom 1.1.5 (the Wine image's
   `versions.env`) skips MSVC batch-mode inference rules natively too: it links without compiling and
   fails with LNK1181. So the Wine image's `CONFIG+=no_batch` is a jom 1.1.5 problem, not a Wine one.
@@ -193,8 +208,9 @@ builds. `build-arch.bat` and `setup-deps.ps1` run unchanged; the tool only prepa
 - `TEMP`/`TMP` point into the job dir, so nothing is written outside `C:\ci`.
 
 `RESULT : OK` only if both steps exited 0 and this run produced the zip. The old zip is deleted
-first, so a SKIP or FAILED run never leaves a stale package for the e2e test. A lost connection (for
-example an unattended Windows Update reboot) makes the tool start over once (it notices the new boot time); other lost connections fail the run: just re-run it.
+first, so a SKIP or FAILED run never leaves a stale package for the e2e test. A lost connection makes
+the tool wait for the VM (up to `WINVM_REBOOT_WAIT`, 900 s); if the VM rebooted meanwhile (new boot
+time, e.g. an unattended Windows Update) it starts over once, otherwise the run fails: re-run it.
 
 **Merge gate (qt, default on, 2026-12-03):** `tools/merge-feature.sh qt …` runs it after the Wine
 build on the merged `mine/moonlight-qt`; the E2E step's `qt-windows` test then runs that package on

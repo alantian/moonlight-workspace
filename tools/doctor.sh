@@ -209,7 +209,7 @@ elif ! winvm_ssh 'exit 0' >/dev/null 2>&1 </dev/null; then
     warn "Windows VM" "WINVM_SSH is set but the VM does not answer over ssh (key auth, BatchMode)" ""
 else
     vm="$(printf '%s\n' "\$q = @(Get-ChildItem 'C:\\Qt\\*\\msvc2022_64\\bin\\qmake.exe' -ErrorAction SilentlyContinue | ForEach-Object { \$_.FullName.Split('\\')[2] }) -join ','; \$vs = & \"\${env:ProgramFiles(x86)}\\Microsoft Visual Studio\\Installer\\vswhere.exe\" -latest -products * -property catalog_productDisplayVersion 2>\$null; Write-Output \"Qt [\$q], VS Build Tools [\$vs]\"" | winvm_ps 2>/dev/null | tr -d '\r' | tail -1)"
-    ok "Windows VM" "reachable; ${vm:-?}; session: $(winvm_session 2>/dev/null)"
+    ok "Windows VM" "reachable; ${vm:-?}; session (state:name, Active sessions of others): $(winvm_session_info 2>/dev/null)"
     if why="$(winvm_busy)"; then warn "Windows VM busy" "$why" ""; fi
 fi
 
