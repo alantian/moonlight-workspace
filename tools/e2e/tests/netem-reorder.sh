@@ -1,20 +1,25 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
-# desc: netem reordering (down 20±10 ms, every 5th packet sent at once with 25 % chance = ~5 % of packets ~20 ms early), 15 s: no termination, frames every second. Records common-c's frame drops on reordering (backlog commonc-reorder-tolerance)
+# desc: netem reordering (down 20±10 ms, every 5th packet sent at once with 25 % chance = ~5 % of packets ~20 ms early), 15 s: common-c holds the early packets until the frame before them is complete (commonc-reorder-tolerance), so nearly every frame arrives
 e2e_test() {
     # shellcheck disable=SC1091  # lib/netem.sh, checked on its own
     . "$E2E_DIR/lib/netem.sh"
     netem_stream_test "delay 20ms 10ms distribution normal rate 1gbit reorder 25% gap 5" "delay 10ms 5ms rate 1gbit" 15
     netem_summary reorder
     netem_expect_alive
-    # Measured 2026-12-02: ~370-390 of 900 frames, 80-95 unrecoverable frames, 220-240 IDR requests on both
-    # hosts: common-c gives up a frame as soon as a packet of the next one arrives. These limits only
-    # guard against getting worse; tighten them when commonc-reorder-tolerance lands.
-    netem_expect frames -ge 250 "video frames in 15 s"
+    # Measured 2026-12-02 with commonc-reorder-tolerance (3 runs per host): 895-901 of 900 frames, slowest
+    # second 58-59, 0-1 unrecoverable frames, 0-2 IDR requests, 0-2 frames lost before the depacketizer,
+    # p99 frame gap 51-55 ms (the netem delay itself). What is still lost: the first frame or two until
+    # common-c has seen out-of-order data, and frames whose packets are more than 25 ms late.
+    # Before the fix: 354-422 frames, 64-97 unrecoverable, 218-248 IDR requests.
+    netem_expect frames -ge 850 "video frames in 15 s"
+    netem_expect fps_min -ge 50 "frames in the slowest second"
     netem_expect stall_s -eq 0 "seconds with fewer than 10 frames"
-    netem_expect unrecoverable_frames -le 200 "unrecoverable frames"
-    netem_expect idr_requests -le 400 "IDR requests"
+    netem_expect unrecoverable_frames -le 6 "unrecoverable frames"
+    netem_expect net_dropped_frames -le 10 "frames lost before the depacketizer"
+    netem_expect idr_requests -le 8 "IDR requests"
+    netem_expect gap_p99_ms -le 80 "p99 frame gap (ms)"
     netem_expect audio -ge 2000 "audio packets"
     netem_done
 }
