@@ -8,11 +8,12 @@ e2e_test() {
     netem_stream_test "delay 20ms 10ms distribution normal rate 1gbit reorder 25% gap 5" "delay 10ms 5ms rate 1gbit" 15
     netem_summary reorder
     netem_expect_alive
-    # Measured 2026-12-02 with commonc-reorder-tolerance (3 runs per host): 895-901 of 900 frames, slowest
-    # second 58-59, 0-1 unrecoverable frames, 0-2 IDR requests, 0-2 frames lost before the depacketizer,
-    # p99 frame gap 51-55 ms (the netem delay itself). What is still lost: the first frame or two until
-    # common-c has seen out-of-order data, and frames whose packets are more than 25 ms late.
-    # Before the fix: 354-422 frames, 64-97 unrecoverable, 218-248 IDR requests.
+    # Measured 2026-12-02 with commonc-reorder-tolerance + commonc-reorder-followup (exact 50 ms deferral
+    # time; 4 runs per host): 898-900 of 900 frames, slowest second 57-59, 0-2 unrecoverable frames, 1-2 IDR
+    # requests, 1-3 frames lost before the depacketizer, p99 frame gap 51-54 ms (the netem delay itself).
+    # What is still lost: the first frame or two until common-c has seen out-of-order data. With an exact
+    # 25 ms deferral time: 862-879 frames, 6-10 IDR requests. Before the fix: 354-422 frames, 64-97
+    # unrecoverable, 218-248 IDR requests.
     netem_expect frames -ge 850 "video frames in 15 s"
     netem_expect fps_min -ge 50 "frames in the slowest second"
     netem_expect stall_s -eq 0 "seconds with fewer than 10 frames"

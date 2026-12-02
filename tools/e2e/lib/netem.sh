@@ -21,6 +21,8 @@
 #                                    dedicated host + pattern, impairment set before connecting,
 #                                    SECONDS of 720p60 H.264; writes $E2E_ART/stream.json and the stats
 #                                    file read by netem_stat; sets NETEM_HOST (stop it with netem_done)
+#                                    NETEM_HOST_ENV="KEY=VALUE" is passed to the host container (e.g.
+#                                    "EXTRA_CONF=lan_encryption_mode = 1" so the host offers video encryption)
 #   netem_stat KEY                   one value of the last stream (e2e-stream fields incl. the
 #                                    "netstats" line, plus fps_min / fps_avg = per-second video frames
 #                                    from tick 2 on, and stall_s = seconds with fewer than 10 frames)
@@ -84,7 +86,7 @@ netem_stream_test() {
     local down="${E2E_NETEM_DOWN-$1}" up="${E2E_NETEM_UP-$2}" secs="$3" why
     shift 3
     mkdir -p "$E2E_ART"
-    NETEM_HOST="$(e2e_host_start "$E2E_HOST")" || { e2e_expect "dedicated host started" false; e2e_done; }
+    NETEM_HOST="$(e2e_host_start "$E2E_HOST" "" ${NETEM_HOST_ENV:+"$NETEM_HOST_ENV"})" || { e2e_expect "dedicated host started" false; e2e_done; }
     e2e_expect "paired with the dedicated host" e2e_pair "$NETEM_HOST"
     if ! why="$(netem_probe "$NETEM_HOST")"; then e2e_host_stop "$NETEM_HOST"; e2e_skip "$why"; fi
     e2e_pattern_start "$NETEM_HOST" || e2e_log "test picture did not start (root window only)"
@@ -109,7 +111,7 @@ netem_stat() { cat "$E2E_ART/stats.txt" "$E2E_ART/netem-counters.txt" 2>/dev/nul
 netem_summary() {
     local line k
     line="$1:"
-    for k in rc frames fps_min fps_avg stall_s idr idr_requests rfi_requests fec_recovered_frames fec_recovered_shards \
+    for k in rc video_encrypted frames fps_min fps_avg stall_s idr idr_requests rfi_requests fec_recovered_frames fec_recovered_shards \
              unrecoverable_frames net_dropped_frames status_poor terminated rtt_ms gap_p50_ms gap_p99_ms gap_max_ms \
              gaps_over_50ms gaps_over_100ms audio audio_fec_recovered audio_fec_failed down_sent down_dropped up_sent up_dropped; do
         line="$line $k=$(netem_stat "$k")"

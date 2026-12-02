@@ -130,6 +130,9 @@ static void cl_terminated(int err) {
   fflush(stdout);
 }
 
+/* common-c internal (Connection.c): the SS_ENC_* features negotiated for this session; 0x02 = video */
+extern uint32_t EncryptionFeaturesEnabled;
+
 #define LOGPFX(p) (strncmp(fmt, p, sizeof(p) - 1) == 0)
 static void count_log(const char *fmt, va_list ap) {
   if (LOGPFX("Recovered %d video data shards")) {
@@ -266,6 +269,7 @@ static void usage(void) {
           "       e2e-stream --address A --appver V --gfever V --rtsp-url U --scm N --rikey HEX32 --rikeyid N\n"
           "                  [--width 1280 --height 720 --fps 60 --bitrate 10000 --formats 0x1 --seconds 10]\n"
           "                  [--min-frames N --min-audio N --dump-video FILE --verbose]\n"
+          "                  [--encryption audio|all|none|MASK]   (ENCFLG_*, default audio; all = video too, like moonlight-qt)\n"
           "                  [--input SPEC]   (wait:MS key:VK[:MODS] rel:DX:DY abs:X:Y:W:H btn:N scroll:N hscroll:N\n"
           "                                    text:S pad:N:BUTTONS, comma-separated)\n"
           "                  [--pyrowave-fallback-bitrate KBPS --audio-codecs MASK]   (fork-only fields)\n");
@@ -319,6 +323,10 @@ int main(int argc, char **argv) {
     else if (ARG("--min-audio")) min_audio = atoi(v);
     else if (ARG("--dump-video")) dump = v;
     else if (ARG("--input")) input = v;
+    else if (ARG("--encryption")) {
+      sc.encryptionFlags = strcmp(v, "all") == 0 ? ENCFLG_ALL : strcmp(v, "audio") == 0 ? ENCFLG_AUDIO
+                         : strcmp(v, "none") == 0 ? ENCFLG_NONE : (int) strtol(v, NULL, 0);
+    }
     else if (ARG("--pyrowave-fallback-bitrate")) {
 #ifdef HAVE_PYROWAVEFALLBACKBITRATE
       sc.pyrowaveFallbackBitrate = atoi(v);
@@ -427,12 +435,13 @@ int main(int argc, char **argv) {
     audio_fec_failed = as.packetCountFecFailed;
   }
 #endif
+  int video_encrypted = (EncryptionFeaturesEnabled & 0x02) != 0;
   LiStopConnection();
-  printf("E2E netstats fec_recovered_frames=%d fec_recovered_shards=%d unrecoverable_frames=%d idr_requests=%d "
+  printf("E2E netstats video_encrypted=%d fec_recovered_frames=%d fec_recovered_shards=%d unrecoverable_frames=%d idr_requests=%d "
          "rfi_requests=%d net_dropped_frames=%d idr_waits=%d status_poor=%d rtt_ms=%u rtt_var_ms=%u "
          "gap_p50_ms=%d gap_p99_ms=%d gap_max_ms=%d gaps_over_50ms=%d gaps_over_100ms=%d gaps_over_250ms=%d "
          "audio_fec_recovered=%u audio_fec_failed=%u\n",
-         atomic_load(&g_fec_recovered_frames), atomic_load(&g_fec_recovered_shards), atomic_load(&g_unrecoverable),
+         video_encrypted, atomic_load(&g_fec_recovered_frames), atomic_load(&g_fec_recovered_shards), atomic_load(&g_unrecoverable),
          atomic_load(&g_idr_requests), atomic_load(&g_rfi_requests), atomic_load(&g_net_dropped_frames),
          atomic_load(&g_idr_waits), atomic_load(&g_status_poor), rtt, rtt_var, gap_percentile(50), gap_percentile(99),
          g_gap_max_ms, gaps_over(50), gaps_over(100), gaps_over(250), audio_fec_recovered, audio_fec_failed);
