@@ -226,7 +226,7 @@ placeholder ids.
 | common-c | `tests/test_capability_vectors.c`: the DESCRIBE decisions (PW-2, codec choice, audio offer) and MANIFEST integrity | ctest with `BUILD_ABI_REGRESSION_TESTS=ON` (CI job "Steam Controller regressions") |
 | Qt | `app/backend/capabilityselftest.cpp` runs NvComputer / NvApp over serverinfo + apps (vectors embedded via `app/capabilityvectors.qrc`) | the `MOONLIGHT_QML_SELFTEST=1` self-test, so `tools/build-qt.sh` |
 | Android | `app/src/test/java/com/limelight/nvstream/http/CapabilityVectorsTest.java` (JUnit 4 + kXML2) runs `NvHTTP.getComputerDetails()` / `NvApp` | `testNonRootDebugUnitTest` (default in `tools/build-android.sh` now), CI `gradlew build`, merge gate `build connectedCheck` |
-| iOS | `MoonlightTests/CapabilityVectorsTests.m` (XCTest, hosted in the app; vectors copied into the test bundle as a folder reference) runs `ServerInfoResponse populateHost:` / `hardwareMetricsSupported` / `frameLimiterDescription` and `TemporaryApp hostControl` over `serverinfo/` + `apps/` | `MoonlightTests` (iOS) and `MoonlightTVTests` (tvOS) in the `test` job of the fork's `ci.yml` (`feat/ios-xctest`) |
+| iOS | `MoonlightTests/CapabilityVectorsTests.m` (XCTest, hosted in the app; vectors copied into the test bundle as a folder reference) runs `ServerInfoResponse populateHost:` / `hardwareMetricsSupported` / `frameLimiterDescription` and `TemporaryApp hostControl` over `serverinfo/` + `apps/` | `MoonlightTests` (iOS) and `MoonlightTVTests` (tvOS) in the fork's `test.yml` workflow (`feat/ios-xctest`) |
 
 **Not covered yet:** launch-URL vectors (VD-1 parameters, `psmap`, `clientName` encoding) and
 launch-response vectors (LW-1). The URL builders are inline in network code in all three clients

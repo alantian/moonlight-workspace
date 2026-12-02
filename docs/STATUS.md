@@ -70,7 +70,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
-- **`ios-xctest`** (claimed 2026-12-02, `feat/ios-xctest` tip `16d356b`, CI green: Test iOS 41 unit + 1 UI, Test tvOS 49 unit + 1 UI, NOT merged): XCTest/XCUITest targets + `test` job in ci.yml. Includes a fix for a **tvOS first-launch deadlock** on vibe (Logger.m debug-logging observer) — worth merging soon. Next: independent review, then merge (iOS merges need a Mac or `tools/check-ios-ci.sh`).
+- **`ios-xctest`** (claimed 2026-12-02, `feat/ios-xctest` tip `16d356b`, CI green: Test iOS 41 unit + 1 UI, Test tvOS 49 unit + 1 UI, NOT merged): XCTest/XCUITest targets + fork-only `test.yml` workflow (review MERGE; follow-ups `a3c6811`). Includes a fix for a **tvOS first-launch deadlock** on vibe (Logger.m debug-logging observer) — worth merging soon. Next: independent review, then merge (iOS merges need a Mac or `tools/check-ios-ci.sh`).
 - **`qt-unit-tests-followup`** (claimed 2026-12-02, `feat/qt-unit-tests-followup` tip `7935b190`, gate OK, NOT merged): review follow-ups of qt-unit-tests (hermetic tst_capability, CI timeout; workspace build-qt.sh timeout/REBUILD_IMAGE/disable-prebuilts already committed). Next: review + merge.
 - **`qt-unit-tests`** (claimed 2026-12-02, `feat/qt-unit-tests` tip `fb5da466`, implemented, gate OK + CI green, NOT merged): headless Qt Test + Qt Quick Test suite `tests/tests.pro` (688 checks, 6 suites), run by tools/build-qt.sh (`unittests:` line, gates RESULT) and CI job `unit-tests`. Next: independent review, then `tools/merge-feature.sh qt qt-unit-tests`.
 - **Catch-up run 2026-11-30 (moonlight-catchup workflow), landed on `vibe`** — each independently

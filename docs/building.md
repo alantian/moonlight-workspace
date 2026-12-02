@@ -201,9 +201,10 @@ registry (the toolchain isn't redistributable).
   `xcodebuild test -project Moonlight.xcodeproj -scheme Moonlight -destination 'platform=iOS Simulator,name=iPhone 16'`
   (tvOS: `-scheme "Moonlight TV" -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)'`;
   unit tests only: `-only-testing:MoonlightTests`). Simulator builds are signed ad hoc, no team needed.
-  CI: the `test` job of the fork's `ci.yml` (iOS + tvOS, simulator created from a pinned device type
-  and the newest runtime, `.xcresult` artifact on failure), so `tools/check-ios-ci.sh` (workflow "CI")
-  gates on it. New test files must be added to both unit targets (the project file is edited with the
+  CI: the fork-only workflow `.github/workflows/test.yml` ("Test": iOS + tvOS, simulator created from
+  a pinned device type (fallback: first available iPhone / Apple TV type) and the newest runtime,
+  `.xcresult` artifact on failure); `tools/check-ios-ci.sh` requires it (with "CI" and "IPA") whenever
+  the commit has that file. New test files must be added to both unit targets (the project file is edited with the
   `xcodeproj` Ruby gem on Linux). Not part of `tools/check-ios.sh` yet.
 
 ## Reference timings (32 cores, upstream master, 2026-11-29)
