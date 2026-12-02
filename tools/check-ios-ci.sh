@@ -20,7 +20,14 @@ echo ">> waiting for $SLUG ${WFS[*]} on ${SHA:0:8} ($BR)"
 while :; do
   ok=1; pending=0
   for wf in "${WFS[@]}"; do
-    c="$(gh run list -R "$SLUG" --workflow "$wf" --commit "$SHA" --limit 1 --json status,conclusion --jq '.[0] | (.status + " " + (.conclusion // ""))' 2>/dev/null)"
+    # The same commit can be built on several branches (a feat branch created from vibe re-runs vibe's
+    # head, and a newer push to that branch cancels the run). A success on any branch counts; otherwise
+    # report the newest run that is not "cancelled" (cancelled only if every run was cancelled).
+    c="$(gh run list -R "$SLUG" --workflow "$wf" --commit "$SHA" --limit 20 --json status,conclusion --jq '
+      if length == 0 then ""
+      elif any(.[]; .conclusion == "success") then "completed success"
+      else ((map(select(.conclusion != "cancelled")) + .)[0] | (.status + " " + (.conclusion // "")))
+      end' 2>/dev/null)"
     case "$c" in
       "completed success") ;;
       completed*) echo "   $wf: ${c#completed }"; ok=0 ;;
