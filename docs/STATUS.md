@@ -70,6 +70,11 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Released 2026-12-02 14:00 JST:** Qt `v6.2.0-vibe.10` (`222c83f40`), Android `v12.2-vibe.8` (`4b5d2c70a`), iOS
+  `v9.0.2-vibe.10` (`75d127e`; `vibe.9` carried the tvOS launch-deadlock fix), common-c `vibe.4` (`1489f2a`, RTP reorder
+  tolerance). CI green on each. Testing now: local e2e incl. real Qt + Android apps, software PyroWave, netem;
+  Qt unit suite in gate + CI; iOS unit + UI tests in CI; Windows build under Wine in the Qt gate.
+
 - **`commonc-reorder-tolerance` + `commonc-reorder-followup`**: both merged into common-c vibe (004fd4f, then 1489f2a: encrypted-video OOS detection, exact 50 ms deferral timeout, tests). With `commonc-bump-reorder2` (2026-12-02) all three clients pin 1489f2a: qt vibe 222c83f40, android vibe 4b5d2c70a, ios vibe 75d127e (gates green: build + unit tests, Windows MSVC build, e2e incl. qt-headless / android-headless, iOS CI IPA + Test; one e2e flake on the first Android gate run: pyrowave-stream 49 lost buffers under emulator load, 3/3 clean single-test reruns). Owner may still prefer the 25 ms deferral over 50 ms.
 - **`ios-xctest`** (claimed 2026-12-02, `feat/ios-xctest` tip `a3c6811` (review follow-ups), check-ios-ci.sh CI+IPA+Test green: Test iOS 41 unit + 1 UI, Test tvOS 49 unit + 1 UI, NOT merged): XCTest/XCUITest targets + fork-only `test.yml` workflow (review MERGE; follow-ups `a3c6811`). Includes a fix for a **tvOS first-launch deadlock** on vibe (Logger.m debug-logging observer) — worth merging soon. Next: independent review, then merge (iOS merges need a Mac or `tools/check-ios-ci.sh`).
 - **`qt-unit-tests-followup`** (claimed 2026-12-02, `feat/qt-unit-tests-followup` tip `7935b190`, gate OK, NOT merged): review follow-ups of qt-unit-tests (hermetic tst_capability, CI timeout; workspace build-qt.sh timeout/REBUILD_IMAGE/disable-prebuilts already committed). Next: review + merge.
