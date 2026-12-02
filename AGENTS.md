@@ -135,6 +135,8 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   defaults, wording and setting names across clients; reuse one design where platforms share code
   (e.g. native Metal PyroWave for macOS + iOS). Reviews check cross-client consistency too.
 - Wants long autonomous multi-agent runs; don't block on questions with sensible defaults.
+- **Keep the coordinator free** (owner, 2026-12-02): do implementation, research, reviews and long waits in
+  subagents (background), so the main conversation stays responsive; the main thread coordinates and merges.
 - **Catch-up triage rule** (owner, 2026-11-30): small and medium changes that are useful with a
   Vibeshine/Sunshine host → port without asking. Bigger features (multi-day, cross-client designs, UI
   reworks) → backlog row with status `todo` and "needs owner triage" in the notes; don't implement until
