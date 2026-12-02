@@ -416,9 +416,11 @@ int main(int argc, char **argv) {
     if (s % 10 == 9) {
       struct timespec now;
       clock_gettime(CLOCK_REALTIME, &now);
-      printf("E2E tick t=%d frames=%d audio=%d ms=%lld idr_req=%d unrecov=%d\n", (s + 1) / 10, atomic_load(&g_frames),
+      uint32_t trtt = 0, trtt_var = 0;
+      if (!LiGetEstimatedRttInfo(&trtt, &trtt_var)) trtt = 0;
+      printf("E2E tick t=%d frames=%d audio=%d ms=%lld idr_req=%d unrecov=%d rtt=%u\n", (s + 1) / 10, atomic_load(&g_frames),
              atomic_load(&g_audio), (long long) now.tv_sec * 1000 + now.tv_nsec / 1000000,
-             atomic_load(&g_idr_requests), atomic_load(&g_unrecoverable));
+             atomic_load(&g_idr_requests), atomic_load(&g_unrecoverable), trtt);
       fflush(stdout);
     }
   }
