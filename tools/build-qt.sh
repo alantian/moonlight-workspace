@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build a moonlight-qt checkout (clone or git worktree), then run its QML self-test.
+# Build a moonlight-qt checkout (clone or git worktree), then run its QML self-test and its
+# headless unit-test suite (tests/tests.pro: Qt Test + Qt Quick Test, `make -k check` offscreen).
 # Usage: tools/build-qt.sh [path-to-moonlight-qt] [-- extra qmake args]
 # Modes (BUILD_MODE):
 #   container  (default on Linux) inside the qt-linux podman/docker image (Arch, Qt 6)
@@ -10,12 +11,13 @@
 #              system qmake6/qmake + pkg-config deps (you install them).
 # Env:   JOBS (default: CPU count), CONFIG_NAME (release|debug, default release),
 #        CLEAN=1 (wipe build dir first), BUILD_DIR (override output dir),
-#        SKIP_QML_SELFTEST=1, KEEP_SUBMODULES=1 (don't sync submodules)
+#        SKIP_QML_SELFTEST=1, SKIP_UNITTESTS=1, KEEP_SUBMODULES=1 (don't sync submodules)
 #        container: REBUILD_IMAGE=1, CONTAINER_ENGINE (podman|docker)
 #        native:    QT_DIR (Qt prefix containing bin/qmake; skips aqtinstall), QT_VERSION
 #                   (override CI's version), UNIVERSAL=1 (macOS x86_64+arm64 like CI; default
 #                   host arch only), DEPLOY=1 (macOS: run macdeployqt on the bundle)
-# Output: build/qt-<checkout-name>/app/moonlight (Linux) or .../app/Moonlight.app (macOS).
+# Output: build/qt-<checkout-name>/app/moonlight (Linux) or .../app/Moonlight.app (macOS);
+#         unit tests in build/qt-<checkout-name>/tests (log: unittests.log there).
 # Re-run safe: make/qmake resume an interrupted build (CLEAN=1 for a from-scratch one); the
 # aqtinstall Qt and the macOS prebuilt deps count as installed only via a success stamp.
 set -euo pipefail
@@ -56,16 +58,20 @@ mkdir -p "$BUILD_DIR"
 echo "$BUILD_MODE" > "$BUILD_DIR/.build-mode"   # read by tools/qml-selftest.sh
 
 # ---------------------------------------------------------------------------------------
-build_container() {
-    local engine image gitcommon
+QT_IMAGE="localhost/moonlight-qt-build:latest"
+# Run a command in the qt-linux image (built on first use) with the source + build dir mounted at
+# identical paths (for worktrees also the git common dir), working directory $BUILD_DIR.
+#   container_run [-e VAR=value]... -- <command...>
+container_run() {
+    local engine gitcommon envs=()
+    while [[ "$1" != "--" ]]; do envs+=("$1"); shift; done; shift
     engine="$(container_engine)"; [[ -n "$engine" ]] || die "no podman/docker found (or use BUILD_MODE=native)"
-    image="localhost/moonlight-qt-build:latest"
-    if [[ -n "${REBUILD_IMAGE:-}" ]] || ! "$engine" image inspect "$image" >/dev/null 2>&1; then
-        echo ">> building image $image"
-        "$engine" build ${REBUILD_IMAGE:+--pull --no-cache} -t "$image" \
+    if [[ -n "${REBUILD_IMAGE:-}" ]] || ! "$engine" image inspect "$QT_IMAGE" >/dev/null 2>&1; then
+        echo ">> building image $QT_IMAGE"
+        "$engine" build ${REBUILD_IMAGE:+--pull --no-cache} -t "$QT_IMAGE" \
             -f "$WS_TOOLS/containers/qt-linux/Containerfile" "$WS_TOOLS/containers/qt-linux"
+        REBUILD_IMAGE=""   # once per run (the unit tests reuse the image)
     fi
-    # Source + build dir at identical paths; for worktrees also the git common dir.
     local mounts=(-v "$SRC:$SRC:ro,z" -v "$BUILD_DIR:$BUILD_DIR:z")
     if gitcommon="$(git -C "$SRC" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
         case "$gitcommon" in "$SRC"/*) ;; *) mounts+=(-v "$gitcommon:$gitcommon:ro,z");; esac
@@ -73,11 +79,46 @@ build_container() {
     local userns=()
     [[ "$engine" == podman ]] && userns=(--userns=keep-id)
     [[ "$engine" == docker ]] && userns=(--user "$(id -u):$(id -g)")
-    echo ">> building $SRC -> $BUILD_DIR ($CONFIG_NAME, -j$JOBS, $engine container)"
+    "$engine" run --rm ${userns[@]+"${userns[@]}"} "${mounts[@]}" -w "$BUILD_DIR" -e HOME=/tmp \
+        ${envs[@]+"${envs[@]}"} "$QT_IMAGE" "$@"
+}
+
+build_container() {
+    echo ">> building $SRC -> $BUILD_DIR ($CONFIG_NAME, -j$JOBS, $(container_engine) container)"
     # shellcheck disable=SC2016  # the bash -c script is expanded by the container shell
-    "$engine" run --rm ${userns[@]+"${userns[@]}"} "${mounts[@]}" -w "$BUILD_DIR" -e HOME=/tmp "$image" \
-        bash -c 'set -e; qmake6 "$1" CONFIG+="$2" "${@:4}" && make -j"$3"' _ \
+    container_run -- bash -c 'set -e; qmake6 "$1" CONFIG+="$2" "${@:4}" && make -j"$3"' _ \
         "$SRC/moonlight-qt.pro" "$CONFIG_NAME" "$JOBS" ${EXTRA_QMAKE_ARGS[@]+"${EXTRA_QMAKE_ARGS[@]}"}
+}
+
+# Headless unit tests (tests/tests.pro) in $BUILD_DIR/tests, built with the app's toolchain and
+# run with `make -k check` offscreen, exactly like the fork's `unit-tests` CI job (which adds
+# ASan/UBSan). Output: $BUILD_DIR/tests/unittests.log. Exit status: qmake/make/check's.
+#   $1 = qmake (native mode only)
+UNITTEST_SCRIPT='set -e; mkdir -p "$1"; cd "$1"
+qmake=$2; shift 2
+"$qmake" "$@" CONFIG-=debug_and_release
+make -j"$JOBS"
+QT_QPA_PLATFORM=offscreen make -k check'
+run_unittests() {
+    local dir="$BUILD_DIR/tests"   # incremental, like the app (the build dir is per checkout)
+    if [[ "$BUILD_MODE" == native ]]; then
+        JOBS="$JOBS" bash -c "$UNITTEST_SCRIPT" _ "$dir" "$1" "$SRC/tests/tests.pro" CONFIG+="$CONFIG_NAME" \
+            ${2:+"$2"}
+    else
+        container_run -e "JOBS=$JOBS" -- bash -c "$UNITTEST_SCRIPT" _ "$dir" qmake6 \
+            "$SRC/tests/tests.pro" CONFIG+="$CONFIG_NAME"
+    fi
+}
+
+# Per-suite PASS/FAIL line counts of a unittests.log ("make[1]: Entering directory '…/<suite>'").
+#   prints: <checks> <failures> <suites> <suite list "name N, ...">
+unittest_counts() {
+    awk '/Entering directory/ { d = $NF; gsub(/[\047`]/, "", d); n = split(d, p, "/"); s = p[n]
+                                 if (!(s in c)) { order[++k] = s; c[s] = 0 } }
+         /^PASS/ { c[s]++; pass++ }
+         /^FAIL/ { fail++ }
+         END { list = ""; for (i = 1; i <= k; i++) list = list (i > 1 ? ", " : "") order[i] " " c[order[i]]
+               printf "%d %d %d %s\n", pass, fail, k, list }' "$1"
 }
 
 # Qt version / aqtinstall source the fork's macOS CI uses (falls back to known-good values).
@@ -184,6 +225,7 @@ grep -E "^Project MESSAGE:" "$BUILD_DIR/build.log" | sort -u | sed 's/^/feature:
 if [[ $RC -ne 0 || ! -x "$BIN" ]]; then
     echo "RESULT : FAILED (exit $RC)"; if [[ $RC -ne 0 ]]; then exit "$RC"; fi; exit 1
 fi
+FAILED_STEPS=()
 # QML pages are only compiled at runtime, so a broken page still builds. Run the
 # app's QML self-test (tools/qml-selftest.sh) before declaring success.
 if [[ -n "${SKIP_QML_SELFTEST:-}" ]]; then
@@ -197,9 +239,42 @@ else
         echo "qmltest: FAILED"
         grep -E '^(FAIL|QML self-test)' "$BUILD_DIR/qml-selftest.txt" | sed 's/^/qmltest: /' || true
         echo "qmltest: details in $BUILD_DIR/qml-selftest.txt and $BUILD_DIR/qml-selftest.log"
-        echo "RESULT : FAILED (QML self-test)"
-        exit 1
+        FAILED_STEPS+=("QML self-test")
     fi
+fi
+# Unit tests (tests/tests.pro): a failing or unbuildable test fails the build like the self-test.
+if [[ -n "${SKIP_UNITTESTS:-}" ]]; then
+    echo "unittests: SKIPPED (SKIP_UNITTESTS set)"
+elif [[ ! -f "$SRC/tests/tests.pro" ]]; then
+    echo "unittests: SKIPPED (checkout predates tests/tests.pro)"
+else
+    UT_QMAKE=""; UT_ARCH=""
+    if [[ "$BUILD_MODE" == native ]]; then
+        if [[ "$OS" == macos ]]; then
+            UT_QMAKE="$(find_qt_macos)/bin/qmake"; UT_ARCH="QMAKE_APPLE_DEVICE_ARCHS=$(uname -m)"
+        elif [[ -n "${QT_DIR:-}" ]]; then UT_QMAKE="$QT_DIR/bin/qmake"
+        elif have qmake6; then UT_QMAKE=qmake6
+        else UT_QMAKE=qmake; fi
+    fi
+    UT_LOG="$BUILD_DIR/tests/unittests.log"
+    set +e
+    ( run_unittests "$UT_QMAKE" "$UT_ARCH" ) > "$BUILD_DIR/unittests.tmp" 2>&1
+    UT_RC=$?
+    set -e
+    mkdir -p "$BUILD_DIR/tests" && mv -f "$BUILD_DIR/unittests.tmp" "$UT_LOG"
+    read -r UT_PASS UT_FAIL UT_SUITES UT_LIST <<< "$(unittest_counts "$UT_LOG")"
+    if [[ $UT_RC -eq 0 && $UT_FAIL -eq 0 && $UT_PASS -gt 0 ]]; then
+        echo "unittests: PASSED ($UT_PASS checks, $UT_SUITES suites: $UT_LIST)"
+    else
+        echo "unittests: FAILED (exit $UT_RC, $UT_FAIL failed of $((UT_PASS + UT_FAIL)) checks; $UT_LIST)"
+        grep -E '^(FAIL|   (Loc|Actual|Expected))|error:|Error [0-9]' "$UT_LOG" | head -20 | sed 's/^/unittests: /' || true
+        echo "unittests: details in $UT_LOG"
+        FAILED_STEPS+=("unit tests")
+    fi
+fi
+if [[ ${#FAILED_STEPS[@]} -gt 0 ]]; then
+    echo "RESULT : FAILED ($(IFS=,; echo "${FAILED_STEPS[*]}" | sed 's/,/, /g'))"
+    exit 1
 fi
 echo "RESULT : OK"
 if [[ "$OS" == macos ]]; then echo "app    : $BUILD_DIR/app/Moonlight.app"; fi

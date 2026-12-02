@@ -60,6 +60,23 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
   (`qmltest:` line in the summary). `SKIP_QML_SELFTEST=1` skips it; checkouts without the self-test
   (pre `feat/qt-debug-mode`) are skipped automatically. Output: `build/qt-<name>/qml-selftest.{txt,log}`.
   QML errors are runtime-only, so this is what catches a page that silently fails to load.
+- Then the **unit tests** (checkouts with `tests/tests.pro`): the headless Qt Test + Qt Quick Test
+  suite is built with the same toolchain into `build/qt-<name>/tests` (incremental) and run with
+  `QT_QPA_PLATFORM=offscreen make -k check` — in the container, or natively with the same qmake
+  on macOS / `BUILD_MODE=native`. Summary line `unittests: PASSED (<checks> checks, <n> suites:
+  <suite> <checks>, …)` (checks = `PASS` lines: one per Qt Test function / data row, one per
+  check of the plain suites); a failing or unbuildable test prints `unittests: FAILED` with the
+  failing assertions and makes `RESULT : FAILED (unit tests)`, so the merge gate blocks.
+  `SKIP_UNITTESTS=1` skips it; checkouts without the suite are skipped automatically. Log:
+  `build/qt-<name>/tests/unittests.log`. The fork's CI job `unit-tests` (`.github/workflows/build.yml`)
+  runs the same `make -k check` on ubuntu-latest's Qt 6 under ASan/UBSan.
+  Suites (`tests/<suite>/`): `capability` (shared capability vectors via CapabilitySelfTest),
+  `deeplink`, `steamcontroller`, `qml` (Qt Quick Test of `app/gui/*.js` helpers, e.g.
+  `BitrateNotches.js`: notch tables, nearest/jump/step, codec-switch bitrate rule),
+  `streamingpreferences` (reload/save migrations on a temporary QSettings), `vrrratepolicy`.
+  Add a suite: new `tests/<name>/<name>.pro` with `CONFIG += testcase` (`qmltestcase` for QML;
+  a `tst_*.qml` in `tests/qml` needs no `.pro` change) and list it in `tests/tests.pro`. Keep tests
+  headless (no network, no GPU, no real settings: point QSettings at a temporary dir).
 
 ## Windows build under Wine (local, optional)
 
