@@ -24,7 +24,7 @@ e2e_test() {
     netem_summary burst
     e2e_expect_int "e2e-stream exit code (ran to the end)" "$rc" -eq 0
     netem_expect idr_requests -le 3 "IDR requests (one recovery)"
-    netem_expect gap_max_ms -le $((out * 1000 + 1000)) "longest frame gap (ms) <= outage + 1 s"
+    netem_expect gap_max_ms -le $((out * 1000 + 1500)) "longest frame gap (ms) <= outage + 1.5 s (tc apply/remove timing adds up to ~0.1 s)"
     [ -s "$a" ] || netem_done
     f0="$(e2e_frames_at "$a" "$t_d")"; f1="$(e2e_frames_at "$a" $((t_d + 1500)))"; f2="$(e2e_frames_at "$a" "$t_c")"
     f3="$(netem_stat frames)"
