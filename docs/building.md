@@ -67,7 +67,10 @@ openssl, mesa/EGL/GL, wayland, X11, pulse/alsa). Image tag: `localhost/moonlight
   <suite> <checks>, …)` (checks = `PASS` lines: one per Qt Test function / data row, one per
   check of the plain suites); a failing or unbuildable test prints `unittests: FAILED` with the
   failing assertions and makes `RESULT : FAILED (unit tests)`, so the merge gate blocks.
-  `SKIP_UNITTESTS=1` skips it; checkouts without the suite are skipped automatically. Log:
+  `SKIP_UNITTESTS=1` skips it; checkouts without the suite are skipped automatically, and so are
+  macOS builds with `disable-prebuilts` (the tests link OpenSSL from `libs/mac`). Building + running
+  is limited to `UNITTEST_TIMEOUT` seconds (default 600): a hang prints `unittests: TIMED OUT` and fails
+  the gate; after any failure the tests' build dir is wiped so the next run starts clean. Log:
   `build/qt-<name>/tests/unittests.log`. The fork's CI job `unit-tests` (`.github/workflows/build.yml`)
   runs the same `make -k check` on ubuntu-latest's Qt 6 under ASan/UBSan.
   Suites (`tests/<suite>/`): `capability` (shared capability vectors via CapabilitySelfTest),
@@ -189,6 +192,19 @@ registry (the toolchain isn't redistributable).
   on a crash it prints the crashing frames. Catches launch crashes a build can't, e.g. the iOS 27
   SDK's mandatory UIScene lifecycle (apps without it trap at launch). Note: CI runners still use
   Xcode 26.x, so a crash that only appears with the 27 SDK shows up locally first.
+- Tests (`ios-xctest`): the shared schemes `Moonlight` / `Moonlight TV` carry XCTest unit targets
+  `MoonlightTests` / `MoonlightTVTests` (same sources in `MoonlightTests/`: deep-link parsing and the
+  host-name rule, the shared capability vectors from common-c `tests/vectors/capability` (copied into
+  the bundle), bitrate notch tables / migrations / tvOS codec-change rule, RumbleShaper) and XCUITest
+  smoke targets `MoonlightUITests` (iPhone) / `MoonlightTVUITests` (Apple TV, XCUIRemote). Unit tests
+  are hosted in the app (Debug, `BUNDLE_LOADER`), so they can call any app class. On a Mac:
+  `xcodebuild test -project Moonlight.xcodeproj -scheme Moonlight -destination 'platform=iOS Simulator,name=iPhone 16'`
+  (tvOS: `-scheme "Moonlight TV" -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)'`;
+  unit tests only: `-only-testing:MoonlightTests`). Simulator builds are signed ad hoc, no team needed.
+  CI: the `test` job of the fork's `ci.yml` (iOS + tvOS, simulator created from a pinned device type
+  and the newest runtime, `.xcresult` artifact on failure), so `tools/check-ios-ci.sh` (workflow "CI")
+  gates on it. New test files must be added to both unit targets (the project file is edited with the
+  `xcodeproj` Ruby gem on Linux). Not part of `tools/check-ios.sh` yet.
 
 ## Reference timings (32 cores, upstream master, 2026-11-29)
 

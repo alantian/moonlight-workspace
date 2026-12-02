@@ -11,7 +11,8 @@
 #              system qmake6/qmake + pkg-config deps (you install them).
 # Env:   JOBS (default: CPU count), CONFIG_NAME (release|debug, default release),
 #        CLEAN=1 (wipe build dir first), BUILD_DIR (override output dir),
-#        SKIP_QML_SELFTEST=1, SKIP_UNITTESTS=1, KEEP_SUBMODULES=1 (don't sync submodules)
+#        SKIP_QML_SELFTEST=1, SKIP_UNITTESTS=1, UNITTEST_TIMEOUT (seconds for building + running
+#        the unit tests, default 600; a hang fails the gate), KEEP_SUBMODULES=1 (don't sync submodules)
 #        container: REBUILD_IMAGE=1, CONTAINER_ENGINE (podman|docker)
 #        native:    QT_DIR (Qt prefix containing bin/qmake; skips aqtinstall), QT_VERSION
 #                   (override CI's version), UNIVERSAL=1 (macOS x86_64+arm64 like CI; default
@@ -92,7 +93,8 @@ build_container() {
 
 # Headless unit tests (tests/tests.pro) in $BUILD_DIR/tests, built with the app's toolchain and
 # run with `make -k check` offscreen, exactly like the fork's `unit-tests` CI job (which adds
-# ASan/UBSan). Output: $BUILD_DIR/tests/unittests.log. Exit status: qmake/make/check's.
+# ASan/UBSan). Output: $BUILD_DIR/tests/unittests.log. Exit status: qmake/make/check's, 124 when
+# the whole step took longer than $UNITTEST_TIMEOUT seconds.
 #   $1 = qmake (native mode only)
 UNITTEST_SCRIPT='set -e; mkdir -p "$1"; cd "$1"
 qmake=$2; shift 2
@@ -102,10 +104,10 @@ QT_QPA_PLATFORM=offscreen make -k check'
 run_unittests() {
     local dir="$BUILD_DIR/tests"   # incremental, like the app (the build dir is per checkout)
     if [[ "$BUILD_MODE" == native ]]; then
-        JOBS="$JOBS" bash -c "$UNITTEST_SCRIPT" _ "$dir" "$1" "$SRC/tests/tests.pro" CONFIG+="$CONFIG_NAME" \
+        JOBS="$JOBS" run_with_timeout "$UNITTEST_TIMEOUT" bash -c "$UNITTEST_SCRIPT" _ "$dir" "$1" "$SRC/tests/tests.pro" CONFIG+="$CONFIG_NAME" \
             ${2:+"$2"}
     else
-        container_run -e "JOBS=$JOBS" -- bash -c "$UNITTEST_SCRIPT" _ "$dir" qmake6 \
+        container_run -e "JOBS=$JOBS" -- timeout "$UNITTEST_TIMEOUT" bash -c "$UNITTEST_SCRIPT" _ "$dir" qmake6 \
             "$SRC/tests/tests.pro" CONFIG+="$CONFIG_NAME"
     fi
 }
@@ -212,6 +214,7 @@ else
 fi
 RC=${PIPESTATUS[0]}
 set -e
+REBUILD_IMAGE=""   # the build subshell rebuilt the image already; the unit tests reuse it
 ELAPSED=$(( $(date +%s) - START ))
 
 if [[ "$OS" == macos ]]; then BIN="$BUILD_DIR/app/Moonlight.app/Contents/MacOS/Moonlight"
@@ -247,6 +250,9 @@ if [[ -n "${SKIP_UNITTESTS:-}" ]]; then
     echo "unittests: SKIPPED (SKIP_UNITTESTS set)"
 elif [[ ! -f "$SRC/tests/tests.pro" ]]; then
     echo "unittests: SKIPPED (checkout predates tests/tests.pro)"
+elif [[ "$OS" == macos && " ${EXTRA_QMAKE_ARGS[*]-} " == *disable-prebuilts* ]]; then
+    # The tests link OpenSSL from the prebuilt deps (libs/mac) like the app's default build
+    echo "unittests: SKIPPED (disable-prebuilts: the tests link the prebuilt macOS deps in libs/mac)"
 else
     UT_QMAKE=""; UT_ARCH=""
     if [[ "$BUILD_MODE" == native ]]; then
@@ -257,6 +263,7 @@ else
         else UT_QMAKE=qmake; fi
     fi
     UT_LOG="$BUILD_DIR/tests/unittests.log"
+    UNITTEST_TIMEOUT="${UNITTEST_TIMEOUT:-600}"
     set +e
     ( run_unittests "$UT_QMAKE" "$UT_ARCH" ) > "$BUILD_DIR/unittests.tmp" 2>&1
     UT_RC=$?
@@ -266,9 +273,12 @@ else
     if [[ $UT_RC -eq 0 && $UT_FAIL -eq 0 && $UT_PASS -gt 0 ]]; then
         echo "unittests: PASSED ($UT_PASS checks, $UT_SUITES suites: $UT_LIST)"
     else
+        [[ $UT_RC -eq 124 ]] && echo "unittests: TIMED OUT after ${UNITTEST_TIMEOUT}s (UNITTEST_TIMEOUT)"
         echo "unittests: FAILED (exit $UT_RC, $UT_FAIL failed of $((UT_PASS + UT_FAIL)) checks; $UT_LIST)"
         grep -E '^(FAIL|   (Loc|Actual|Expected))|error:|Error [0-9]' "$UT_LOG" | head -20 | sed 's/^/unittests: /' || true
         echo "unittests: details in $UT_LOG"
+        # Start the next run from scratch: an interrupted compile (timeout) can leave truncated objects
+        find "$BUILD_DIR/tests" -mindepth 1 -maxdepth 1 ! -name unittests.log -exec rm -rf {} +
         FAILED_STEPS+=("unit tests")
     fi
 fi
