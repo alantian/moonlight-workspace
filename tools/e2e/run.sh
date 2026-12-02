@@ -162,9 +162,10 @@ FAIL  $kind  $name  (host start/pair failed)"; NFAIL=$((NFAIL + 1)); done
         art="$E2E_RUN_DIR/$kind/$name"; mkdir -p "$art"
         say "test $name @ $kind"
         t=$(date +%s); rc=0
+        tmo="${E2E_TEST_TIMEOUT:-$(hdr "$E2E_DIR/tests/$name.sh" timeout)}"
         # shellcheck disable=SC2016  # expanded by the inner bash
         E2E_HOST="$kind" E2E_HOST_NAME="$hname" E2E_ART="$art" \
-            run_with_timeout "${E2E_TEST_TIMEOUT:-300}" bash -c \
+            run_with_timeout "${tmo:-300}" bash -c \
             '. "$E2E_DIR/../lib/common.sh"; . "$E2E_DIR/lib/e2e.sh"; . "$1"; e2e_test' _ "$E2E_DIR/tests/$name.sh" || rc=$?
         dt=$(( $(date +%s) - t )); note=""
         case $rc in

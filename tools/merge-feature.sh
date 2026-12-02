@@ -24,6 +24,14 @@
 # is printed but does not block. WIN=0 skips it (say why in the report). Off by default when
 # MERGE_BUILD_CMD is set unless WIN=1.
 # WIN_BUILD_CMD='<shell cmd>' replaces tools/build-qt-windows.sh (repo path in $1; tool tests).
+# WINVM (default ON for qt, 2026-12-03): after the Wine build, also build Windows x64 natively on the
+# Windows VM (tools/build-qt-winvm.sh, CI's own steps incl. windeployqt + packaging, ~3.5 min) into
+# build/qt-winvm-moonlight-qt, which the E2E step's qt-windows test then runs on the VM against both
+# hosts (~2-2.5 min per host). FAILED blocks the push; SKIP (no WINVM_SSH configured, VM unreachable
+# or busy, VM lacks Qt/VS) does not, and then qt-windows SKIPs too (the tool deletes the old package
+# first). WINVM=0 skips both (say why). Off when MERGE_BUILD_CMD is set unless WINVM=1; non-qt
+# merges never run qt-windows (E2E_WINVM=0: a Windows package from another build says nothing).
+# WINVM_BUILD_CMD='<shell cmd>' replaces tools/build-qt-winvm.sh (repo path in $1; tool tests).
 # The Windows verdict needs exit 0 AND its own last "RESULT : OK|SKIP" line (not the Linux log's).
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
@@ -130,6 +138,32 @@ win_gate() {  # Windows x64 build of the merged qt tree; 1 only on a real failur
   rm -f "$wlog"
 }
 
+winvm_gate() {  # native Windows build on the VM; 1 only on a real failure. Sets WINVM_BUILT=1 on OK
+  local def=1 verdict t0 wlog rc=0
+  WINVM_BUILT=0
+  [[ -n "${MERGE_BUILD_CMD:-}" ]] && def=0
+  if [[ "${WINVM:-$def}" != 1 ]]; then
+    [[ "${WINVM:-}" == 0 ]] && echo ">> WINVM=0: native Windows VM build (and qt-windows e2e) skipped"
+    return 0
+  fi
+  echo ">> windows vm: tools/build-qt-winvm.sh $REPO"
+  t0=$(date +%s)
+  echo "== windows vm build (tools/build-qt-winvm.sh) ==" >> "$LOG"
+  wlog=$(mktemp "${TMPDIR:-/tmp}/merge-feature-winvm.XXXXXX")
+  if [[ -n "${WINVM_BUILD_CMD:-}" ]]; then bash -c "$WINVM_BUILD_CMD" winvm-build "$ROOT/$REPO" > "$wlog" 2>&1 || rc=$?
+  else "$WS_TOOLS/build-qt-winvm.sh" "$ROOT/$REPO" > "$wlog" 2>&1 || rc=$?; fi
+  cat "$wlog" >> "$LOG"
+  verdict="$(grep "RESULT :" "$wlog" | tail -1)"
+  [[ $rc -eq 0 ]] || verdict="exit $rc"
+  case "$verdict" in
+    *"RESULT : OK"*) WINVM_BUILT=1; echo ">> windows vm: OK ($(( $(date +%s) - t0 ))s)" ;;
+    *"RESULT : SKIP"*) echo ">> windows vm: NOT BUILT — ${verdict#*RESULT : } (does not block the merge)" ;;
+    *) tail -15 "$wlog"; rm -f "$wlog"
+       echo "!! native Windows build on the VM failed (${verdict:-no RESULT line})"; return 1 ;;
+  esac
+  rm -f "$wlog"
+}
+
 build() {  # -> 0 if green; log path in $LOG
   g submodule update -q --init --recursive
   LOG=$(mktemp "${TMPDIR:-/tmp}/merge-feature.XXXXXX")
@@ -144,7 +178,8 @@ build() {  # -> 0 if green; log path in $LOG
   tail -3 "$LOG"
   # only the last verdict counts (a gate may run several steps, each printing RESULT)
   [[ "$(grep "RESULT :" "$LOG" | tail -1)" == *"RESULT : OK"* ]] || return 1
-  if [[ "$1" == qt ]]; then win_gate || return 1; fi
+  WINVM_BUILT=0
+  if [[ "$1" == qt ]]; then win_gate || return 1; winvm_gate || return 1; fi
   local e2e_default=1
   [[ -n "${MERGE_BUILD_CMD:-}" ]] && e2e_default=0
   [[ "${E2E:-$e2e_default}" == 1 ]] || { [[ "${E2E:-}" == 0 ]] && echo ">> E2E=0: end-to-end tests skipped"; return 0; }
@@ -152,11 +187,13 @@ build() {  # -> 0 if green; log path in $LOG
   # android-headless tests an APK: on Android merges the one just built from the merged tree,
   # elsewhere none (an APK left over from another build says nothing about this merge)
   and_env=(E2E_ANDROID=0)
+  # qt-windows runs the package the VM gate just built from the merged tree, else nothing
+  [[ "$WINVM_BUILT" == 1 ]] || and_env+=(E2E_WINVM=0)
   case "$1" in
     common-c) cc="$REPO" ;;
     qt) cc="$REPO/moonlight-common-c/moonlight-common-c" ;;
     android) cc="$REPO/app/src/main/jni/moonlight-core/moonlight-common-c"
-             and_env=(E2E_ANDROID=1 "E2E_ANDROID_APK=$ROOT/$REPO/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk") ;;
+             and_env=(E2E_ANDROID=1 "E2E_ANDROID_APK=$ROOT/$REPO/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk" E2E_WINVM=0) ;;
     *) echo ">> e2e: no end-to-end tests for $1; skipped"; return 0 ;;
   esac
   echo ">> e2e: ${and_env[*]} tools/e2e/run.sh --commonc $cc"

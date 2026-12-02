@@ -86,8 +86,36 @@ qt_pair() {
     wait $pid 2>/dev/null || true
 }
 
+# qt_stream_checks LOG EXIT_APP: the assertions on the --debug log of
+# `stream <host> Desktop --720 --fps 60 --video-codec H.264 --video-decoder software` that ran for two
+# heartbeats and was then asked to quit. EXIT_APP: the expected "exit app afterwards" of the quit
+# path (yes after SIGTERM; no after a window close, tests/qt-windows.sh). Also used by qt-windows.sh.
+qt_stream_checks() {
+    local log="$1" totals decoded rendered
+    e2e_expect "stream: connection started (1280x720x60 H.264)" grep -q 'Video stream is 1280x720x60 (format 0x1)' "$log"
+    e2e_expect "stream: software decoder in use" grep -q '\[debug\] stream: .*decoder software' "$log"
+    e2e_expect "stream: a renderer was chosen" grep -q "Renderer '[^']*' chosen" "$log"
+    e2e_expect "stream: audio arrived" grep -q 'Received first audio packet' "$log"
+    # every heartbeat interval decoded and rendered frames (the stream never stalled)
+    e2e_expect_int "stream: heartbeats" "$(grep -c '\[debug\] heartbeat t=' "$log")" -ge 2
+    e2e_expect_int "stream: heartbeat intervals without decoded frames" "$(grep '\[debug\] heartbeat t=' "$log" | grep -c 'decoded +0 ')" -eq 0
+    e2e_expect_int "stream: heartbeat intervals without rendered frames" "$(grep '\[debug\] heartbeat t=' "$log" | grep -c 'rendered +0 ')" -eq 0
+    totals="$(grep '\[debug\] Streaming heartbeat stopped' "$log" | tail -1)"
+    decoded="$(echo "$totals" | sed -n 's/.* decoded \([0-9]*\),.*/\1/p')"
+    rendered="$(echo "$totals" | sed -n 's/.* rendered \([0-9]*\),.*/\1/p')"
+    e2e_expect_int "stream: frames decoded" "$decoded" -ge 300
+    e2e_expect_int "stream: frames rendered" "$rendered" -ge 200
+    e2e_expect "stream: left on request, not by an unexpected termination" grep -q "Quit path: leaving stream (exit app afterwards: $2, unexpected termination: no" "$log"
+    e2e_expect "stream: connection stopped cleanly" grep -q '\[debug\] Connection stopped in' "$log"
+    e2e_expect "stream: Qt application quit" grep -q 'Application is quitting' "$log"
+    e2e_expect_int "stream: Qt Critical lines in the log" "$(grep -c 'Qt Critical' "$log")" -eq 0
+    # every heartbeat interval counted received frames and ended "status: ok" (qt-debug-heartbeat-received)
+    e2e_expect_int "stream: heartbeat intervals without received frames" "$(grep '\[debug\] heartbeat t=' "$log" | grep -c 'received +0 ')" -eq 0
+    e2e_expect_int "stream: heartbeat intervals not reporting status ok" "$(grep '\[debug\] heartbeat t=' "$log" | grep -vc 'status: ok$')" -eq 0
+}
+
 e2e_test() {
-    local pid rc n log totals decoded rendered t0 gone
+    local pid rc n log t0 gone
     qt_container_start
 
     # --- pair ------------------------------------------------------------------------------
@@ -120,26 +148,7 @@ e2e_test() {
         sed -n '/received signal/,$p' "$E2E_ART/qt-crash-backtrace.log" | head -12 | cut -c1-300 | sed 's/^/        | /' >&2 ;;
     esac
 
-    e2e_expect "stream: connection started (1280x720x60 H.264)" grep -q 'Video stream is 1280x720x60 (format 0x1)' "$log"
-    e2e_expect "stream: software decoder in use" grep -q '\[debug\] stream: .*decoder software' "$log"
-    e2e_expect "stream: a renderer was chosen" grep -q "Renderer '[^']*' chosen" "$log"
-    e2e_expect "stream: audio arrived" grep -q 'Received first audio packet' "$log"
-    # every heartbeat interval decoded and rendered frames (the stream never stalled)
-    e2e_expect_int "stream: heartbeats" "$(grep -c '\[debug\] heartbeat t=' "$log")" -ge 2
-    e2e_expect_int "stream: heartbeat intervals without decoded frames" "$(grep '\[debug\] heartbeat t=' "$log" | grep -c 'decoded +0 ')" -eq 0
-    e2e_expect_int "stream: heartbeat intervals without rendered frames" "$(grep '\[debug\] heartbeat t=' "$log" | grep -c 'rendered +0 ')" -eq 0
-    totals="$(grep '\[debug\] Streaming heartbeat stopped' "$log" | tail -1)"
-    decoded="$(echo "$totals" | sed -n 's/.* decoded \([0-9]*\),.*/\1/p')"
-    rendered="$(echo "$totals" | sed -n 's/.* rendered \([0-9]*\),.*/\1/p')"
-    e2e_expect_int "stream: frames decoded" "$decoded" -ge 300
-    e2e_expect_int "stream: frames rendered" "$rendered" -ge 200
-    e2e_expect "stream: left on request, not by an unexpected termination" grep -q 'Quit path: leaving stream (exit app afterwards: yes, unexpected termination: no' "$log"
-    e2e_expect "stream: connection stopped cleanly" grep -q '\[debug\] Connection stopped in' "$log"
-    e2e_expect "stream: Qt application quit" grep -q 'Application is quitting' "$log"
-    e2e_expect_int "stream: Qt Critical lines in the log" "$(grep -c 'Qt Critical' "$log")" -eq 0
-    # every heartbeat interval counted received frames and ended "status: ok" (qt-debug-heartbeat-received)
-    e2e_expect_int "stream: heartbeat intervals without received frames" "$(grep '\[debug\] heartbeat t=' "$log" | grep -c 'received +0 ')" -eq 0
-    e2e_expect_int "stream: heartbeat intervals not reporting status ok" "$(grep '\[debug\] heartbeat t=' "$log" | grep -vc 'status: ok$')" -eq 0
+    qt_stream_checks "$log" yes
     [ "$E2E_FAILS" -eq 0 ] || qt_tail "$log" 25
 
     # --- quit: the host app is still running (no --quit-after); end it with Qt's quit command --

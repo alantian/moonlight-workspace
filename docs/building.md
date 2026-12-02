@@ -8,6 +8,7 @@ summary block ending in `RESULT : OK|FAILED` plus the artifact path.
 | `tools/build-qt.sh [path] [-- qmake args]` | `mine/moonlight-qt` | Linux: `build/qt-<basename>/app/moonlight`; macOS: `build/qt-<basename>/app/Moonlight.app` |
 | `tools/build-android.sh [path] [gradle tasks…]` | `mine/moonlight-android` | `<path>/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk` |
 | `tools/build-qt-windows.sh [path] [-- qmake args]` (Linux + podman, optional) | `mine/moonlight-qt` | `build/qt-win-<basename>/app/release/Moonlight.exe` |
+| `tools/build-qt-winvm.sh [path]` (a Windows VM over ssh, optional) | `mine/moonlight-qt` | `build/qt-winvm-<basename>/MoonlightPortable-x64.zip` |
 | `tools/build-ios.sh [path] [ios\|tvos\|all]` (macOS + full Xcode) | `mine/moonlight-ios` | `build/ios-<basename>/Moonlight-iOS.ipa`, `Moonlight-tvOS.ipa` (unsigned) |
 
 All accept a plain clone or a `git worktree` checkout. Missing submodules get
@@ -138,6 +139,76 @@ registry (the toolchain isn't redistributable).
   the Ubuntu apt layer alone took 8 min once), image 7.7 GB; cold compile with an existing image
   130 s; warm rebuild with one `.cpp` changed 9 s; no-change rebuild (relink only) 3 s.
 
+## Windows x64 natively on a Windows VM (optional)
+
+`tools/build-qt-winvm.sh [path]` builds moonlight-qt on a real Windows machine over ssh, with the
+fork's own CI steps (`.github/workflows/build-win-mac.yml`): `powershell ./setup-deps.ps1`, then
+`scripts\build-arch.bat Release x64` with Qt's `bin` on `PATH`. That includes what the Wine build
+skips: LTCG, `windeployqt`, the WiX MSI and the portable zip. The zip comes back as
+`build/qt-winvm-<basename>/MoonlightPortable-x64.zip` and is what the e2e test `qt-windows` runs
+(docs/E2E.md).
+
+**Configuration (machine-local, never committed):** `WINVM_SSH=<ssh target>` in the environment or
+as a line in `<workspace>/.env.local` (git-ignored). Unset = `RESULT : SKIP`. Optional:
+`WINVM_BUSY_FILE=<path on this machine>`: a file another tool (e.g. host-setup tooling) holds while
+it changes the VM. While it exists and is younger than 2 h (`WINVM_BUSY_MAX_AGE`), the VM tools
+SKIP and never reboot the VM. `WINVM_REBOOT=0`: the e2e test never reboots the VM. All settings and
+helpers: `tools/lib/winvm.sh`. `tools/doctor.sh` reports whether the VM answers, its Qt versions,
+Build Tools and the desktop session.
+
+**What the VM must provide** (set up by the owner's host tooling, not by these tools): OpenSSH
+server with key auth for a user whose default ssh shell is Windows PowerShell; Visual Studio 2022
+Build Tools with MSVC x64 and a Windows SDK, plus the VC redistributable files (`VC\Redist`); Qt
+`<ver>\msvc2022_64` in `C:\Qt`, where `<ver>` is the Windows `qt_version` of the checkout's
+`build-win-mac.yml` (the tool checks it and SKIPs naming what is missing); 7-Zip; Windows' own
+`curl.exe` and `tar.exe`; outbound internet (the deps zip from `moonlight-qt-deps`, jom, the WiX
+SDK from NuGet); `C:\ci` writable and excluded from Defender. For the e2e test, an auto-logon
+console session of that user (see docs/E2E.md). The tools install nothing on the VM and change no
+settings, except per-run scheduled tasks `moonlight-e2e-*` of the e2e test and, when allowed, a reboot.
+
+**On the VM** everything stays under `C:\ci`:
+- `C:\ci\mlq-<kind>-<id>`: one job dir per run (source, `TEMP`/`TMP`, build tree), removed at the end
+  (`KEEP_JOB=1` keeps a build's for debugging).
+- `C:\ci\cache\`: persistent downloads: `jom_1_1_7` (sha256-checked) and `nuget` (`NUGET_PACKAGES`:
+  the WiX SDK the MSI step restores). Safe to delete; the next run fetches them again.
+- `C:\ci\mlq.lock`: one job at a time on the VM (several devboxes or agents may share it). It holds
+  a token, the VM's boot time and the job kind; the holder refreshes it every 60 s. It is stale when
+  the VM has rebooted since (boot time differs) or the refresh is older than 10 min (holder killed),
+  and is then removed by the next run. Whoever takes the lock removes leftover job dirs, Moonlight
+  processes started from them and `moonlight-e2e-*` tasks: with the lock held nothing can use them.
+  A busy VM is waited for (`WINVM_LOCK_WAIT`, default 1 h for builds), then SKIP.
+
+**How the build matches CI:** the checkout's tracked files (with submodules, at their checked-out
+commits; uncommitted edits to tracked files included; untracked files and `.git` not) are shipped
+as a tarball, so the debug log's commit field (`git rev-parse` at qmake time) is empty for these
+builds. `build-arch.bat` and `setup-deps.ps1` run unchanged; the tool only prepares the environment:
+- `vcvars64.bat` and `VC_REDIST_DLL_PATH` are set before `build-arch.bat`, because its `vswhere`
+  calls lack `-products *` and so find only full Visual Studio installs, not Build Tools (then it
+  silently skips `vcvarsall` and the redistributable copy). That is an upstream script limitation.
+- jom 1.1.7 from download.qt.io on `PATH`. CI gets jom from Qt Creator. jom 1.1.5 (the Wine image's
+  `versions.env`) skips MSVC batch-mode inference rules natively too: it links without compiling and
+  fails with LNK1181. So the Wine image's `CONFIG+=no_batch` is a jom 1.1.5 problem, not a Wine one.
+- No `CI_VERSION`: the version comes from `app/version.txt`, and the portable zip has an active
+  `portable.dat` (settings next to the exe), which the e2e test relies on.
+- `TEMP`/`TMP` point into the job dir, so nothing is written outside `C:\ci`.
+
+`RESULT : OK` only if both steps exited 0 and this run produced the zip. The old zip is deleted
+first, so a SKIP or FAILED run never leaves a stale package for the e2e test. A lost connection (for
+example an unattended Windows Update reboot) makes the tool start over once (it notices the new boot time); other lost connections fail the run: just re-run it.
+
+**Merge gate (qt, default on, 2026-12-03):** `tools/merge-feature.sh qt …` runs it after the Wine
+build on the merged `mine/moonlight-qt`; the E2E step's `qt-windows` test then runs that package on
+the VM. FAILED blocks the push; SKIP (no `WINVM_SSH`, VM unreachable, busy or missing Qt/Build
+Tools) does not, and `qt-windows` SKIPs too. `WINVM=0` opts out of both (say why). Off when
+`MERGE_BUILD_CMD` is set unless `WINVM=1`. Why in the gate: it is the only check that runs the
+deployed Windows app (the Wine build doesn't link-test `windeployqt` output or run anything), and it
+costs about 3.5 min for the build plus about 4.5 min for `qt-windows` on both hosts, next to a gate
+that already takes several minutes. Without a configured VM it costs nothing.
+
+Timings (VM: 8 vCPU, 16 GB, 2026-12-03, `vibe` 222c83f40): shipping the source (5.6 MB) about 10 s;
+`setup-deps.ps1` (both deps zips, about 90 MB) plus `build-arch.bat` (LTCG, windeployqt, MSI, zip)
+184 s; total 217 s including the lock and fetching the 36 MB package.
+
 ## Shared PyroWave stack (mine/moonlight-pyrowave)
 
 - Qt builds the PyroWave codec, framing and policy core from the `moonlight-pyrowave` submodule
@@ -220,6 +291,7 @@ registry (the toolchain isn't redistributable).
 | qt Windows/Wine image build (first time, 2026-12-01) | ~3–11 min (7.7 GB) |
 | moonlight-qt Windows x64 cold compile under Wine | 130 s |
 | moonlight-qt Windows x64 one-file rebuild / relink only | 9 s / 3 s |
+| moonlight-qt Windows x64 natively on the Windows VM (8 vCPU; CI steps incl. LTCG + MSI, 2026-12-03) | 217 s |
 
 ## Known issues
 

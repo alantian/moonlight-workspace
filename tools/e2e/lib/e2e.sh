@@ -12,9 +12,12 @@
 # Functions (all return non-zero on failure; checks never exit the test early):
 #   e2e_log MSG...                       progress line on stderr
 #   e2e_client HOSTNAME ARGS...          run tools/e2e/client/e2e_client.py in the client container
+#                                        (E2E_HOST_PORT: the host's base port if not 47989)
 #   e2e_host_start KIND [NAME] [K=V...]  start an extra host container (env K=V passed to the
 #                                        entrypoint, e.g. EXTRA_CONF=..., RES=1920x1080), wait until
 #                                        serverinfo answers; prints NAME. Removed at end of run.
+#                                        E2E_HOST_RUN_ARGS (word-split) adds container run options,
+#                                        e.g. published ports (tests/qt-windows.sh).
 #   e2e_host_stop NAME                   stop/remove an extra host (saves its log first)
 #   e2e_pair HOSTNAME                    pair the client identity with HOSTNAME (PIN via web API)
 #   e2e_stream HOSTNAME OUT [stream opts] [-- e2e-stream opts]
@@ -39,8 +42,9 @@
 #                                        shows that picture (client/e2e_video_check.py); writes
 #                                        $E2E_ART/OUT.json, PNGs to $E2E_ART/OUT-png/ on failure
 #   e2e_host_bitrate LOGFILE             last "Streaming bitrate is N" (bps) in a saved host log
-#   e2e_web_pin HOSTNAME PIN [NAME]      enter a client's pairing PIN in the host's web UI API, like a
-#                                        person would (retries until the host has the pending pairing)
+#   e2e_web_pin HOSTNAME PIN [NAME] [WEBPORT]  enter a client's pairing PIN in the host's web UI API, like
+#                                        a person would (retries until the host has the pending pairing);
+#                                        WEBPORT: the host's web UI port (default 47990 = base port + 1)
 #   e2e_skip REASON                      mark test skipped (exit 77)
 #   e2e_done                             end of test: exit 1 if any e2e_expect failed, else 0
 
@@ -58,6 +62,7 @@ _e2e_cpath() {  # host path under $E2E_RUN_DIR -> path inside the client contain
 e2e_client() {
     local host="$1"; shift
     "$E2E_ENGINE" exec -e E2E_STATE=/out/state-client -e E2E_STREAM_BIN=/out/client-build/e2e-stream \
+        -e E2E_HTTP_PORT="${E2E_HOST_PORT:-47989}" \
         "$E2E_CLIENT" python3 /opt/e2e-client/e2e_client.py --host "$host" "$@"
 }
 
@@ -69,8 +74,9 @@ e2e_host_start() {
     bin="$(echo "$line" | cut -d'|' -f6)"
     img="$(cat "$E2E_RUN_DIR/image-$kind")" || return 2
     for kv in "$@"; do envs+=(-e "$kv"); done
+    # shellcheck disable=SC2086  # E2E_HOST_RUN_ARGS is a word list on purpose
     "$E2E_ENGINE" run -d --name "$name" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
-        -e HOST_BIN="$bin" ${envs[@]+"${envs[@]}"} "$img" >/dev/null || return 1
+        ${E2E_HOST_RUN_ARGS:-} -e HOST_BIN="$bin" ${envs[@]+"${envs[@]}"} "$img" >/dev/null || return 1
     for _ in $(seq 1 60); do
         if e2e_client "$name" serverinfo >/dev/null 2>&1; then
             echo "$name"; return 0
@@ -190,8 +196,8 @@ e2e_expect_int() {
 # pairing from GET /api/pin; Vibeshine takes {pin,name}.
 e2e_web_pin() {
     # shellcheck disable=SC2016  # expanded by the container shell
-    "$E2E_ENGINE" exec -e PIN="$2" -e NAME="${3:-e2e}" "$1" sh -c '
-        api=https://localhost:47990/api/pin; auth="${E2E_USER:-e2e}:${E2E_PASS:-e2e}"; i=0
+    "$E2E_ENGINE" exec -e PIN="$2" -e NAME="${3:-e2e}" -e WEBPORT="${4:-47990}" "$1" sh -c '
+        api=https://localhost:$WEBPORT/api/pin; auth="${E2E_USER:-e2e}:${E2E_PASS:-e2e}"; i=0
         while [ $i -lt 80 ]; do
             i=$((i + 1))
             body=$(jq -nc --arg pin "$PIN" --arg name "$NAME" "{pin:\$pin, name:\$name}")

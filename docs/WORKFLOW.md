@@ -50,6 +50,8 @@ tools/e2e/run.sh [--commonc <common-c checkout>]   # e2e stream tests vs contain
 tools/merge-feature.sh ...               # runs the e2e suite after the build by default (common-c/qt/android; E2E=0 skips)
 tools/merge-feature.sh qt ...            # also builds Windows x64 (MSVC under Wine, tools/build-qt-windows.sh) after the Linux build;
                                          #   FAILED blocks, SKIP (no podman / not Linux x86_64 / versions.env pins stale) doesn't; WIN=0 skips (say why)
+                                         # and natively on the Windows VM (tools/build-qt-winvm.sh) + e2e qt-windows on it;
+                                         #   FAILED blocks, SKIP (no WINVM_SSH / VM unreachable or busy) doesn't; WINVM=0 skips (say why)
 ```
 
 ## Re-run safety
@@ -63,6 +65,7 @@ copies running at the same time in the same checkout; don't do that.
 | `bootstrap.sh` | no-op apart from fetching (remotes/clones only added when missing) | finishes the job: half clones repaired via `sync-refs.sh`; `upstream` fetched whenever its refs are missing; exits 1 with "re-run" until complete |
 | `sync-refs.sh` | fetches again; report reflects only this run | clones are atomic (temp dir + rename; leftovers removed); an invalid clone dir is re-cloned (ref repos) or moved to `<path>.broken-<time>` (`mine/`); stale git `*.lock` files are reported and the repo skipped; report written atomically |
 | `build-qt.sh`, `build-android.sh` | incremental rebuild (`CLEAN=1` for a full one) | make/Gradle resume; aqtinstall Qt and macOS prebuilt deps count as installed only with a success stamp; JDK download extracted to a temp dir then moved |
+| `build-qt-winvm.sh` | full rebuild in a fresh VM job dir (build-arch.bat always rebuilds); caches in `C:\ci\cache` reused | a VM reboot during the build (new boot time) makes it start over once; another lost connection = FAILED: re-run. The killed run's VM lock is stale after a reboot or 10 min without its heartbeat and is removed, with its job dir, by the next run |
 | `qml-selftest.sh` | runs again (read-only on the build) | temp HOME removed on exit/interrupt |
 | `merge-feature.sh` | **no-op**: "already merged", only re-does the (idempotent) backlog `done` update | **resumes**: local `vibe` ahead of `origin/vibe` only by the merge of the same `origin/feat/<id>` tip (+ `origin/vibe` retry merges) → skips the merge, builds, pushes (with the usual fetch/merge/retry). Anything else, or an unfinished merge, is refused with a fix hint (`reset --hard origin/vibe`, or finish/abort the merge) |
 | `claim.sh` | without token: refused (already claimed, unchanged behaviour). With `--token <tok>` from the successful run: no-op success while that claim is current (latest claim commit, `feat/<id>` present + unmerged) | failures roll back created branches. Killed between branch creation and the workspace commit (no token was printed): `claim.sh <id> release`, then claim again |

@@ -29,6 +29,9 @@ machine should work but is untested. The packages are x86_64 only.
 - Building common-c and e2e-stream takes about 5 s per run.
 - android-headless (2026-12-01): about 70 s on the first host (25 to 30 s of it is the emulator's
   cold boot) and about 50 s on the second, which reuses the emulator: about 2 min per run.
+- qt-windows (2026-12-03, interactive session on the 8-vCPU VM): 134-139 s per host (lock, session
+  check and unpacking about 20 s; every remote step costs 1.5-2.5 s of PowerShell start-up); `ssh`
+  session mode 110 s.
 - PyroWave on lavapipe (2026-12-02): `pyrowave-stream` about 16 s, `qt-pyrowave` about 24 s (each
   starts its own host; the probe takes about 3 s). `android-pyrowave` (slow) about 2 min with its own
   emulator boot. A full default run (both hosts, Android, other runs in parallel) took 6:20.
@@ -41,6 +44,7 @@ machine should work but is untested. The packages are x86_64 only.
 | `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
 | `input-roundtrip` | sunshine, vibeshine | A dedicated host with `min_log_level = verbose`. The client sends key A, Shift+Z, a relative and an absolute mouse move, left and right button, vertical and horizontal scroll, UTF-8 text, and a controller arrival plus one state packet through common-c (`e2e-stream --input`). Each must show up in the host's input log with the same values. This proves the path client → common-c → encrypted control stream → host decode. It does **not** prove injection into the OS: both hosts need `/dev/uinput` for that (there is no XTest fallback), and the containers have none on purpose |
 | `qt-headless` | sunshine, vibeshine | The **real moonlight-qt binary** (a `tools/build-qt.sh` container build), headless in its own container. `moonlight pair <host> --pin` (the harness enters the PIN in the host's web API) must save the host with its server certificate; `moonlight list` must show Desktop; `moonlight --debug stream <host> Desktop` (720p60 H.264, software decode) must run for two 5 s debug heartbeats that each decode and render frames, with at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), audio, a chosen renderer, received frames and `status: ok` in every heartbeat, and no `Qt Critical` line; after SIGTERM it must leave the stream as requested, stop the connection and exit 0 within 20 s; `moonlight quit <host>` must end the app on the host and exit by itself. **SKIP** when there is no Qt build |
+| `qt-windows` (tag `winvm`) | sunshine, vibeshine | **The real moonlight-qt Windows x64 app** (the portable package of `tools/build-qt-winvm.sh`, built natively with CI's steps) on a Windows VM over ssh, against a dedicated host whose ports are published on this machine. The same flow and stream assertions as `qt-headless` (shared `qt_stream_checks`): `pair <addr>:<port> --pin` saves the host with its server certificate, `list` shows Desktop, `--debug stream … Desktop` 720p60 H.264 with software decode runs two heartbeats that each receive, decode and render frames with `status: ok` (about 890 decoded and 620 rendered in 15 s on WARP), at least 300 / 200 in total, audio, no `Qt Critical`; then the stream window is closed (WM_CLOSE, no SIGTERM on Windows): it must leave the stream without an unexpected termination (`exit app afterwards: no`), stop the connection and exit 0 within 20 s (about 0.43 s measured); `quit` must cancel the app on the host and exit by itself. About 135 s per host. **SKIP** without `WINVM_SSH`, an answering VM, the package, or with `E2E_WINVM=0` |
 | `android-headless` | sunshine, vibeshine | The **real moonlight-android debug APK** (a `tools/build-android.sh` build) in a headless x86_64 Android emulator (API 35, KVM) in its own container. Fresh install with Debug logging on, H.264 only, 1280x720 at 60 FPS and 8 Mbps. **Add PC Manually** with the host's address must list the host; tapping it must show the PIN dialog, and after the harness enters that PIN in the host's web API the app list must open. A `moonlight://stream?host=<address>&app=Desktop` deep link must ask for confirmation; after **Yes** the stream must run for two 5 s debug heartbeats, each with received, decoded and rendered frames and `status: ok`, and at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), a 1280x720x60 launch, an H.264 decoder, video and audio. Back (on Vibeshine: Back, then **Disconnect** in the stream menu) must stop and clean up the connection with no unexpected termination, crash or ANR, and the app must stay alive. **SKIP** without Linux + KVM, an SDK with the emulator, the system image and adb, or the APK, and for an APK without the Debug logging heartbeat |
 | `reconnect` | sunshine, vibeshine | A dedicated host is taken off the network for 4 s in the middle of a 13 s stream (`network disconnect` / `connect`). No frames may arrive during the outage, at least 100 must arrive after it, the session must not terminate, and the host must have seen one session only. Recovery happens inside the session (a second IDR is logged) |
 | `reconnect-resume` (slow) | sunshine, vibeshine | The same, but the network stays away. The client must report termination (common-c does after about 10 s, error -1), the host must log `CLIENT DISCONNECTED`, and the app must still be running (`currentgame` ≠ 0). After the network returns, `/resume` must give a stream with at least 100 frames in 5 s. About 25 s |
@@ -220,6 +224,58 @@ gets the host's ingress. The kernel loads `sch_netem`, `ifb`, `act_mirred` and `
     frames and say `status: ok` (`qt-debug-heartbeat-received`), and `moonlight quit` must exit
     by itself within 5 s of the app quitting (`qt-cli-quit-hang`). Builds without those fixes
     fail these two checks.
+- **Windows client** (`tests/qt-windows.sh`, `winvm/run-moonlight.ps1`, `tools/lib/winvm.sh`): runs
+  the app built by `tools/build-qt-winvm.sh` on the Windows VM of `WINVM_SSH` (machine-local; setup
+  and VM requirements in docs/building.md "Windows x64 natively on a Windows VM").
+  - **Package:** `E2E_QT_WINBUILD`, default `build/qt-winvm-moonlight-qt/MoonlightPortable-x64.zip`.
+    For a branch: `tools/build-qt-winvm.sh worktrees/<wt>` then
+    `E2E_QT_WINBUILD=build/qt-winvm-<wt>/MoonlightPortable-x64.zip tools/e2e/run.sh --test qt-windows`.
+  - **Network:** the run's hosts aren't reachable from the LAN (rootless podman network), so the test
+    starts its own host with `port = <base>` (a random base in 40005-45605) and publishes its ports on
+    this machine: TCP base-5 (HTTPS), base (HTTP), base+1 (web UI), base+21 (RTSP), UDP base+9..base+13
+    (video, control, audio, mic). Moonlight derives every port from the HTTP port, so the app is
+    pointed at `<addr>:<base>`; `<addr>` is this machine's address as the VM sees it (`SSH_CLIENT` of
+    the ssh session), nothing is hard-coded. The VM's inbound traffic may be blocked: all
+    connections go from the VM to this machine. This machine's firewall must let the LAN reach those
+    ports (it did here with no rule changes). `E2E_HOST_RUN_ARGS` / `E2E_HOST_PORT` in `lib/e2e.sh`
+    and `E2E_HTTP_PORT` in `e2e_client.py` exist for this.
+  - **VM job:** under the VM lock (docs/building.md), a job dir `C:\ci\mlq-e2e-<id>` gets the zip
+    (unpacked with `tar.exe`) and the runner. Each Moonlight call (`--version`, `pair`, `list`,
+    `stream`, `quit`) goes through `run-moonlight.ps1`: arguments from a file (so `--debug` never
+    meets PowerShell's parameter parsing), started with `Start-Process` and stderr redirected to
+    `<name>.log` (Moonlight then keeps its log there instead of `%TEMP%`; stdout, e.g. `list`'s output,
+    is appended at the end; `cmd /c` would neither wait for this GUI-subsystem exe nor return its exit code), control files `<name>.stop` (WM_CLOSE to the app's
+    top-level windows) and `<name>.kill`, and `<name>.result` (exit code, windows closed, ms from
+    the close to the exit). The devbox polls over ssh. The portable package keeps its settings
+    (client identity included) in the job dir, which is deleted at the end; nothing goes to the
+    artifacts but the logs.
+  - **Session** (`E2E_WINVM_SESSION`, default `auto`): an **interactive** desktop session of the
+    ssh user is used when one is `Active` (`query user`), through a per-run scheduled task
+    `moonlight-e2e-<run>-<host>` ("run only when the user is logged on"), created and deleted by the
+    test. There the app runs as deployed: Qt on its `windows` platform with the D3D11 RHI, SDL's
+    `direct3d11` renderer, both on WARP ("Microsoft Basic Render Driver", no GPU), about 40 fps
+    rendered. A disconnected session (`Disc`, e.g. after an RDP logon) does not work: the task starts
+    there but SDL fails with `SDL_InitSubSystem(SDL_INIT_VIDEO) failed: No displays available`. When no
+    session is Active (disconnected or none) and
+    `WINVM_REBOOT` isn't 0 and `WINVM_BUSY_FILE` isn't fresh, the test **reboots the VM** (lock held,
+    re-stamped after the boot) to get the auto-logon console session back, waiting up to
+    `WINVM_SESSION_WAIT` (300 s); the test's timeout is 900 s for this (`# timeout:` header). If that
+    fails too, `auto` falls back to `ssh` and `interactive` SKIPs. **`ssh`** runs in the ssh logon's
+    session 0 (no desktop): `QT_QPA_PLATFORM=offscreen` (the test copies `qoffscreen.dll` of the same
+    Qt version from the VM's Qt into its copy of the app, since `windeployqt` doesn't deploy it), and
+    SDL's `windows` video driver still creates its window on the non-interactive window station, with
+    SDL's `software` renderer (D3D11 isn't available there), about 60 fps. Both modes pass. Audio is
+    `SDL_AUDIODRIVER=dummy` in both.
+  - **Ending the stream:** Windows has no SIGTERM, and Moonlight installs no console-control
+    handler. The runner posts WM_CLOSE to the app's windows (it must be the process that started
+    it: only that window station sees them), like a user closing the stream window. Differences from
+    `qt-headless`: the quit path says `exit app afterwards: no` (SIGTERM sets it), the app still
+    quits by itself as a CLI stream; and `pair`, whose dialog has no native window in `ssh` mode, is
+    ended with a kill once the host is saved (`qt-headless` sends SIGTERM there, also unchecked).
+  - **Not covered:** hardware decoding and D3D11VA (the VM has no GPU), HDR, the Vulkan/libplacebo
+    renderer (no Vulkan on WARP: it fails cleanly and the SDL renderer is used), gamepads, PyroWave.
+  - Artifacts: `qt-{version,pair,list,stream,quit}.{log,result,args}` (+ `.task.cmd` in interactive
+    mode) and `qt-windows-session.txt`.
 - **Android client** (`tests/android-headless.sh`, image `android.Containerfile`, `android/`): runs
   the app's own add-PC, pairing, deep-link, Game and MediaCodec code.
   - **Prerequisites** (the test SKIPs, naming what is missing): Linux with a usable `/dev/kvm`; an
@@ -264,8 +320,8 @@ gets the host's ingress. The kernel loads `sch_netem`, `ifb`, `act_mirred` and `
     inside the container. The guest then sees an `llvmpipe` Vulkan 1.3 device.
   - CI (`e2e.yml`) builds no APK, so the test SKIPs there.
 - **Isolation:** each run has a run id. The network is `e2e-<id>` and the containers are labelled
-  `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published: the
-  client container is on the same network.
+  `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published (the
+  client container is on the same network), except by `qt-windows` for its own host.
 - **Caching:** image tags are `e2e-host-<kind>:<tag>-<cksum of Containerfile+entrypoint>` and
   `e2e-client:<cksum of client files>`. Use `--rebuild` to force a rebuild (it still uses the
   layer cache). Downloads are cached under `build/e2e/pkgs/`.
@@ -328,7 +384,8 @@ e2e_test() {
     `text:S`, `pad:N:BUTTONS`; sent 1 s after connect, 100 ms apart).
 - **New client capability:** if you need input, reconnect and so on, extend `e2e-stream.c` with
   a flag. If you change client files, the image tag changes and the image rebuilds by itself.
-- **Limits:** each test runs under a 300 s timeout (`E2E_TEST_TIMEOUT`). Keep quick tests under
+- **Limits:** each test runs under a 300 s timeout (`E2E_TEST_TIMEOUT`; a `# timeout: <s>` header line
+  sets a test's own default, e.g. `qt-windows`, which may reboot the VM). Keep quick tests under
   about 15 s, and tag anything longer `slow`.
 - **Before committing:** run shellcheck and `tools/tests/portability.sh` (it covers
   `tools/e2e/`).
@@ -339,7 +396,9 @@ e2e_test() {
 - `tools/merge-feature.sh …` runs the suite after every green build for common-c/qt/android (default on since 2026-11-30, owner; `E2E=0` skips)
   (using that repo's common-c). A failure blocks the push. Android merges run `android-headless`
   on the debug APK that the gate just built from the merged tree (`E2E_ANDROID_APK`). Other merges
-  skip it (`E2E_ANDROID=0`), because an APK from another build says nothing about them.
+  skip it (`E2E_ANDROID=0`), because an APK from another build says nothing about them. Likewise
+  `qt-windows` runs only in Qt merges whose native VM build (`tools/build-qt-winvm.sh`, same gate)
+  succeeded, on that package; otherwise the gate sets `E2E_WINVM=0` and it SKIPs.
 - The catch-up workflow's review step runs it when a feature touches common-c or connection code.
 
 ## CI (`.github/workflows/e2e.yml`)

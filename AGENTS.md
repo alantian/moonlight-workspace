@@ -41,6 +41,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
 | `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
 | `tools/build-qt-windows.sh` | local Windows x64 Qt build: real MSVC under Wine in a podman image (`tools/winbuild/`; implies accepting Microsoft's Build Tools licence); part of the qt merge gate | yes |
+| `tools/build-qt-winvm.sh`, `tools/lib/winvm.sh` | native Windows x64 Qt build with CI's own steps on a Windows VM over ssh (target only in machine-local `WINVM_SSH` / `.env.local`, never committed; VM lock + job dirs under `C:\ci`); its package is run by e2e `qt-windows`; both part of the qt merge gate | yes |
 | `tools/devbox.sh` | `status` (session start: pull + report) / `handoff` (session end: verify all pushed) | yes |
 | `tools/pyrowave-pin-check.sh` | PyroWave pin/drift check: shared codec pin vs Vibeshine, common-c allowlist, client submodules on moonlight-pyrowave vibe (docs/WORKFLOW.md "PyroWave sync") | yes |
 | `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |
@@ -216,6 +217,12 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - Qt merge gate also builds Windows x64 (`tools/build-qt-windows.sh`, MSVC under Wine; docs/building.md): a
   failure blocks the push, a SKIP (no podman / not Linux x86_64 / stale `tools/winbuild/versions.env` pins —
   update them) doesn't; `WIN=0` opts out (say why).
+- Qt merge gate also builds natively on the Windows VM (`tools/build-qt-winvm.sh`) and runs that app on the VM
+  (e2e `qt-windows`, docs/E2E.md): FAILED blocks, SKIP (no `WINVM_SSH`, VM unreachable/busy/lacking Qt) doesn't;
+  `WINVM=0` opts out (say why). Never commit the VM's address, user or the host-setup busy-file path: they
+  live in the git-ignored `.env.local`. The tools only work under `C:\ci`; installs and settings on the VM
+  are the owner's host tooling's job (the e2e test may reboot the VM to restore its auto-logon session;
+  `WINVM_REBOOT=0` stops that).
 - Android gate before pushing: `tools/build-android.sh <worktree> build` (the merge gate runs
   `build`, which includes lint — the default `assembleNonRootDebug` misses lint NewApi errors).
 - This repo is meant to be publishable: never commit personal debug artifacts (owner logs,

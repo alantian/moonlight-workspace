@@ -32,7 +32,10 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.x509.oid import NameOID
 
 UNIQUE_ID = "0123456789ABCDEF"  # same constant moonlight-qt sends
-HTTP_PORT, HTTPS_PORT, WEB_PORT = 47989, 47984, 47990
+# The host's base (HTTP) port; HTTPS and the web UI are derived like the hosts do (-5, +1).
+# E2E_HTTP_PORT: hosts started with `port = N` (tests/qt-windows.sh).
+HTTP_PORT = int(os.environ.get("E2E_HTTP_PORT", "47989"))
+HTTPS_PORT, WEB_PORT = HTTP_PORT - 5, HTTP_PORT + 1
 
 
 def log(*a):
