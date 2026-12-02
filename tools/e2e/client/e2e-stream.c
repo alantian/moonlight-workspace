@@ -30,6 +30,17 @@ static int g_audio_cfg = -1;
 static FILE *g_dump;
 static int g_verbose;
 
+/*
+ * Network-impairment stats (tools/e2e/tests/netem-*): common-c's loss handling counted from its log
+ * messages (always, also without --verbose; "Recovered ... shards" needs FEC_VERBOSE, which
+ * CMakeLists.txt defines for the common-c build) and video frame pacing from dr_submit arrival times.
+ */
+static atomic_int g_fec_recovered_frames, g_fec_recovered_shards, g_unrecoverable, g_idr_requests, g_rfi_requests,
+    g_net_dropped_frames, g_idr_waits, g_status_poor;
+#define GAP_BUCKETS 1001 /* 1 ms buckets 0..999, last = 1000 ms and more */
+static int g_gap_hist[GAP_BUCKETS], g_gap_max_ms, g_gaps;
+static long long g_last_frame_ns;
+
 static int dr_setup(int videoFormat, int width, int height, int redrawRate, void *ctx, int drFlags) {
   g_setup_format = videoFormat;
   g_setup_w = width;
@@ -41,6 +52,19 @@ static int dr_setup(int videoFormat, int width, int height, int redrawRate, void
 }
 
 static int dr_submit(PDECODE_UNIT du) {
+  {
+    /* direct submit: always called from the same receive thread */
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    long long ns = (long long) ts.tv_sec * 1000000000LL + ts.tv_nsec;
+    if (g_last_frame_ns) {
+      int ms = (int) ((ns - g_last_frame_ns) / 1000000);
+      g_gap_hist[ms < GAP_BUCKETS - 1 ? ms : GAP_BUCKETS - 1]++;
+      if (ms > g_gap_max_ms) g_gap_max_ms = ms;
+      g_gaps++;
+    }
+    g_last_frame_ns = ns;
+  }
   atomic_fetch_add(&g_frames, 1);
   atomic_fetch_add(&g_bytes, du->fullLength);
   {
@@ -106,11 +130,55 @@ static void cl_terminated(int err) {
   fflush(stdout);
 }
 
+#define LOGPFX(p) (strncmp(fmt, p, sizeof(p) - 1) == 0)
+static void count_log(const char *fmt, va_list ap) {
+  if (LOGPFX("Recovered %d video data shards")) {
+    atomic_fetch_add(&g_fec_recovered_frames, 1);
+    atomic_fetch_add(&g_fec_recovered_shards, va_arg(ap, int));
+  } else if (LOGPFX("Unrecoverable frame")) {
+    atomic_fetch_add(&g_unrecoverable, 1);
+  } else if (LOGPFX("IDR frame request sent")) {
+    atomic_fetch_add(&g_idr_requests, 1);
+  } else if (LOGPFX("Invalidate reference frame request sent")) {
+    atomic_fetch_add(&g_rfi_requests, 1);
+  } else if (LOGPFX("Network dropped 1 frame ")) {
+    atomic_fetch_add(&g_net_dropped_frames, 1);
+  } else if (LOGPFX("Network dropped %d frames")) {
+    atomic_fetch_add(&g_net_dropped_frames, va_arg(ap, int));
+  } else if (LOGPFX("Waiting for IDR frame")) {
+    atomic_fetch_add(&g_idr_waits, 1);
+  }
+}
+
+static void cl_status(int status) {
+  if (status == CONN_STATUS_POOR) atomic_fetch_add(&g_status_poor, 1);
+  printf("E2E connection_status status=%s\n", status == CONN_STATUS_POOR ? "poor" : "okay");
+  fflush(stdout);
+}
+
+static int gap_percentile(int pct) { /* ms; frame gaps are only read after LiStopConnection */
+  long need = ((long) g_gaps * pct + 99) / 100, seen = 0;
+  for (int i = 0; i < GAP_BUCKETS; i++) {
+    seen += g_gap_hist[i];
+    if (seen >= need && need > 0) return i;
+  }
+  return -1;
+}
+
+static int gaps_over(int ms) {
+  int n = 0;
+  for (int i = ms + 1; i < GAP_BUCKETS; i++) n += g_gap_hist[i];
+  return n;
+}
+
 static void cl_log(const char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  count_log(fmt, ap);
+  va_end(ap);
   if (!g_verbose) {
     return;
   }
-  va_list ap;
   va_start(ap, fmt);
   fputs("common-c: ", stderr);
   vfprintf(stderr, fmt, ap);
@@ -302,6 +370,7 @@ int main(int argc, char **argv) {
   cl.connectionStarted = cl_started;
   cl.connectionTerminated = cl_terminated;
   cl.logMessage = cl_log;
+  cl.connectionStatusUpdate = cl_status;
   LiInitializeVideoCallbacks(&dr);
   dr.setup = dr_setup;
   dr.submitDecodeUnit = dr_submit;
@@ -339,13 +408,34 @@ int main(int argc, char **argv) {
     if (s % 10 == 9) {
       struct timespec now;
       clock_gettime(CLOCK_REALTIME, &now);
-      printf("E2E tick t=%d frames=%d audio=%d ms=%lld\n", (s + 1) / 10, atomic_load(&g_frames), atomic_load(&g_audio),
-             (long long) now.tv_sec * 1000 + now.tv_nsec / 1000000);
+      printf("E2E tick t=%d frames=%d audio=%d ms=%lld idr_req=%d unrecov=%d\n", (s + 1) / 10, atomic_load(&g_frames),
+             atomic_load(&g_audio), (long long) now.tv_sec * 1000 + now.tv_nsec / 1000000,
+             atomic_load(&g_idr_requests), atomic_load(&g_unrecoverable));
       fflush(stdout);
     }
   }
   int terminated = atomic_load(&g_terminated);
+  uint32_t rtt = 0, rtt_var = 0;
+  if (!LiGetEstimatedRttInfo(&rtt, &rtt_var)) rtt = rtt_var = 0;
+  unsigned audio_fec_recovered = 0, audio_fec_failed = 0;
+#ifdef HAVE_RTP_AUDIO_STATS
+  {
+    RTP_AUDIO_STATS as;
+    memset(&as, 0, sizeof(as));
+    LiGetRTPAudioStats(&as);
+    audio_fec_recovered = as.packetCountFecRecovered;
+    audio_fec_failed = as.packetCountFecFailed;
+  }
+#endif
   LiStopConnection();
+  printf("E2E netstats fec_recovered_frames=%d fec_recovered_shards=%d unrecoverable_frames=%d idr_requests=%d "
+         "rfi_requests=%d net_dropped_frames=%d idr_waits=%d status_poor=%d rtt_ms=%u rtt_var_ms=%u "
+         "gap_p50_ms=%d gap_p99_ms=%d gap_max_ms=%d gaps_over_50ms=%d gaps_over_100ms=%d gaps_over_250ms=%d "
+         "audio_fec_recovered=%u audio_fec_failed=%u\n",
+         atomic_load(&g_fec_recovered_frames), atomic_load(&g_fec_recovered_shards), atomic_load(&g_unrecoverable),
+         atomic_load(&g_idr_requests), atomic_load(&g_rfi_requests), atomic_load(&g_net_dropped_frames),
+         atomic_load(&g_idr_waits), atomic_load(&g_status_poor), rtt, rtt_var, gap_percentile(50), gap_percentile(99),
+         g_gap_max_ms, gaps_over(50), gaps_over(100), gaps_over(250), audio_fec_recovered, audio_fec_failed);
   if (g_dump) fclose(g_dump);
 
   int frames = atomic_load(&g_frames), audio = atomic_load(&g_audio);

@@ -51,6 +51,12 @@ machine should work but is untested. The packages are x86_64 only.
 | `pyrowave-stream` | vibeshine | **PyroWave positive path on lavapipe** (see "PyroWave without a GPU" below). A dedicated Vibeshine with `VIBESHINE_E2E_ALLOW_CPU_VULKAN=1` showing the test picture; e2e-stream offers PyroWave 4:2:0 + H.264 at 1280x720@30 (`E2E_PYROWAVE_FPS`), 100 Mbps with an 8 Mbps fallback, for 8 s. The host's probe must find PyroWave and serverinfo advertise `SCM_PYROWAVE`; PyroWave (0x1000000) must be negotiated, not H.264, and the decoder set up for it at 1280x720; the host's encoder must be ready on Vulkan with no PyroWave errors. common-c must reassemble at least half the requested rate (231 frames = 29 fps on the devbox), every frame independent (IDR) and announcing its critical packets, at least one record-start buffer per frame (record framing; about 67), frames of at least 20 kB (about 91 kB), no lost packets, audio, no early termination, and the host must log the disconnect and the session end. About 16 s |
 | `qt-pyrowave` | vibeshine | **The real moonlight-qt decodes PyroWave.** A dedicated lavapipe Vibeshine as above; Qt pairs with it and runs `stream --video-codec PyroWave` at 720p30 with `PLVK_ALLOW_SOFTWARE=1`, so its Vulkan (libplacebo) renderer and PyroWave decoder run on the Qt container's lavapipe. Two 5 s heartbeats must each decode and render frames with `status: ok`, at least a quarter of the rate in total (about 265 of 300), format 0x1000000 at 1280x720x30, clean SIGTERM exit. 4 s of the Qt window are recorded (x11grab, lossless) and checked like `capture-content`: bars within 16/255 (1 measured), marker visible, moving forward at the right speed. About 24 s. **SKIP** without a Qt build |
 | `android-pyrowave` (slow) | vibeshine | The `android-headless` flow (shared code) against a dedicated lavapipe Vibeshine, with Video format **PyroWave** at 720p30 and 100 Mbps; the app must decode PyroWave in its Vulkan renderer. It boots its own emulator with `-gpu host` on the container's lavapipe, because the app's PyroWave probe fails on the default SwiftShader Vulkan (`pyrowave_decoder_create ... -2`). **Currently SKIPs**: emulator 37.3's gfxstream aborts once the app's PyroWave Vulkan path starts (`FATAL Failed to unbox VkSampler 0x1cdc0de`), backlog `e2e-android-pyrowave`. Same SKIPs as `android-headless` |
+| `netem-loss` | sunshine, vibeshine | **Network impairment** (section below). 5 % random packet loss each way for a 10 s 720p60 stream. Video FEC must repair the losses: at least 5 frames repaired by FEC (31-51 measured), at most 5 unrecoverable frames, 10 frames lost before the depacketizer and 5 IDR requests (0 measured), at least 570 frames and 50 in the slowest second (603 / 60), p99 frame gap at most 34 ms (17), audio, no termination, and netem must have dropped at least 100 host→client packets (about 200). About 16 s |
+| `netem-loss-1pct` (slow) | sunshine, vibeshine | 1 % loss each way, 30 s: at least 1740 frames and 54 in the slowest second (1804 / 60), FEC repairs at least 3 frames (16-26), at most 2 unrecoverable frames and 2 IDR requests (0), p99 gap at most 20 ms (17). About 34 s |
+| `netem-latency` (slow) | sunshine, vibeshine | 50±10 ms each way, in order (RTT about 110 ms). common-c's RTT estimate must be 90-160 ms (109-117), at least 570 frames, 54 in the slowest second, at most 2 unrecoverable frames / IDR requests (0), p99 gap at most 60 ms (39-42), longest gap at most 100 ms (44-51). About 18 s |
+| `netem-jitter` (slow) | sunshine, vibeshine | Jitter in order: down 20±10 ms, up 10±5 ms, 15 s. RTT estimate at least 20 ms (39-41), at least 870 frames, 54 in the slowest second, at most 2 unrecoverable frames / IDR requests (0), p99 gap at most 60 ms (37-40), longest gap at most 100 ms (44-53). About 20 s |
+| `netem-reorder` (slow) | sunshine, vibeshine | Reordering: down 20±10 ms in order, but every 5th packet goes out at once with 25 % chance (about 5 % of the packets arrive about 20 ms early), 15 s. Only no termination, frames in every second, at least 250 frames, audio, and upper bounds that guard against regressions (unrecoverable frames ≤ 200, IDR requests ≤ 400). Measured: 370-422 of 900 frames, 64-94 unrecoverable, 218-239 IDR requests on both hosts, because common-c gives up a frame as soon as a packet of the next frame arrives (backlog `commonc-reorder-tolerance`). About 20 s |
+| `netem-burst` (slow) | sunshine, vibeshine | A 3 s burst outage (100 % loss both ways, `E2E_NETEM_OUTAGE_S`) in the middle of a 12 s stream, well below common-c's 10 s termination: frames stop, then at least 150 arrive after it in the same session (about 320), at most 3 IDR requests (1), longest frame gap at most outage + 1 s (3.3-3.4 s), no termination, one host session. Unlike `reconnect`, the interface stays up. About 17 s |
 
 **PyroWave without a GPU (lavapipe, test-only).** Vibeshine's Linux PyroWave encoder
 (`src/platform/linux/pyrowave_core.cpp`, 2.23.0) only accepts a Vulkan device that is not
@@ -93,6 +99,43 @@ e2e test either: the client reconnect loops live in Qt/Android/iOS (e2e-stream h
 container clients have no gamepad, and without uinput the host only logs the packets, so whether a
 typed or a generic pad is allocated can't be observed. It is verified by code reading (host:
 Vibeshine `src/input.cpp` allocates a generic pad on a state packet without an arrival).
+
+**Network impairment (netem).** `tests/netem-*.sh` and `lib/netem.sh` set `tc`/netem inside the network
+namespace of a dedicated host container. Short-lived helper containers (the client image with
+`--network container:<host> --cap-add NET_ADMIN`) run `tc`; nothing changes on the machine, and the
+namespace goes away with the host. Host→client traffic (video, audio, control replies) is impaired on
+the host's interface, client→host traffic (control stream, IDR requests, input) on an `ifb` device that
+gets the host's ingress. The kernel loads `sch_netem`, `ifb`, `act_mirred` and `cls_matchall` on demand
+(rootless podman is enough); where it can't, the tests SKIP and say so.
+- **UDP GSO pitfall.** Sunshine and Vibeshine send each video frame with one `sendmsg` and
+  `UDP_SEGMENT`, so a qdisc on the host's interface sees the whole frame as one packet: netem would drop
+  whole frames (5 % loss looked like 5 % lost frames, no FEC recovery at all). The host's egress is
+  therefore first redirected to an `ifb` with `gso_max_segs 1`, which segments it, and netem (the root
+  qdisc of the interface) sees the real packets when the `ifb` sends them back.
+- **Jitter keeps packets in order** (`rate 1gbit` in the profile). Without a rate, netem reorders
+  jittered packets freely; with 50±10 ms that gave 32-45 fps and 26-49 IDR requests in 10 s.
+  Reordering has its own test, `netem-reorder`.
+- **Statistics** (`E2E netstats` line of e2e-stream, also in the stream JSON): `fec_recovered_frames`
+  / `fec_recovered_shards` (video FEC repairs; the common-c build defines `FEC_VERBOSE` so release
+  builds log them too), `unrecoverable_frames`, `net_dropped_frames` (frames the depacketizer never
+  got), `idr_requests`, `rfi_requests`, `idr_waits`, `status_poor` (connection status callbacks),
+  `rtt_ms` / `rtt_var_ms` (common-c's estimate), frame gaps `gap_p50_ms` / `gap_p99_ms` / `gap_max_ms`
+  / `gaps_over_{50,100,250}ms`, and `audio_fec_recovered` / `audio_fec_failed`. Tick lines carry
+  `idr_req` and `unrecov`. `lib/netem.sh` adds `fps_min` / `fps_avg` / `stall_s` (per second, from
+  tick 2) and netem's own packet counters (`down_sent`, `down_dropped`, `up_sent`, `up_dropped`);
+  every test logs one summary line with all of them (`$E2E_ART/summary.txt`).
+- **Thresholds** come from 3-4 runs per profile on each host (32-core devbox, 2026-12-02; the measured
+  values are in the table above). Both hosts behave the same; limits have a margin of about 2x
+  (counts) or 5-10 % (frames).
+- **Checking that a test fails:** `E2E_NETEM_DOWN` / `E2E_NETEM_UP` replace a test's profile, e.g.
+  `E2E_NETEM_DOWN="loss 40%" E2E_NETEM_UP="loss 40%" tools/e2e/run.sh --test netem-loss`.
+  Checked 2026-12-02 on both hosts: 40 % loss each way fails every netem test (the session can't even
+  be set up: e2e-stream exit 2, launch/RTSP time out); 25 % down / 5 % up fails `netem-loss` on its
+  stream checks (8 IDR requests, p99 gap 50 ms) while frames still flow; 15 % each way still passes
+  (FEC at the hosts' default 20 %, at least 2 parity packets per frame, repairs 85-104 frames, 0-3 IDR
+  requests); `E2E_NETEM_OUTAGE_S=8` fails `netem-burst` (no frames after the outage before the stream ends).
+- Only `netem-loss` is quick (it covers the FEC path); the others are slow (`--slow`, about 4 min for
+  both hosts).
 
 **Host behaviour seen by these tests** (not client bugs; Vibeshine 2.23.0, Linux build):
 - Vibeshine logs `Ignoring unknown input packet magic 0x0000000D` once per session. That is the
