@@ -70,6 +70,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **`qt-unit-tests-followup`** (claimed 2026-12-02, `feat/qt-unit-tests-followup` tip `7935b190`, gate OK, NOT merged): review follow-ups of qt-unit-tests (hermetic tst_capability, CI timeout; workspace build-qt.sh timeout/REBUILD_IMAGE/disable-prebuilts already committed). Next: review + merge.
 - **`qt-unit-tests`** (claimed 2026-12-02, `feat/qt-unit-tests` tip `fb5da466`, implemented, gate OK + CI green, NOT merged): headless Qt Test + Qt Quick Test suite `tests/tests.pro` (688 checks, 6 suites), run by tools/build-qt.sh (`unittests:` line, gates RESULT) and CI job `unit-tests`. Next: independent review, then `tools/merge-feature.sh qt qt-unit-tests`.
 - **Catch-up run 2026-11-30 (moonlight-catchup workflow), landed on `vibe`** — each independently
   reviewed, merged via `tools/merge-feature.sh` with gates green:
