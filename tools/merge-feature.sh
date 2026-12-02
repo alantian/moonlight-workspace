@@ -23,6 +23,8 @@
 # failed build; SKIP (no podman, not Linux x86_64, pins in tools/winbuild/versions.env out of date)
 # is printed but does not block. WIN=0 skips it (say why in the report). Off by default when
 # MERGE_BUILD_CMD is set unless WIN=1.
+# WIN_BUILD_CMD='<shell cmd>' replaces tools/build-qt-windows.sh (repo path in $1; tool tests).
+# The Windows verdict needs exit 0 AND its own last "RESULT : OK|SKIP" line (not the Linux log's).
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 ROOT="$WS_ROOT"
@@ -102,7 +104,7 @@ else
 fi
 
 win_gate() {  # Windows x64 build of the merged qt tree; 1 only on a real failure
-  local win_default=1 verdict t0
+  local win_default=1 verdict t0 wlog rc=0
   [[ -n "${MERGE_BUILD_CMD:-}" ]] && win_default=0
   if [[ "${WIN:-$win_default}" != 1 ]]; then
     [[ "${WIN:-}" == 0 ]] && echo ">> WIN=0: Windows (MSVC/Wine) build skipped"
@@ -111,14 +113,21 @@ win_gate() {  # Windows x64 build of the merged qt tree; 1 only on a real failur
   echo ">> windows: tools/build-qt-windows.sh $REPO"
   t0=$(date +%s)
   echo "== windows build (tools/build-qt-windows.sh) ==" >> "$LOG"
-  "$WS_TOOLS/build-qt-windows.sh" "$ROOT/$REPO" >> "$LOG" 2>&1
-  verdict="$(grep "RESULT :" "$LOG" | tail -1)"
+  # judge only the Windows step's own output + exit status ($LOG already holds the Linux RESULT : OK)
+  wlog=$(mktemp "${TMPDIR:-/tmp}/merge-feature-win.XXXXXX")
+  if [[ -n "${WIN_BUILD_CMD:-}" ]]; then bash -c "$WIN_BUILD_CMD" win-build "$ROOT/$REPO" > "$wlog" 2>&1 || rc=$?
+  else "$WS_TOOLS/build-qt-windows.sh" "$ROOT/$REPO" > "$wlog" 2>&1 || rc=$?; fi
+  cat "$wlog" >> "$LOG"
+  verdict="$(grep "RESULT :" "$wlog" | tail -1)"
+  [[ $rc -eq 0 ]] || verdict="exit $rc"
   case "$verdict" in
     *"RESULT : OK"*) echo ">> windows: OK ($(( $(date +%s) - t0 ))s)" ;;
-    *"RESULT : SKIP"*) grep '^!! ' "$LOG" | tail -2
+    *"RESULT : SKIP"*) grep '^!! ' "$wlog" | tail -2
                        echo ">> windows: NOT BUILT — ${verdict#*RESULT : } (does not block the merge)" ;;
-    *) tail -12 "$LOG"; echo "!! Windows (MSVC/Wine) build failed"; return 1 ;;
+    *) tail -12 "$wlog"; rm -f "$wlog"
+       echo "!! Windows (MSVC/Wine) build failed (${verdict:-no RESULT line})"; return 1 ;;
   esac
+  rm -f "$wlog"
 }
 
 build() {  # -> 0 if green; log path in $LOG

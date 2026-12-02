@@ -240,6 +240,30 @@ eq "foreign local commit: refused" "$rc" 1
 chk "foreign local commit: fix hint" grep -q 'reset --hard origin/vibe' "$T/mf"
 git -C "$ACC" reset -q --hard origin/vibe
 
+# --- merge-feature.sh qt Windows gate: judged on its own output + exit, not the Linux RESULT ----
+push_feat qt feat/win-w now; tip_w="$(rsha qt feat/win-w)"; vq="$(rsha qt vibe)"
+wmerge() { inA env WIN=1 MERGE_BUILD_CMD='echo "RESULT : OK"' WIN_BUILD_CMD="$1" tools/merge-feature.sh qt "${2:-feat/win-w}" > "$T/mf" 2>&1; }
+wmerge 'echo "starting"; exit 3'; rc=$?
+eq "win gate: Windows build dying early (no RESULT) fails" "$rc" 1
+eq "win gate: early death pushed nothing" "$(rsha qt vibe)" "$vq"
+wmerge 'echo "half done"'; rc=$?
+eq "win gate: exit 0 without its own RESULT line fails" "$rc" 1
+wmerge 'echo "RESULT : OK"; exit 2'; rc=$?
+eq "win gate: RESULT : OK with non-zero exit fails" "$rc" 1
+wmerge 'echo "RESULT : FAILED (exit 2)"; exit 2'; rc=$?
+eq "win gate: FAILED fails" "$rc" 1
+chk "win gate: failure message" grep -q 'Windows (MSVC/Wine) build failed' "$T/mf"
+eq "win gate: failures pushed nothing" "$(rsha qt vibe)" "$vq"
+wmerge 'echo "!! no podman"; echo "RESULT : SKIP (no podman)"'; rc=$?
+eq "win gate: SKIP does not block" "$rc" 0
+chk "win gate: SKIP reported as not built" grep -q 'windows: NOT BUILT' "$T/mf"
+chk "win gate: SKIP merged feat/win-w" git -C "$T/qt.git" merge-base --is-ancestor "$tip_w" vibe
+push_feat qt feat/win-x now; tip_x="$(rsha qt feat/win-x)"
+wmerge 'echo "RESULT : OK"' feat/win-x; rc=$?
+eq "win gate: own RESULT : OK passes" "$rc" 0
+chk "win gate: OK reported" grep -q '>> windows: OK' "$T/mf"
+chk "win gate: OK merged feat/win-x" git -C "$T/qt.git" merge-base --is-ancestor "$tip_x" vibe
+
 # --- ws_commit_push never auto-aborts an unfinished rebase -------------------------------------
 (cd "$A" && git pull -q --rebase origin master); (cd "$B" && git pull -q --rebase origin master)
 echo "A2" > "$A/docs/shared.md"; (cd "$A" && tools/ws-commit.sh "A2" docs/shared.md) >/dev/null 2>&1
