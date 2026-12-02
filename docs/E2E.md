@@ -91,6 +91,9 @@ node". For the PyroWave tests a dedicated host is started with `VIBESHINE_E2E_AL
   only with its own `PLVK_ALLOW_SOFTWARE=1`, which only `qt-pyrowave` sets. Its decoder accepts
   lavapipe's subgroup size 8, so no Mesa option is needed there.
 
+The iOS/tvOS client has no e2e test (no iOS Simulator on Linux). Its XCTest unit tests and XCUITest
+smoke tests (no host) run in the fork's GitHub CI instead, see docs/building.md "moonlight-ios".
+
 Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, capture timing, PyroWave on a real GPU
 (`e2e-pyrowave-gpu`) and in the Android app (`e2e-android-pyrowave`), OS-level input injection
 (needs uinput) and Qt auto-reconnect.
