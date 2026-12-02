@@ -44,23 +44,24 @@ qt_host_currentgame() {
     e2e_client "$1" serverinfo --https 2>/dev/null | sed -n 's/.*"currentgame": *"\([0-9]*\)".*/\1/p'
 }
 
-e2e_test() {
+# qt_container_start: SKIP without a usable Qt build; else build the runtime image and start the
+# Qt container (QT_CTR, Xvfb inside) on the run's network. Also used by tests/qt-pyrowave.sh.
+qt_container_start() {
     local build="${E2E_QT_BUILD:-$WS_ROOT/build/qt-moonlight-qt}" base="localhost/moonlight-qt-build:latest"
-    local bin img pid rc n pin log totals decoded rendered t0 gone
+    local bin img n
     bin="$build/app/moonlight"
     [ -x "$bin" ] || e2e_skip "no moonlight-qt build at $build (run tools/build-qt.sh, or set E2E_QT_BUILD)"
     [ "$(cat "$build/.build-mode" 2>/dev/null)" = container ] \
         || e2e_skip "$build is not a container-mode Linux build (tools/build-qt.sh with BUILD_MODE=container)"
     "$E2E_ENGINE" image inspect "$base" >/dev/null 2>&1 || e2e_skip "image $base is missing (tools/build-qt.sh builds it)"
 
-    # --- runtime image + container ---------------------------------------------------------
     img="localhost/e2e-qt:$( { cat "$E2E_DIR/qt.Containerfile"; "$E2E_ENGINE" image inspect -f '{{.Id}}' "$base"; } | cksum | cut -d' ' -f1)"
     if ! "$E2E_ENGINE" image inspect "$img" >/dev/null 2>&1; then
         e2e_log "building $img"
         "$E2E_ENGINE" build -q -t "$img" --build-arg "BASE=$base" -f "$E2E_DIR/qt.Containerfile" "$E2E_DIR/tests" \
             >"$E2E_ART/build-qt-image.log" 2>&1 || { tail -20 "$E2E_ART/build-qt-image.log" >&2; e2e_expect "build $img" false; e2e_done; }
     fi
-    QT_CTR="e2e-$E2E_RUN_ID-qt-$E2E_HOST"
+    QT_CTR="e2e-$E2E_RUN_ID-qt-$E2E_HOST-$(basename "$E2E_ART")"
     "$E2E_ENGINE" run -d --name "$QT_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
         -v "$bin:/opt/moonlight:ro,z" "$img" \
         sh -c 'mkdir -p /tmp/xdg /tmp/qt-home && chmod 700 /tmp/xdg && exec Xvfb :99 -screen 0 1280x720x24 -nolisten tcp' \
@@ -68,19 +69,30 @@ e2e_test() {
     n=0; while ! qt_exec xdpyinfo >/dev/null 2>&1 && [ $n -lt 50 ]; do sleep 0.2; n=$((n + 1)); done
     qt_exec /opt/moonlight --version >"$E2E_ART/qt-version.log" 2>&1 || true
     e2e_log "moonlight-qt: $(grep -v '^$' "$E2E_ART/qt-version.log" | tail -1) ($build)"
+}
 
-    # --- pair: Qt's own pairing code, PIN entered through the host's web API ------------------
-    log="$E2E_ART/qt-pair.log"
+# qt_pair HOST: Qt's own pairing code, PIN entered through the host's web API (records checks)
+qt_pair() {
+    local log="$E2E_ART/qt-pair.log" pin pid n
     pin="$(printf '%04d' $(( $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % 10000 )))"
-    qt_exec /opt/moonlight --debug pair "$E2E_HOST_NAME" --pin "$pin" >"$log" 2>&1 &
+    qt_exec /opt/moonlight --debug pair "$1" --pin "$pin" >"$log" 2>&1 &
     pid=$!
-    e2e_expect "PIN accepted by the host's web API" qt_submit_pin "$E2E_HOST_NAME" "$pin"
+    e2e_expect "PIN accepted by the host's web API" qt_submit_pin "$1" "$pin"
     # CliPair shows a "paired" dialog and waits for the user; the saved host entry is the result
     n=0; while ! qt_exec grep -q 'srvcert=@ByteArray(-----BEGIN' "$QT_CONF" 2>/dev/null && [ $n -lt 40 ]; do sleep 0.5; n=$((n + 1)); done
     e2e_expect "pair: Qt saved the host with its pinned server certificate" qt_exec grep -q 'srvcert=@ByteArray(-----BEGIN' "$QT_CONF"
     e2e_expect "pair: final HTTPS pairchallenge sent" grep -q 'phrase=pairchallenge' "$log"
     qt_term; qt_wait_exit $pid 15 || qt_exec pkill -KILL -x moonlight || true
     wait $pid 2>/dev/null || true
+}
+
+e2e_test() {
+    local pid rc n log totals decoded rendered t0 gone
+    qt_container_start
+
+    # --- pair ------------------------------------------------------------------------------
+    qt_pair "$E2E_HOST_NAME"
+    log="$E2E_ART/qt-pair.log"
     if [ "$E2E_FAILS" -ne 0 ]; then qt_tail "$log"; e2e_done; fi
 
     # --- list: paired HTTPS applist through NvHTTP ------------------------------------------

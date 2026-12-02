@@ -23,6 +23,8 @@
 
 static atomic_int g_frames, g_idr, g_audio, g_terminated, g_term_code, g_started;
 static atomic_long g_bytes;
+/* frame size range and PyroWave buffer-list stats (fork-only buffer types / fields, see Limelight.h) */
+static atomic_int g_min_frame = -1, g_max_frame, g_lost_buffers, g_record_starts, g_lost_frames, g_crit_frames;
 static int g_setup_format = -1, g_setup_w, g_setup_h, g_setup_fps;
 static int g_audio_cfg = -1;
 static FILE *g_dump;
@@ -41,6 +43,28 @@ static int dr_setup(int videoFormat, int width, int height, int redrawRate, void
 static int dr_submit(PDECODE_UNIT du) {
   atomic_fetch_add(&g_frames, 1);
   atomic_fetch_add(&g_bytes, du->fullLength);
+  {
+    int cur = atomic_load(&g_max_frame);
+    while (du->fullLength > cur && !atomic_compare_exchange_weak(&g_max_frame, &cur, du->fullLength)) {}
+    cur = atomic_load(&g_min_frame);
+    while ((cur < 0 || du->fullLength < cur) && !atomic_compare_exchange_weak(&g_min_frame, &cur, du->fullLength)) {}
+  }
+#ifdef BUFFER_TYPE_LOST
+  {
+    int lost = 0;
+    for (PLENTRY e = du->bufferList; e; e = e->next) {
+      if (e->bufferType == BUFFER_TYPE_LOST) lost++;
+  #ifdef BUFFER_TYPE_RECORD_START
+      if (e->bufferType == BUFFER_TYPE_RECORD_START) atomic_fetch_add(&g_record_starts, 1);
+  #endif
+    }
+    atomic_fetch_add(&g_lost_buffers, lost);
+    if (lost) atomic_fetch_add(&g_lost_frames, 1);
+  }
+#endif
+#ifdef HAVE_PYROWAVECRITICALPACKETS
+  if (du->pyrowaveCriticalPackets) atomic_fetch_add(&g_crit_frames, 1);
+#endif
   if (du->frameType == FRAME_TYPE_IDR) {
     atomic_fetch_add(&g_idr, 1);
   }
@@ -328,9 +352,12 @@ int main(int argc, char **argv) {
   int ok = !terminated && frames >= min_frames && audio >= min_audio;
   printf("E2E result=%s frames=%d idr=%d bytes=%ld audio=%d negotiated_format=0x%x setup_format=0x%x "
          "setup_size=%dx%d setup_fps=%d audio_config=0x%x terminated=%d term_code=%d connect_ms=%ld "
-         "input_sent=%d input_errors=%d\n",
+         "input_sent=%d input_errors=%d min_frame_bytes=%d max_frame_bytes=%d lost_buffers=%d lost_frames=%d "
+         "record_starts=%d critical_frames=%d\n",
          ok ? "ok" : "threshold_miss", frames, atomic_load(&g_idr), atomic_load(&g_bytes), audio, negotiated,
          g_setup_format, g_setup_w, g_setup_h, g_setup_fps, g_audio_cfg, terminated, atomic_load(&g_term_code),
-         connect_ms, g_input_sent, g_input_errors);
+         connect_ms, g_input_sent, g_input_errors, atomic_load(&g_min_frame), atomic_load(&g_max_frame),
+         atomic_load(&g_lost_buffers), atomic_load(&g_lost_frames), atomic_load(&g_record_starts),
+         atomic_load(&g_crit_frames));
   return ok ? 0 : 3;
 }

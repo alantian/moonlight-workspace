@@ -1,0 +1,18 @@
+{
+    "file_format_version": "1.1.2",
+    "layer": {
+        "name": "VK_LAYER_E2E_lavapipe_as_gpu",
+        "type": "GLOBAL",
+        "library_path": "/usr/local/lib/libe2e-lavapipe-layer.so",
+        "api_version": "1.4.0",
+        "implementation_version": "1",
+        "description": "TEST-ONLY (tools/e2e): report Mesa lavapipe as an integrated GPU with a DRM render node so Vibeshine's PyroWave encoder accepts it",
+        "functions": {
+            "vkGetInstanceProcAddr": "e2e_GetInstanceProcAddr",
+            "vkGetDeviceProcAddr": "e2e_GetDeviceProcAddr",
+            "vkNegotiateLoaderLayerInterfaceVersion": "vkNegotiateLoaderLayerInterfaceVersion"
+        },
+        "enable_environment": { "VIBESHINE_E2E_ALLOW_CPU_VULKAN": "1" },
+        "disable_environment": { "VIBESHINE_E2E_DISABLE_CPU_VULKAN_LAYER": "1" }
+    }
+}

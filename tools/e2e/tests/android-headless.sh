@@ -23,7 +23,7 @@ and_sh() { and_adb shell "$@"; }
 and_ui() { "$E2E_ENGINE" exec "$AND_CTR" python3 /opt/e2e-android/ui.py "$@"; }
 
 # app + common-c lines of the logcat taken so far
-and_applog() { and_adb logcat -d -v time -s com.limelight.LimeLog:V moonlight-common-c:V MoonlightAAudio:V AndroidRuntime:E ActivityManager:E >"$AND_LOGCAT" 2>/dev/null; }
+and_applog() { and_adb logcat -d -v time -s com.limelight.LimeLog:V moonlight-common-c:V MoonlightAAudio:V VulkanRenderer:V PyroWave:V AndroidRuntime:E ActivityManager:E >"$AND_LOGCAT" 2>/dev/null; }
 and_tail() { grep -v 'ran long' "$AND_LOGCAT" 2>/dev/null | tail -"${1:-20}" | cut -c1-260 | sed 's/^/        | /' >&2; }
 # the app's PC poller has a result newer than its last state reset (the PC tile is online)
 and_polled() {
@@ -50,10 +50,14 @@ needle = sys.argv[1].encode()
 sys.exit(0 if any(needle in z.read(n) for n in z.namelist() if n.endswith(".dex")) else 1)' "$2" <"$1"
 }
 
-# boot the run's emulator container (or reuse the one an earlier test of this run started)
+# boot the run's emulator container (or reuse the one an earlier test of this run started with the
+# same AND_GPU). AND_GPU=swiftshader: -gpu swiftshader_indirect (default). AND_GPU=lavapipe: -gpu host
+# on the container's Mesa lavapipe (CPU Vulkan; GLES through llvmpipe on an Xvfb screen inside the
+# container), for guest Vulkan that PyroWave's decoder accepts (tests/android-pyrowave.sh).
 and_start_emulator() {
-    local sdk="$1" sysdir="$2" apk="$3" img="$4" n
+    local sdk="$1" sysdir="$2" apk="$3" img="$4" n gpu=swiftshader_indirect
     AND_CTR="e2e-$E2E_RUN_ID-android"
+    [ "$AND_GPU" = lavapipe ] && { gpu=host; AND_CTR="$AND_CTR-lavapipe"; }
     if [ "$("$E2E_ENGINE" inspect -f '{{.State.Running}}' "$AND_CTR" 2>/dev/null)" = true ] \
         && [ "$(and_sh getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
         e2e_log "reusing the run's emulator ($AND_CTR)"
@@ -68,13 +72,14 @@ and_start_emulator() {
     "$E2E_ENGINE" run -d --name "$AND_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
         --device /dev/kvm -v "$sdk:/sdk:ro" -v "$apk:/apk/app.apk:ro,z" -v "$E2E_DIR/android:/opt/e2e-android:ro,z" \
         -e ANDROID_SDK_ROOT=/sdk -e ANDROID_AVD_HOME=/avd -e ANDROID_EMULATOR_HOME=/root/.android -e SYSDIR="$sysdir" \
-        "$img" sh -c '
+        -e GPU="$gpu" "$img" sh -c '
+            if [ "$GPU" = host ]; then Xvfb :5 -screen 0 1280x720x24 -nolisten tcp >/tmp/xvfb.log 2>&1 & export DISPLAY=:5; fi
             mkdir -p /avd/e2e.avd /root/.android
             api=$(echo "$SYSDIR" | cut -d/ -f2); tag=$(echo "$SYSDIR" | cut -d/ -f3)
             printf "avd.ini.encoding=UTF-8\npath=/avd/e2e.avd\ntarget=%s\n" "$api" >/avd/e2e.ini
             sed -e "s|@SYSDIR@|$SYSDIR/|" -e "s|@TAG@|$tag|" -e "s|@API@|$api|" /opt/e2e-android/config.ini >/avd/e2e.avd/config.ini
             exec /sdk/emulator/emulator -avd e2e -no-window -no-audio -no-boot-anim -no-snapshot \
-                -gpu swiftshader_indirect -accel on -wipe-data -no-metrics -crash-report-mode disabled \
+                -gpu "$GPU" -accel on -wipe-data -no-metrics -crash-report-mode disabled \
                 -feature -WiFiPacketStream -feature -NetsimWebUi -feature -NetsimCliUi -feature -Uwb' >/dev/null \
         || return 1
     n=0
@@ -90,7 +95,21 @@ and_start_emulator() {
     return 0
 }
 
-e2e_test() {
+# Stream parameters; tests/android-pyrowave.sh sources this file and overrides them. and_main
+# returns after the checks (early failures still end the test with e2e_done).
+AND_GPU=swiftshader          # emulator graphics: swiftshader | lavapipe (see and_start_emulator)
+AND_TARGET=""                # host container to add / pair / stream from (default: $E2E_HOST_NAME)
+AND_VIDEO_FORMAT=neverh265   # video_format preference ("Never HEVC" = H.264 only)
+AND_FPS=60
+AND_BITRATE=8000
+AND_CODEC_DESC="H.264 decoder configured"
+AND_CODEC_RE='Using codec .* for hardware decoding video/avc'
+AND_MIN_DECODED=300
+AND_MIN_RENDERED=200
+
+e2e_test() { and_main; e2e_done; }
+
+and_main() {
     local apk="${E2E_ANDROID_APK:-$WS_ROOT/mine/moonlight-android/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk}"
     local image="${E2E_ANDROID_IMAGE:-android-35;google_apis;x86_64}" sdk sysdir img t0 ip pin prefs n totals decoded rendered stopped menu
     sysdir="system-images/$(echo "$image" | tr ';' '/')"
@@ -137,14 +156,16 @@ e2e_test() {
 
     # Settings before the first start (the app fills in the other defaults): Debug logging on for
     # the frame-flow heartbeat, H.264 only ("Never HEVC" = neverh265), 1280x720 at 60 FPS, 8 Mbps
-    prefs="<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"debuglogging\" value=\"true\" /><string name=\"video_format\">neverh265</string><string name=\"list_resolution\">1280x720</string><string name=\"list_fps\">60</string><int name=\"seekbar_bitrate_kbps\" value=\"8000\" /></map>"
+    # (AND_VIDEO_FORMAT / AND_FPS / AND_BITRATE)
+    prefs="<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"debuglogging\" value=\"true\" /><string name=\"video_format\">$AND_VIDEO_FORMAT</string><string name=\"list_resolution\">1280x720</string><string name=\"list_fps\">$AND_FPS</string><int name=\"seekbar_bitrate_kbps\" value=\"$AND_BITRATE\" /></map>"
     "$E2E_ENGINE" exec -i "$AND_CTR" /sdk/platform-tools/adb shell \
         "run-as $AND_PKG sh -c 'mkdir -p shared_prefs && cat > shared_prefs/${AND_PKG}_preferences.xml'" <<<"$prefs"
     e2e_expect "settings written (run-as)" and_sh "run-as $AND_PKG grep -q debuglogging shared_prefs/${AND_PKG}_preferences.xml"
     and_adb logcat -c >/dev/null 2>&1 || true
 
     # --- add the host by address (Add PC Manually) ---------------------------------------------
-    ip="$("$E2E_ENGINE" inspect -f "{{(index .NetworkSettings.Networks \"$E2E_NET\").IPAddress}}" "$E2E_HOST_NAME")"
+    [ -n "$AND_TARGET" ] || AND_TARGET="$E2E_HOST_NAME"
+    ip="$("$E2E_ENGINE" inspect -f "{{(index .NetworkSettings.Networks \"$E2E_NET\").IPAddress}}" "$AND_TARGET")"
     and_sh am start -W -n "$AND_PKG/com.limelight.PcView" >/dev/null 2>&1
     and_ui tap --id manuallyAddPc >/dev/null && and_ui tap --id hostTextView >/dev/null \
         && and_sh input text "$ip" && and_sh input keyevent 66   # Enter = the field's Done action
@@ -164,7 +185,7 @@ e2e_test() {
     done
     [ $n -le 1 ] || e2e_log "pair: the PIN dialog needed $n taps on the PC"
     e2e_expect "pair: the app shows a PIN" test -n "$pin"
-    [ -z "$pin" ] || e2e_expect "pair: PIN accepted by the host's web API" e2e_web_pin "$E2E_HOST_NAME" "$pin" android
+    [ -z "$pin" ] || e2e_expect "pair: PIN accepted by the host's web API" e2e_web_pin "$AND_TARGET" "$pin" android
     e2e_expect "pair: paired, the app list opened" and_ui find --id appListText --timeout 30
     [ "$E2E_FAILS" -eq 0 ] || { and_texts pair; and_shot pair; and_applog; and_tail; e2e_done; }
 
@@ -201,9 +222,9 @@ e2e_test() {
     e2e_expect "stop: app process still alive (no crash on disconnect)" and_sh pidof "$AND_PKG"
 
     # --- assertions from logcat -------------------------------------------------------------------
-    e2e_expect "launch: 1280x720x60 requested" grep -q 'launch?.*mode=1280x720x60' "$AND_LOGCAT"
+    e2e_expect "launch: 1280x720x$AND_FPS requested" grep -q "launch?.*mode=1280x720x$AND_FPS" "$AND_LOGCAT"
     e2e_expect "stream: RTSP handshake + control/video/audio/input streams started" grep -q 'Starting input stream' "$AND_LOGCAT"
-    e2e_expect "stream: H.264 decoder configured" grep -q 'Using codec .* for hardware decoding video/avc' "$AND_LOGCAT"
+    e2e_expect "stream: $AND_CODEC_DESC" grep -q "$AND_CODEC_RE" "$AND_LOGCAT"
     e2e_expect "stream: first video packet" grep -q 'Received first video packet' "$AND_LOGCAT"
     e2e_expect "stream: audio arrived" grep -q 'Received first audio packet' "$AND_LOGCAT"
     e2e_expect "stream: debug heartbeat started" grep -q '\[debug\] Streaming heartbeat started' "$AND_LOGCAT"
@@ -215,8 +236,8 @@ e2e_test() {
     totals="$(grep '\[debug\] Streaming heartbeat stopped' "$AND_LOGCAT" | tail -1)"
     decoded="$(echo "$totals" | sed -n 's/.* decoded \([0-9]*\),.*/\1/p')"
     rendered="$(echo "$totals" | sed -n 's/.* rendered \([0-9]*\),.*/\1/p')"
-    e2e_expect_int "stream: frames decoded" "$decoded" -ge 300
-    e2e_expect_int "stream: frames rendered" "$rendered" -ge 200
+    e2e_expect_int "stream: frames decoded" "$decoded" -ge "$AND_MIN_DECODED"
+    e2e_expect_int "stream: frames rendered" "$rendered" -ge "$AND_MIN_RENDERED"
     e2e_expect_int "stream: unexpected terminations" "$(grep -c 'Connection terminated' "$AND_LOGCAT")" -eq 0
     e2e_expect_int "app: crashes (FATAL EXCEPTION)" "$(grep -c 'FATAL EXCEPTION' "$AND_LOGCAT")" -eq 0
     e2e_expect_int "app: ANRs" "$(grep -c "ANR in $AND_PKG" "$AND_LOGCAT")" -eq 0
@@ -228,8 +249,7 @@ e2e_test() {
 
     # The app keeps running on the host after a disconnect (as on a phone); end it so the shared
     # host is idle for the next tests
-    e2e_client "$E2E_HOST_NAME" cancel >/dev/null 2>&1 || true
+    e2e_client "$AND_TARGET" cancel >/dev/null 2>&1 || true
     and_adb logcat -d -v threadtime >"$E2E_ART/logcat.txt" 2>/dev/null || true
     and_sh am force-stop "$AND_PKG" >/dev/null 2>&1 || true
-    e2e_done
 }

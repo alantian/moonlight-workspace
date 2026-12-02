@@ -29,6 +29,9 @@ machine should work but is untested. The packages are x86_64 only.
 - Building common-c and e2e-stream takes about 5 s per run.
 - android-headless (2026-12-01): about 70 s on the first host (25 to 30 s of it is the emulator's
   cold boot) and about 50 s on the second, which reuses the emulator: about 2 min per run.
+- PyroWave on lavapipe (2026-12-02): `pyrowave-stream` about 16 s, `qt-pyrowave` about 24 s (each
+  starts its own host; the probe takes about 3 s). `android-pyrowave` (slow) about 2 min with its own
+  emulator boot. A full default run (both hosts, Android, other runs in parallel) took 6:20.
 - Several runs can go at once. Each run uses its own network and its own container names.
 
 ## What is covered
@@ -44,15 +47,47 @@ machine should work but is untested. The packages are x86_64 only.
 | `real-use` | sunshine, vibeshine | A dedicated host with its own apps.json (`Desktop` and `E2E Pattern` = `e2e-xapp`). (1) Launching the app starts the process, and the decoded picture is the app's. (2) After the client quits the app keeps running (`currentgame` ≠ 0, same pid); `/resume` at 960x540@30 sets the decoder up at that size and rate, gives about 120 frames in 4 s, and the picture is right at the new size. (3) `/cancel` ends the process and `currentgame` returns to 0. (4) `virtualDisplay=1`: stock Sunshine ignores it; Vibeshine honours it and, having no private display here, refuses with a clean 503. (5) A Desktop session with `clientName`, `virtualDisplay=0` and `scaleFactor` works on both. 23 to 30 s |
 | `real-use-soak` (slow) | sunshine, vibeshine | A 2 min stream of the test picture: at least 95 % of the frames, no second with fewer than 30 frames or 100 audio packets, no termination, and host / e2e-stream RSS growth below 64 MB / 16 MB between 20 s and the end (0 is measured) |
 | `stock-compat` | sunshine | The client offers H.264, all PyroWave formats, AC3/E-AC3 and a 200 Mbps PyroWave bitrate with an 8 Mbps fallback. Stock Sunshine must still give H.264 (no SCM_MPEG2↔PyroWave mixup) and Opus, and its session bitrate must be the fallback |
-| `pyrowave-negotiation` | vibeshine | The same offer. If PyroWave is advertised, it must be negotiated. Otherwise the test checks a clean H.264 fallback and fallback bitrate, then reports **SKIP** with the host's reason |
+| `pyrowave-negotiation` | vibeshine | The same offer. If PyroWave is advertised, it must be negotiated. Otherwise the test checks a clean H.264 fallback and fallback bitrate, then reports **SKIP** with the host's reason (the shared hosts are stock, so this SKIPs here; the positive path is `pyrowave-stream`) |
+| `pyrowave-stream` | vibeshine | **PyroWave positive path on lavapipe** (see "PyroWave without a GPU" below). A dedicated Vibeshine with `VIBESHINE_E2E_ALLOW_CPU_VULKAN=1` showing the test picture; e2e-stream offers PyroWave 4:2:0 + H.264 at 1280x720@30 (`E2E_PYROWAVE_FPS`), 100 Mbps with an 8 Mbps fallback, for 8 s. The host's probe must find PyroWave and serverinfo advertise `SCM_PYROWAVE`; PyroWave (0x1000000) must be negotiated, not H.264, and the decoder set up for it at 1280x720; the host's encoder must be ready on Vulkan with no PyroWave errors. common-c must reassemble at least half the requested rate (231 frames = 29 fps on the devbox), every frame independent (IDR) and announcing its critical packets, at least one record-start buffer per frame (record framing; about 67), frames of at least 20 kB (about 91 kB), no lost packets, audio, no early termination, and the host must log the disconnect and the session end. About 16 s |
+| `qt-pyrowave` | vibeshine | **The real moonlight-qt decodes PyroWave.** A dedicated lavapipe Vibeshine as above; Qt pairs with it and runs `stream --video-codec PyroWave` at 720p30 with `PLVK_ALLOW_SOFTWARE=1`, so its Vulkan (libplacebo) renderer and PyroWave decoder run on the Qt container's lavapipe. Two 5 s heartbeats must each decode and render frames with `status: ok`, at least a quarter of the rate in total (about 265 of 300), format 0x1000000 at 1280x720x30, clean SIGTERM exit. 4 s of the Qt window are recorded (x11grab, lossless) and checked like `capture-content`: bars within 16/255 (1 measured), marker visible, moving forward at the right speed. About 24 s. **SKIP** without a Qt build |
+| `android-pyrowave` (slow) | vibeshine | The `android-headless` flow (shared code) against a dedicated lavapipe Vibeshine, with Video format **PyroWave** at 720p30 and 100 Mbps; the app must decode PyroWave in its Vulkan renderer. It boots its own emulator with `-gpu host` on the container's lavapipe, because the app's PyroWave probe fails on the default SwiftShader Vulkan (`pyrowave_decoder_create ... -2`). **Currently SKIPs**: emulator 37.3's gfxstream aborts once the app's PyroWave Vulkan path starts (`FATAL Failed to unbox VkSampler 0x1cdc0de`), backlog `e2e-android-pyrowave`. Same SKIPs as `android-headless` |
 
-**PyroWave in the container** is not feasible without a GPU. Vibeshine's encoder needs a DRM render
-node and skips `VK_PHYSICAL_DEVICE_TYPE_CPU` devices (`src/platform/linux/pyrowave_core.cpp`), so
-Mesa lavapipe is rejected on purpose. The positive path needs a GPU passed through: backlog
-`e2e-pyrowave-gpu`.
+**PyroWave without a GPU (lavapipe, test-only).** Vibeshine's Linux PyroWave encoder
+(`src/platform/linux/pyrowave_core.cpp`, 2.23.0) only accepts a Vulkan device that is not
+`VK_PHYSICAL_DEVICE_TYPE_CPU` and whose `VkPhysicalDeviceDrmPropertiesEXT` names the capture render
+device (`adapter_name`, else `/dev/dri/renderD128`, which must be a character device). So stock
+Vibeshine rejects Mesa lavapipe, and the shared hosts report "capture render device is not a DRM
+node". For the PyroWave tests a dedicated host is started with `VIBESHINE_E2E_ALLOW_CPU_VULKAN=1`:
+- **What is changed:** not Vibeshine. The host image is the official release package, and a source
+  build would cost tens of minutes (CUDA, WebRTC) and run ref-repo scripts. Instead
+  `tools/e2e/host/e2e-lavapipe-layer.c` is a ~130-line Vulkan layer, built in the image's first
+  stage and installed as an **implicit layer** whose manifest (`e2e-lavapipe-layer.json`) has
+  `enable_environment: VIBESHINE_E2E_ALLOW_CPU_VULKAN=1`. Without that variable the loader never
+  loads it, so every other test runs the unmodified host. With it, it changes two answers of
+  `vkGetPhysicalDeviceProperties{,2,2KHR}`, for CPU devices only: `deviceType` CPU → integrated GPU,
+  and the DRM properties report a render node equal to `/dev/null` (char 1:3;
+  `VIBESHINE_E2E_RENDER_NODE` overrides). Nothing else is intercepted.
+- **The entrypoint**, with the same variable, adds `adapter_name = /dev/null` (on Linux it is only
+  read by the VA-API/Vulkan-encode/KMS/Wayland paths, which `encoder=software` + `capture=x11`
+  don't use, and by PyroWave's device match) and sets `LP_NATIVE_VECTOR_WIDTH=512`. PyroWave's
+  encoder needs a subgroup size of 16, 32 or 64, and lavapipe's is 8 on AVX2 CPUs unless its
+  vector width is raised. That is a Mesa option, not a code change.
+- **Frames** come from the x11 capture in RAM and are uploaded to the Vulkan device
+  (`source.pixels` in `pyrowave_core.cpp`). That is the same path Vibeshine's own startup probe
+  encodes through. The probe takes about 2.7 s on lavapipe.
+- **Speed (32-core devbox):** the encoder takes about 19 ms per 720p frame (DWT 10 ms). It holds
+  30 fps even with `LP_NUM_THREADS=2`; 60 fps gives about 41. So the tests use 720p30.
+- **Not covered:** Vibeshine's real GPU path (KMS/DMA-BUF capture import, GPU colour conversion on
+  the capture device, NVENC-class pacing): backlog `e2e-pyrowave-gpu` (a GPU render node passed
+  into the container). The layer changes what the device reports, so device-selection bugs on real
+  GPUs are not tested either.
+- **Clients:** the Qt image has lavapipe too (`vulkan-swrast`); moonlight-qt uses a CPU Vulkan device
+  only with its own `PLVK_ALLOW_SOFTWARE=1`, which only `qt-pyrowave` sets. Its decoder accepts
+  lavapipe's subgroup size 8, so no Mesa option is needed there.
 
-Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, capture timing, the PyroWave positive
-path, OS-level input injection (needs uinput) and Qt auto-reconnect.
+Not covered yet (backlog rows `e2e-*`): HEVC/AV1, Dolby, capture timing, PyroWave on a real GPU
+(`e2e-pyrowave-gpu`) and in the Android app (`e2e-android-pyrowave`), OS-level input injection
+(needs uinput) and Qt auto-reconnect.
 Controller re-arrival after a client auto-reconnect (`gamepad-rearrival-after-reconnect`) is not an
 e2e test either: the client reconnect loops live in Qt/Android/iOS (e2e-stream has none), the
 container clients have no gamepad, and without uinput the host only logs the packets, so whether a
@@ -97,7 +132,10 @@ Vibeshine `src/input.cpp` allocates a generic pad on a state packet without an a
     needs the `pairing_id` from `GET /api/pin`; Vibeshine takes `{pin,name}`.
   - `e2e-stream.c` is a minimal common-c client. It calls `LiStartConnection` with fake decoder
     and audio callbacks that count frames, IDRs, bytes and audio packets, and it can dump the
-    Annex-B stream (`--dump-video`). It prints `E2E key=value` lines. It is compiled at test time
+    Annex-B stream (`--dump-video`). It also reports the smallest and largest frame and, with a
+    fork common-c, PyroWave buffer-list stats: `lost_buffers` / `lost_frames` (`BUFFER_TYPE_LOST`),
+    `record_starts` (`BUFFER_TYPE_RECORD_START`) and `critical_frames` (`pyrowaveCriticalPackets`
+    set). It prints `E2E key=value` lines. It is compiled at test time
     from the read-only mounted `--commonc` checkout. Fork-only fields such as
     `pyrowaveFallbackBitrate` and `supportedAudioCodecs` are detected from `Limelight.h`, so an
     upstream checkout builds too.
@@ -163,6 +201,10 @@ Vibeshine `src/input.cpp` allocates a generic pad on a state packet without an a
   - Artifacts: `app.log` (app and common-c logcat), `logcat.txt` (everything), `stream.png` and
     `after.png`, `install.log`, plus `ui-*.txt` and a screenshot of the failing step.
   - The emulator stays up (idle) while the other tests run, until the run ends.
+  - `AND_GPU=lavapipe` (set by `android-pyrowave`, which sources `android-headless.sh` and sets the
+    stream parameters `AND_*`) starts a second emulator container (`…-android-lavapipe`) with
+    `-gpu host` on the container's Mesa lavapipe. GLES goes through llvmpipe on an Xvfb screen
+    inside the container. The guest then sees an `llvmpipe` Vulkan 1.3 device.
   - CI (`e2e.yml`) builds no APK, so the test SKIPs there.
 - **Isolation:** each run has a run id. The network is `e2e-<id>` and the containers are labelled
   `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published: the
