@@ -1,4 +1,4 @@
-# Status (updated 2026-12-01)
+# Status (updated 2026-12-03)
 
 All `alantian/*` forks have a pushed `vibe` branch (GitHub default). Every merged feature was
 reviewed by an independent agent and builds (`tools/build-qt.sh`, `tools/build-android.sh`, iOS CI,
@@ -70,6 +70,19 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Catch-up run 2026-12-03 (moonlight-catchup workflow) — summary.** Synced all refs and triaged
+  (Vibeshine canary reviewed to 63f1fcbd2; fork last-reviewed shas updated; new refs linckosz and bobbe3636
+  (Qt), lajoerkk (tvOS 120 Hz); 18 new backlog rows). Landed on `vibe`, each independently reviewed and merged
+  through `tools/merge-feature.sh` with gates green: `cc-enet-input-throttle` (common-c `1b495c2`, also
+  `upstream-fix/enet-input-throttle`), `pyrowave-vibeshine-canary-pin` (moonlight-pyrowave `4d52671`),
+  `pyrowave-wire-budget-bitrate` (moonlight-pyrowave `b2c87a0`); details in the three entries below.
+  Vibe heads now: Qt `d2b7091d1`, Android `7f2d9ed9c`, iOS `7ac2ed8`, common-c `1b495c2`, moonlight-pyrowave
+  `b2c87a0`; `tools/pyrowave-pin-check.sh` RESULT OK. CI at bookkeeping time: Qt, iOS, common-c green; Android
+  Build on `7f2d9ed9c` still running. **Not tagged yet** — next tags once Android CI is green: Qt
+  `v6.2.0-vibe.11`, Android `v12.2-vibe.9`, iOS `v9.0.2-vibe.11`, common-c `vibe.5`. No claims in progress.
+  Next todo in order: `pyrowave-auto-bitrate-clients` (Qt+And+iOS, client half of the wire-budget model),
+  `and-steam-pad-smoothing`, `ios-tvos-120hz`, `pyrowave-skip-empty-detail-bands`,
+  `qt-launch-warnings-until-connected`; the rest is in docs/backlog.md.
 - **`pyrowave-wire-budget-bitrate` merged 2026-12-03:** moonlight-pyrowave vibe `b2c87a0` (shared core follows Vibeshine canary 32a76865b / Nonary/moonlight-qt@8a33aefd: the PyroWave bitrate is the total wire budget; `pyroWaveRecommendedImageKbps()`, `packetLayout()`, `wireKbps()`, `defaultWireKbps()`; `pyroWaveRecommendedKbps()` kept as an alias; CHANGELOG conflict with the canary-pin section resolved by keeping both). Submodule bumped in Qt `d2b7091d1`, Android `7f2d9ed9c`, iOS `7ac2ed8`; gates green (check-pyrowave incl. 27 policy tests, v1 corpus SKIPPED on this GPU-less box — no codec change; Qt Linux + Wine + VM builds and e2e incl. qt-windows; Android build/lint/connectedCheck + e2e; iOS CI/IPA/Test), `tools/pyrowave-pin-check.sh` RESULT OK. Nothing for the user to do and no default changes yet (no adds-doc/README entry): Qt calibration only gets slightly more conservative. **Next:** `pyrowave-auto-bitrate-clients` (todo) makes the clients use `defaultWireKbps()`. **e2e flakiness seen during the Android gate** (3 failed runs before the green one, each a different test, none touching code this bump changes; `android-headless` alone passed 2/2 in between): `pyrowave-stream` 29 lost buffers under load (load avg ~9), `android-headless` @ vibeshine ANR "no focused window" in DeepLinkActivity, then `android-headless` add-PC poll returning no address on both hosts. Worth a look if it recurs.
 - **`pyrowave-vibeshine-canary-pin` merged 2026-12-03:** moonlight-pyrowave vibe `4d52671` (second frozen v1 corpus set `v1-a32b05e0-vibeshine` from the Vibeshine canary host encoder, host pin per branch in `codec/VENDOR.txt`; pin check also reads `origin/canary`). Submodule bumped in Qt `4fb5cad46`, Android `905fa7ddd`, iOS `bb39487` (docs/tests only for clients: codec/src unchanged, no wire change); gates green, `tools/pyrowave-pin-check.sh` RESULT OK. **Open:** the set was encoded on lavapipe and the corpus gate was SKIPPED on this GPU-less devbox — run `tools/check-pyrowave.sh` once on a real GPU / the Mac (fragment/Metal tolerances of the new set are unmeasured; regenerate with `gen-corpus.sh` there if one fails).
 - **`cc-enet-input-throttle` merged 2026-12-03:** common-c vibe `1b495c2` (ENet packet throttle kept open so unreliable touch/pen/controller motion packets are not dropped at the sender on jittery links; from jlobue10/moonlight-common-c@bad7f99; `upstream-fix/enet-input-throttle` 63cc433 in docs/upstreamable.md). Submodule bumped in all clients: Qt vibe `d408376a6`, Android vibe `16543f532`, iOS vibe `77b9d98` (gates green: build + unit tests, Windows Wine + VM builds, e2e on Sunshine + Vibeshine incl. qt-windows; iOS CI/IPA/Test). Not tagged yet. Nothing for the user to do (no adds-doc section). Next in line: `and-steam-pad-smoothing` (todo).
@@ -80,9 +93,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   Qt unit suite in gate + CI; iOS unit + UI tests in CI; Windows build under Wine in the Qt gate.
 
 - **`commonc-reorder-tolerance` + `commonc-reorder-followup`**: both merged into common-c vibe (004fd4f, then 1489f2a: encrypted-video OOS detection, exact 50 ms deferral timeout, tests). With `commonc-bump-reorder2` (2026-12-02) all three clients pin 1489f2a: qt vibe 222c83f40, android vibe 4b5d2c70a, ios vibe 75d127e (gates green: build + unit tests, Windows MSVC build, e2e incl. qt-headless / android-headless, iOS CI IPA + Test; one e2e flake on the first Android gate run: pyrowave-stream 49 lost buffers under emulator load, 3/3 clean single-test reruns). Owner may still prefer the 25 ms deferral over 50 ms.
-- **`ios-xctest`** (claimed 2026-12-02, `feat/ios-xctest` tip `a3c6811` (review follow-ups), check-ios-ci.sh CI+IPA+Test green: Test iOS 41 unit + 1 UI, Test tvOS 49 unit + 1 UI, NOT merged): XCTest/XCUITest targets + fork-only `test.yml` workflow (review MERGE; follow-ups `a3c6811`). Includes a fix for a **tvOS first-launch deadlock** on vibe (Logger.m debug-logging observer) — worth merging soon. Next: independent review, then merge (iOS merges need a Mac or `tools/check-ios-ci.sh`).
-- **`qt-unit-tests-followup`** (claimed 2026-12-02, `feat/qt-unit-tests-followup` tip `7935b190`, gate OK, NOT merged): review follow-ups of qt-unit-tests (hermetic tst_capability, CI timeout; workspace build-qt.sh timeout/REBUILD_IMAGE/disable-prebuilts already committed). Next: review + merge.
-- **`qt-unit-tests`** (claimed 2026-12-02, `feat/qt-unit-tests` tip `fb5da466`, implemented, gate OK + CI green, NOT merged): headless Qt Test + Qt Quick Test suite `tests/tests.pro` (688 checks, 6 suites), run by tools/build-qt.sh (`unittests:` line, gates RESULT) and CI job `unit-tests`. Next: independent review, then `tools/merge-feature.sh qt qt-unit-tests`.
+- **`qt-unit-tests`, `qt-unit-tests-followup`, `ios-xctest`**: all merged into `vibe` (2026-12-02; released in Qt `v6.2.0-vibe.10` / iOS `v9.0.2-vibe.9`+). Qt unit suite runs in the gate + CI; iOS unit + UI tests run in CI.
 - **Catch-up run 2026-11-30 (moonlight-catchup workflow), landed on `vibe`** — each independently
   reviewed, merged via `tools/merge-feature.sh` with gates green:
   - `qt-ull-vrr-followup` (Qt `917f131c`): Nonary fixes — custom FPS kept with Ultra Low Latency,
@@ -145,6 +156,14 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
 5. Metal renderer HDR: SDR-like colours reported; needs a debug-mode HDR log to check.
 6. Mac signing: Apple Developer ID ($99/yr; removes prompts, keeps permissions across updates) — optional.
 7. Small doc decision: Android `docs/STEAM_CONTROLLER.md` names a wrong settings section.
+8. **Triage of big items from the 2026-12-03 catch-up** (backlog rows `todo`, "needs owner triage", not
+   started): `qt-nonary-unified-pacing` (Nonary's new frame-pacing generation), `qt-mwsr-upscaler` (linckosz
+   shader upscaler for Metal + Vulkan), `and-host-connection-routes` (vplus per-host address routes). Still
+   waiting from earlier: `per-app-stream-settings`, `qt-stream-process-split`.
+9. **PyroWave corpus on a real GPU:** the new Vibeshine-canary corpus set (`v1-a32b05e0-vibeshine`) was
+   encoded on lavapipe and the corpus gate is SKIPPED on the GPU-less devbox — run
+   `tools/check-pyrowave.sh` once on the Mac or a GPU box.
+10. `upstream-fix/enet-input-throttle` (common-c, docs/upstreamable.md) is ready to submit with the others in item 3.
 
 ## How to continue
 Agents run `tools/devbox.sh status` at session start and `tools/devbox.sh handoff` before stopping (AGENTS.md, "Devbox continuity"), so any devbox can pick up from here.
