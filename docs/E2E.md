@@ -355,9 +355,13 @@ after another, output streamed. With `-j2` and more:
   frame-rate, frame-gap or outage thresholds: `netem-*`, `reconnect*`, `real-use*`,
   `capture-content`) allows `E2E_TIMING_JOBS` (default 2) at once. Group `solo` runs alone, first,
   before the fan-out: `pyrowave-stream`, whose "no lost packets" check (about 65 UDP packets per
-  90 kB frame, no FEC) lost 19-243 packets in 4 of 11 parallel runs with any other stream running at
-  the same time, and none in 9 runs alone or in 9 runs next to network churn (containers attached /
-  detached, disconnect / connect on the same network).
+  90 kB frame, no FEC) is a known flake even alone (1 of 10 runs alone here; 3 of 44 sequential merge
+  gates on 2026-12-03) and lost 19-243 packets in 4 of 11 parallel runs before it was made solo
+  (1 of 6 after). Network churn (containers attached / detached, disconnect / connect on the same
+  network) did not cause it (0 of 6).
+- Hosts count as ready only when serverinfo answers **and** their X screen is up (`xdpyinfo`, up to
+  60 s). The entrypoint waits only 5 s for Xvfb; on a busy machine a host started before its screen
+  was up gave "Could not open X11 display" or an empty picture (PyroWave frames of 5 kB).
 - Order: longest first, from the durations of earlier runs (`build/e2e/durations.tsv`,
   machine-local; unknown tests count as 60 s).
 - Output: `== start <test> @ <host>` when one starts, and its whole log (artifact `test.log`) as one
