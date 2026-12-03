@@ -70,6 +70,27 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Catch-up batch 2, 2026-12-03 evening — merged and tagged.** The 12 remaining small/medium items of the
+  catch-up were implemented and independently reviewed on feat branches, then merged with the new batch gate
+  (one gate per client): `host-platform-serverinfo` (CC+Qt+And+iOS), `pyrowave-auto-bitrate-clients`
+  (Qt+And+iOS), `pyrowave-skip-empty-detail-bands` (PW), `qt-launch-warnings-until-connected`,
+  `qt-gamepad-dropout-grace`, `qt-pointer-region-lock-setting`, `qt-windows-pen-input`,
+  `and-middle-click-action-button`, `and-dualsense-hidgeneric`, `and-steam-pad-smoothing`,
+  `and-metered-bitrate`, `ios-tvos-120hz`. Vibe heads: Qt `60ccf4a1f`, Android `d6a6636e1`, iOS `0c0bf8a`,
+  common-c `2fb11e1`, moonlight-pyrowave `d91d98e`; pin-check RESULT OK. Tags pushed: Qt `v6.2.0-vibe.11`,
+  Android `v12.2-vibe.9`, common-c `vibe.5`; iOS `v9.0.2-vibe.11` follows when CI on `0c0bf8a` is green.
+  **Open:** (1) the Qt batch gate SKIPPED the Windows VM build + `qt-windows` (host-setup lock on the VM was
+  held); GitHub's Windows build is green on `60ccf4a1f`, a local VM build + `qt-windows` run on it is still
+  owed (Windows pen input is in this batch). (2) The post-merge review of the two PyroWave merges of batch 1
+  found them acceptable; the new canary corpus set still has never run on a real GPU
+  (`tools/check-pyrowave.sh` on the Mac / a GPU box). (3) Big items left for owner triage:
+  `qt-nonary-unified-pacing`, `qt-mwsr-upscaler`, `and-host-connection-routes`.
+- **Gate speed-up landed 2026-12-03** (workspace `b9916c7`, reviewed): `tools/merge-feature.sh --batch`
+  (`<branch>[:id][@sha]`, gates once, e2e step retried once, then one-by-one fallback), `tools/e2e/run.sh -j`
+  (default 4 here; `E2E_JOBS=1` = sequential), `--skip-proven` (machine-local cache; `E2E_FULL=1` runs all),
+  host readiness wait. Measured: default suite 285 s -> ~100-110 s. Not measured: warm-cache Qt/Android merge
+  timings, parallel `--slow`. Do not run two merge gates at the same time on one box: on 2026-12-03 `real-use`
+  @ sunshine failed in both concurrent gates in the same minute (backlog `e2e-concurrent-gates`).
 - **Catch-up run 2026-12-03 (moonlight-catchup workflow) — summary.** Synced all refs and triaged
   (Vibeshine canary reviewed to 63f1fcbd2; fork last-reviewed shas updated; new refs linckosz and bobbe3636
   (Qt), lajoerkk (tvOS 120 Hz); 18 new backlog rows). Landed on `vibe`, each independently reviewed and merged
