@@ -101,13 +101,23 @@ patches + generated `codec/src`, shared core, test vectors), a submodule of Qt, 
   `docs/pyrowave-unified.md` §2.1, replacing the original "moves only when Vibeshine's does").
   When Vibeshine moves its pin, that is a priority-1 item: new corpus from the host encoder,
   common-c v1 allowlist, `codec/VENDOR.txt` "(Vibeshine) pins <id>".
-- **Drift check.** `tools/pyrowave-pin-check.sh [--fetch] [--strict] [--ref <client branch>]`
-  (read-only): Vibeshine's vendored pin matches its advertised `BITSTREAM_ID` and the host pin
-  recorded in the shared repo's `codec/VENDOR.txt`; the shared pin equals Vibeshine's or is an
+- **Drift check.** `tools/pyrowave-pin-check.sh [--fetch] [--strict] [--ref <client branch>]
+  [--pw-ref <shared-repo branch>]` (read-only): Vibeshine's vendored pin matches its advertised
+  `BITSTREAM_ID` (or that id is a v1 compatibility id the common-c allowlist accepts) and the host
+  pin recorded in the shared repo's `codec/VENDOR.txt`; the shared pin equals Vibeshine's or is an
   upstream descendant of it (`--strict`: must be equal); common-c's v1 allowlist accepts both ids;
-  each client's submodule commit is reachable from moonlight-pyrowave `vibe`. Prints `ok`/`!`/`?`
-  lines and `RESULT : OK|DRIFT` (exit 1 on drift). The triage source runs it; the merge step runs it
+  each client's submodule commit is reachable from moonlight-pyrowave `vibe`. It reads Vibeshine
+  `master` and `origin/canary` and reports both host pins: canary's must equal the recorded
+  "canary pins <id>", and the encoder sources canary vendors must be the ones the canary corpus set
+  was encoded from (`tests/corpus/tools/host-vibeshine-canary/encoder-sources.txt` in the shared
+  repo), else a new corpus set is due. Prints `ok`/`!`/`?` lines (`i` = informational, never drift)
+  and `RESULT : OK|DRIFT` (exit 1 on drift). The triage source runs it; the merge step runs it
   after bumping submodules.
+- **Corpus sets.** One frozen set per host encoder under the shared repo's `tests/corpus`:
+  `v1-186f0393` (Vibeshine master) and `v1-a32b05e0-vibeshine` (canary: a32b05e + its encoder
+  rate-allocation patches, kept as a source patch under `tests/corpus/tools/host-vibeshine-canary`
+  and never added to `codec/patches`, since clients only decode). New set:
+  `tests/corpus/tools/gen-corpus.sh <codec tree> <scratch> <set>`, then list it in `run.sh`.
 - **Client CI.** Each client has `.github/workflows/pyrowave.yml`: the same drift check for the
   pushed commit (error on `vibe`, warning on feature branches, which may point at an unmerged
   shared-repo commit), then `PW_CORPUS=0 tests/run.sh` from the submodule (framing, LZ4 and policy
