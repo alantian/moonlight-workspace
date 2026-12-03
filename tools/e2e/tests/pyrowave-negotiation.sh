@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: vibeshine
 # tags: quick
+# proven: protocol
 # desc: Vibeshine: PyroWave offered -> PyroWave negotiated if the host advertises it, else clean H.264 fallback (fallback bitrate); positive path skipped without a GPU render node (lavapipe positive path: pyrowave-stream)
 e2e_test() {
     local f="$E2E_ART/stream.json" rc=0 scm adv

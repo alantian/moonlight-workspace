@@ -377,20 +377,25 @@ after another, output streamed. With `-j2` and more:
   their podman calls), then removes its containers (label `e2e.run=<id>`) and network. Checked with
   SIGTERM mid-run: no container, network or process of the run left.
 
-**Proven-skip (`--skip-proven`, `E2E_SKIP_PROVEN=1`; the merge gate uses it).** Protocol tests (no
-`# client:` header) are not run again if they already PASSed with exactly the same inputs; they are
-reported as `SKIP  <host>  <test>  (0s) already passed for common-c <sha> (run <id>)`. The key is a
-sha256 over: the common-c commit (only for a clean checkout: any local change or untracked file
-turns proven-skip off and records nothing) and its submodule commits; every file under `tools/e2e`
-plus `tools/lib/common.sh` and `tools/lib/winvm.sh` (so any harness, test, host pin or Containerfile
-change); the host and client image ids (a rebuilt image is a new key); the container engine; and
-every `E2E_*` variable the caller set except the client-test knobs (`E2E_ANDROID*`, `E2E_QT_*`,
-`E2E_WINVM*`) and the scheduling ones. `--proven-key` prints the inputs. The record is
-machine-local (`build/e2e/proven/<key>/<host>--<test>`, never committed). Only a run **without any
-FAIL** records its PASSes; SKIPs are never recorded; client tests (`qt-*`, `android-*`) are never
-skipped as proven (their binary is not in the key); `smoke-h264` (`# skip-proven: never`) always runs
-as the minimal smoke. `E2E_FULL=1` turns it off; runs without the flag (manual runs, the nightly CI)
-are unaffected.
+**Proven-skip (`--skip-proven`, `E2E_SKIP_PROVEN=1`; the merge gate uses it).** Opt-in per test:
+only tests with the header `# proven: protocol` (and no `# client:`) are ever recorded or skipped; every
+test must declare `# proven: protocol`, `# proven: never` or `# client: <name>` (run.sh refuses to run
+otherwise, `tools/tests/portability.sh` checks it), so a new test is never skipped by accident. Such a
+test is not run again if it already PASSed with exactly the same inputs; it is reported as
+`SKIP  <host>  <test>  (0s) already passed for common-c <sha> (run <id>)`, and merge-feature prints how
+many were skipped. The key is a sha256 over: the common-c commit (only for a clean checkout: any local
+change or untracked file turns proven-skip off and records nothing) and its submodule commits; every
+file under `tools/e2e` plus `tools/lib/common.sh` and `tools/lib/winvm.sh` (so any harness, test, host
+pin or Containerfile change); the host and client image ids (a rebuilt image is a new key); the
+container engine; and every `E2E_*` variable the caller set except exactly these (client-test and
+scheduling knobs): `E2E_ANDROID`, `E2E_ANDROID_APK`, `E2E_ANDROID_IMAGE`, `E2E_QT_BUILD`,
+`E2E_QT_WINBUILD`, `E2E_QT_SDL_VIDEODRIVER`, `E2E_WINVM`, `E2E_WINVM_SESSION`, `E2E_WINVM_LOCK_WAIT`,
+`E2E_JOBS`, `E2E_TIMING_JOBS`, `E2E_SKIP_PROVEN`, `E2E_FULL`. `--proven-key` prints the inputs. The
+record is machine-local (`build/e2e/proven/<key>/<host>--<test>`, never committed). Only a run
+**without any FAIL** records its PASSes; SKIPs are never recorded; client tests (`qt-*`, `android-*`)
+are never skipped as proven (their binary is not in the key); `smoke-h264` (`# proven: never`) always
+runs as the minimal smoke. `E2E_FULL=1` turns it off; runs without the flag (manual runs, the nightly
+CI) are unaffected.
 **`--client qt|android`** (the merge gate passes the merged client): client tests of the *other*
 client are skipped, with that reason (e.g. an Android merge doesn't run `qt-headless` against
 whatever Qt build happens to be on the machine; it never contained the Android merge's common-c).
@@ -411,7 +416,7 @@ uses the helpers in `tools/e2e/lib/e2e.sh` (the API is documented at the top of 
 # desc: one line for --list
 # shared-host: no                    # optional: the test starts its own hosts (no E2E_HOST_NAME needed)
 # groups: timing                     # optional: see "Speed" (timing, lavapipe, android, winvm)
-# client: qt                         # optional: tests a client binary (never proven-skipped)
+# proven: protocol                   # required: protocol | never, or instead "# client: <qt|android>"
 e2e_test() {
     local f="$E2E_ART/stream.json" rc=0
     e2e_stream "$E2E_HOST_NAME" stream --width 1280 --height 720 --fps 60 \

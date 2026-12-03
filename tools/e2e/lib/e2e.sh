@@ -15,7 +15,8 @@
 #                                        (E2E_HOST_PORT: the host's base port if not 47989)
 #   e2e_host_start KIND [NAME] [K=V...]  start an extra host container (env K=V passed to the
 #                                        entrypoint, e.g. EXTRA_CONF=..., RES=1920x1080), wait until
-#                                        serverinfo answers and its X screen is up (60 s); prints NAME.
+#                                        serverinfo answers and its X screen is up (deadline
+#                                        E2E_HOST_READY_S, default 60 s); prints NAME.
 #                                        Removed at end of run.
 #                                        E2E_HOST_RUN_ARGS (word-split) adds container run options,
 #                                        e.g. published ports (tests/qt-windows.sh).
@@ -82,8 +83,10 @@ e2e_host_start() {
         ${E2E_HOST_RUN_ARGS:-} -e HOST_BIN="$bin" ${envs[@]+"${envs[@]}"} "$img" >/dev/null || return 1
     # ready = serverinfo answers and the X screen it captures is up (the entrypoint waits only 5 s
     # for Xvfb; on a busy machine it can take longer, and a session started before it fails)
-    for _ in $(seq 1 120); do
-        if e2e_client "$name" serverinfo >/dev/null 2>&1 && e2e_host_exec "$name" xdpyinfo >/dev/null 2>&1; then
+    local deadline=$(( $(date +%s) + ${E2E_HOST_READY_S:-60} ))
+    while [ "$(date +%s)" -lt "$deadline" ]; do
+        if run_with_timeout 10 "$E2E_ENGINE" exec "$name" xdpyinfo -display :99 >/dev/null 2>&1 \
+            && e2e_client "$name" serverinfo >/dev/null 2>&1; then   # (its requests time out after 10 s)
             echo "$name"; return 0
         fi
         sleep 0.5

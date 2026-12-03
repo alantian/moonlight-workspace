@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# proven: protocol
 # groups: timing
 # shared-host: no
 # desc: netem 1 % random packet loss each way, 30 s 720p60: FEC repairs every lost packet (no unrecoverable frame, at most 2 IDR requests), 60 fps holds, no termination

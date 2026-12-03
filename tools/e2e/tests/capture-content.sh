@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# proven: protocol
 # groups: timing
 # desc: picture content: host screen shows colour bars + a moving marker; the H.264 stream decoded with FFmpeg shows the same colours and the marker moving at the right speed
 e2e_test() {

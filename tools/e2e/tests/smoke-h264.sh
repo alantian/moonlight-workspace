@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
-# skip-proven: never
+# proven: never
 # desc: H.264 session 10 s: video frames + Opus audio arrive, negotiated format/size match
 e2e_test() {
     local f="$E2E_ART/stream.json" rc=0

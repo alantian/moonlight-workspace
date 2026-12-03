@@ -11,9 +11,10 @@
 #                    [--keep] [--rebuild] [--list]
 #
 # -j N (E2E_JOBS): tests at once (default: cores/4, at most 4; 1 = one shared host per kind,
-# tests one after another); of them at most E2E_TIMING_JOBS (default 2) timing-sensitive ones. --skip-proven: skip protocol tests that already passed for this
-# exact common-c commit + harness + host images (machine-local record, build/e2e/proven/;
-# E2E_FULL=1 overrides). --client: skip the client tests of the other clients. docs/E2E.md.
+# tests one after another); of them at most E2E_TIMING_JOBS (default 2) timing-sensitive ones.
+# --skip-proven: skip "# proven: protocol" tests that already passed for this exact common-c
+# commit + harness + host images (machine-local record, build/e2e/proven/; E2E_FULL=1 overrides).
+# --client: skip the client tests of the other clients. docs/E2E.md "Speed".
 # Exit 0 if every selected test passed or skipped, 1 if any failed, 2 on harness error.
 # Re-run safe; several runs may execute in parallel (per-run network/container names).
 # Artifacts (logs, JSON results): build/e2e/runs/<run-id>/.
@@ -24,7 +25,7 @@ E2E_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HOSTS="all"; TESTS=""; SLOW=0; KEEP=0; REBUILD=0; LIST=0; JOBS="${E2E_JOBS:-}"
 SKIP_PROVEN="${E2E_SKIP_PROVEN:-0}"; CLIENT=""; PRINT_KEY=0
 COMMONC="$WS_ROOT/mine/moonlight-common-c"
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --host) HOSTS="$2"; shift 2 ;;
@@ -172,6 +173,12 @@ done
 [ -n "$SELECTED" ] || die "no tests selected (see --list)"
 tfile() { echo "$E2E_DIR/tests/$1.sh"; }
 applies() { case " $(hdr "$(tfile "$2")" hosts) " in *" $1 "*|*" all "*) return 0 ;; esac; return 1; }
+for name in $SELECTED; do
+    case "$(hdr "$(tfile "$name")" proven)/$(hdr "$(tfile "$name")" client)" in
+        protocol/|never/|*/?*) ;;
+        *) die "tests/$name.sh: add a '# proven: protocol|never' or '# client: <name>' header (docs/E2E.md \"Writing a test\")" ;;
+    esac
+done
 
 CC_SHA="$(git -C "$COMMONC" rev-parse HEAD 2>/dev/null || echo '?')"
 say "run $E2E_RUN_ID: hosts=[$HOSTS] tests=[$SELECTED] commonc=$COMMONC (${CC_SHA:0:9}) jobs=$JOBS"
@@ -209,7 +216,9 @@ fi
 proven_run() {  # KIND NAME -> id of the run in which this test passed with the same key
     [ -n "$PROVEN_KEY" ] && cat "$PROVEN_DIR/$PROVEN_KEY/$1--$2" 2>/dev/null
 }
-skippable() { [ -z "$(hdr "$(tfile "$1")" client)" ] && [ "$(hdr "$(tfile "$1")" skip-proven)" != never ]; }
+# opt-in (fail-closed): only tests that declare "# proven: protocol" (and no "# client:") are ever
+# recorded / skipped; every test must declare "# proven: protocol|never" or "# client: <name>"
+skippable() { [ -z "$(hdr "$(tfile "$1")" client)" ] && [ "$(hdr "$(tfile "$1")" proven)" = protocol ]; }
 if [ "$SKIP_PROVEN" = 1 ] && [ -z "$PROVEN_KEY" ]; then say "--skip-proven: off for this run ($PROVEN_WHY); nothing will be recorded"; fi
 
 # --- client container + common-c build --------------------------------------------------------

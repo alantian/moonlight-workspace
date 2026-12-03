@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# proven: protocol
 # groups: timing
 # shared-host: no
 # desc: real use: an app from apps.json (animated X program) is launched and seen in the picture, survives the client quitting, is resumed at another resolution/fps, is ended by /cancel; then Desktop sessions with the Vibeshine launch parameters (virtualDisplay, clientName, scaleFactor)

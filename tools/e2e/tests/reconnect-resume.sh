@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# proven: protocol
 # groups: timing
 # shared-host: no
 # desc: long network outage mid-stream: the client reports termination, the host times the session out, the app stays running; after the network returns /resume brings frames back

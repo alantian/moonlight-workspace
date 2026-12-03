@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# proven: protocol
 # shared-host: no
 # desc: input: keyboard, mouse (relative/absolute/button/scroll), text and controller packets sent through common-c arrive at the host with the same values (host verbose log; no uinput, so OS injection is not covered)
 e2e_test() {

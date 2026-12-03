@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# proven: protocol
 # groups: timing
 # shared-host: no
 # desc: netem-reorder with video encryption (ENCFLG_ALL, what moonlight-qt uses): common-c must still notice the out-of-order packets, which it drops before decryption unless they belong to a skipped frame (commonc-reorder-followup)

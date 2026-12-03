@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Merge reviewed feat branches into vibe, build-verify, push, clean up.
 #   tools/merge-feature.sh <qt|android|common-c|ios|pyrowave> <feat-branch> [backlog-id] [merge message]
-#   tools/merge-feature.sh <qt|android|common-c|ios|pyrowave> --batch <feat-branch>[:<backlog-id>]...
+#   tools/merge-feature.sh <qt|android|common-c|ios|pyrowave> --batch <feat-branch>[:<backlog-id>][@<sha>]...
+# (<branch>@<sha>, also in the single form: refuse if origin/<branch> is not at the reviewed tip <sha>)
 # Safe with several machines: starts from origin/vibe (fast-forward), pushes only after a green
 # build, and if the push is rejected because origin/vibe moved (someone else merged), merges
 # origin/vibe into the local vibe (no rebase), rebuilds and retries (max 3 tries). Never
@@ -18,6 +19,9 @@
 # reported: merge it alone afterwards. Already-merged branches only get their bookkeeping. Re-run
 # with the same arguments after an interruption resumes (local vibe ahead of origin/vibe only by
 # merges of the listed tips and "merge origin/vibe" retries). Exit 0 only if every branch landed.
+# Before falling back, a failed e2e step is run once more on the same build (flake / machine, not a
+# branch); the summary names the gate step that failed. A batch refuses to start with uncommitted
+# changes in the clone (the fallback resets local vibe); the fallback merges the tips recorded at the start.
 # Each landed item gets its backlog row set to done.
 # MERGE_BUILD_CMD='<shell cmd>' replaces the build (repo path in $1; must
 # print "RESULT : OK") — for tests / custom checks.
@@ -51,7 +55,7 @@ set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
 ROOT="$WS_ROOT"
 USAGE="usage: $0 <qt|android|common-c|ios|pyrowave> <branch> [backlog-id] [msg]
-       $0 <qt|android|common-c|ios|pyrowave> --batch <branch>[:<backlog-id>]..."
+       $0 <qt|android|common-c|ios|pyrowave> --batch <branch>[:<backlog-id>][@<sha>]..."
 IOS_CI=0
 case "${1:-}" in
   qt) REPO=mine/moonlight-qt; BUILD=("$WS_TOOLS/build-qt.sh") ; BUILD_ARGS=() ;;
@@ -136,17 +140,25 @@ winvm_gate() {  # native Windows build on the VM; 1 only on a real failure. Sets
   rm -f "$wlog"
 }
 
-build() {  # -> 0 if green; log path in $LOG
-  local b
+build() {  # -> 0 if green; log path in $LOG; GATE_STEP = the step that failed (build|windows|winvm|e2e)
+  local b blog brc
+  GATE_STEP=build
   g submodule update -q --init --recursive
   LOG=$(mktemp "${TMPDIR:-/tmp}/merge-feature.XXXXXX")
   if [[ -n "${MERGE_BUILD_CMD:-}" ]]; then
     bash -c "$MERGE_BUILD_CMD" merge-build "$REPO" > "$LOG" 2>&1
   elif [[ $IOS_CI -eq 1 ]]; then
-    # the fork's CI for each merged feat branch head; every one must be green
+    # the fork's CI for each merged feat branch head; every one must be green, each judged on its own
+    # exit status and its own last RESULT line (IOS_CI_CMD replaces check-ios-ci.sh: tool tests)
     for b in $GATE_BRANCHES; do
-      "${BUILD[@]}" "$REPO" "$b" >> "$LOG" 2>&1
-      [[ "$(grep "RESULT :" "$LOG" | tail -1)" == *"RESULT : OK"* ]] || break
+      blog=$(mktemp "${TMPDIR:-/tmp}/merge-feature-ios.XXXXXX"); brc=0
+      if [[ -n "${IOS_CI_CMD:-}" ]]; then bash -c "$IOS_CI_CMD" ios-ci "$REPO" "$b" > "$blog" 2>&1 || brc=$?
+      else "${BUILD[@]}" "$REPO" "$b" > "$blog" 2>&1 || brc=$?; fi
+      { echo "== iOS CI of $b (exit $brc) =="; cat "$blog"; } >> "$LOG"
+      if [[ $brc -ne 0 || "$(grep "RESULT :" "$blog" | tail -1)" != *"RESULT : OK"* ]]; then
+        rm -f "$blog"; echo "RESULT : FAILED (iOS CI of $b)" >> "$LOG"; break
+      fi
+      rm -f "$blog"
     done
   elif [[ ${#BUILD[@]} -gt 0 ]]; then
     "${BUILD[@]}" "$REPO" ${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"} > "$LOG" 2>&1
@@ -158,7 +170,15 @@ build() {  # -> 0 if green; log path in $LOG
   # only the last verdict counts (a gate may run several steps, each printing RESULT)
   [[ "$(grep "RESULT :" "$LOG" | tail -1)" == *"RESULT : OK"* ]] || return 1
   WINVM_BUILT=0
-  if [[ "$1" == qt ]]; then win_gate || return 1; winvm_gate || return 1; fi
+  if [[ "$1" == qt ]]; then
+    GATE_STEP=windows; win_gate || return 1
+    GATE_STEP=winvm; winvm_gate || return 1
+  fi
+  GATE_STEP=e2e
+  e2e_gate "$1"
+}
+
+e2e_gate() {  # KIND: the e2e step of the gate (also re-run on its own once by --batch)
   local e2e_default=1
   [[ -n "${MERGE_BUILD_CMD:-}" ]] && e2e_default=0
   [[ "${E2E:-$e2e_default}" == 1 ]] || { [[ "${E2E:-}" == 0 ]] && echo ">> E2E=0: end-to-end tests skipped"; return 0; }
@@ -181,6 +201,8 @@ build() {  # -> 0 if green; log path in $LOG
   local rc=0
   if [[ -n "${E2E_RUN_CMD:-}" ]]; then env "${and_env[@]}" bash -c "$E2E_RUN_CMD" e2e-run --commonc "$cc" "${e2e_args[@]}" >> "$LOG" 2>&1 || rc=$?
   else env "${and_env[@]}" "$WS_TOOLS/e2e/run.sh" --commonc "$cc" "${e2e_args[@]}" >> "$LOG" 2>&1 || rc=$?; fi
+  local np; np="$(grep -c "already passed for common-c" "$LOG" || true)"
+  [[ "$np" == 0 ]] || echo ">> e2e: $np protocol test(s) skipped as already proven for this common-c (E2E_FULL=1 runs them)"
   if [[ $rc -ne 0 ]]; then
     tail -8 "$LOG"; echo "!! end-to-end tests failed"; return 1
   fi
@@ -193,7 +215,13 @@ build() {  # -> 0 if green; log path in $LOG
 push_cycle() {
   local try=1
   while :; do
-    build "$KIND" || return 1
+    if ! build "$KIND"; then
+      # RETRY_E2E=1 (--batch, before blaming a branch): an e2e failure may be a flake or the machine;
+      # run only the e2e step once more on the same build
+      [[ "$GATE_STEP" == e2e && "${RETRY_E2E:-0}" == 1 ]] || return 1
+      echo ">> the e2e step failed; running it once more on the same build before falling back"
+      e2e_gate "$KIND" || return 1
+    fi
     if g push -q origin vibe; then return 0; fi
     # Rejected: did origin/vibe move (someone else merged), or is it something else?
     g fetch -q origin || return 2
@@ -242,14 +270,22 @@ op="$(git_inprogress "$REPO")"
 if [[ "$2" == --batch ]]; then
   shift 2
   [[ $# -ge 1 ]] || { echo "$USAGE"; exit 2; }
-  BRS=(); IDS=(); TIPS=()
-  for a in "$@"; do
+  BRS=(); IDS=(); TIPS=(); WANT=()
+  for a in "$@"; do   # <branch>[:<id>][@<expected tip sha>]
+    if [[ "$a" == *@* ]]; then WANT+=("${a##*@}"); a="${a%@*}"; else WANT+=(""); fi
     BRS+=("${a%%:*}"); if [[ "$a" == *:* ]]; then IDS+=("${a#*:}"); else IDS+=(""); fi
   done
+  # the fallback may reset local vibe: never with uncommitted work in the clone
+  if ! g diff --quiet --ignore-submodules=all HEAD -- || ! g diff --cached --quiet --ignore-submodules=all; then
+    echo "!! $REPO has uncommitted changes; --batch may reset local vibe to origin/vibe. Commit/stash them (or use the single form), then re-run"; exit 1
+  fi
   g fetch -q origin || exit 1
   for i in "${!BRS[@]}"; do
     t="$(g rev-parse -q --verify "refs/remotes/origin/${BRS[$i]}^{commit}")" || { echo "!! no origin/${BRS[$i]} in $REPO"; exit 1; }
-    TIPS+=("$t")
+    if [[ -n "${WANT[$i]}" && "$t" != "${WANT[$i]}"* ]]; then
+      echo "!! origin/${BRS[$i]} is at ${t:0:12}, not the reviewed ${WANT[$i]}: it moved after review; review it again (or drop @sha)"; exit 1
+    fi
+    TIPS+=("$t")   # merged as recorded here, also in the fallback (never a re-fetched branch)
   done
   g checkout -q vibe || exit 1
   # classify: already merged (bookkeeping only), empty (nothing to merge), to merge
@@ -298,7 +334,7 @@ if [[ "$2" == --batch ]]; then
   MERGED=()
   for i in "${TODO[@]}"; do
     if g merge-base --is-ancestor "${TIPS[$i]}" vibe; then MERGED+=("$i"); continue; fi   # resumed
-    if g merge -q --no-ff "origin/${BRS[$i]}" -m "Merge ${BRS[$i]}"; then MERGED+=("$i")
+    if g merge -q --no-ff "${TIPS[$i]}" -m "Merge ${BRS[$i]}"; then MERGED+=("$i")
     else
       g merge --abort
       echo "!! ${BRS[$i]} conflicts with vibe or an earlier branch of this batch; left out (merge aborted)"
@@ -308,7 +344,7 @@ if [[ "$2" == --batch ]]; then
   [[ ${#MERGED[@]} -gt 0 ]] || finish
   GATE_BRANCHES=""; for i in "${MERGED[@]}"; do GATE_BRANCHES="$GATE_BRANCHES ${BRS[$i]}"; done
   echo ">> batch: gates once for ${#MERGED[@]} branch(es):$GATE_BRANCHES"
-  ABORT_ON_CONFLICT=1 push_cycle; rc=$?
+  RETRY_E2E=1 ABORT_ON_CONFLICT=1 push_cycle; rc=$?
   if [[ $rc -eq 0 ]]; then
     LANDED=("${MERGED[@]}")
     echo "merged$GATE_BRANCHES into $REPO vibe: $(g log --oneline -1)"
@@ -318,30 +354,39 @@ if [[ "$2" == --batch ]]; then
     # not a gate failure (push/conflict: nothing to learn from going one by one), or a batch of one:
     # like the single form, the local merges are kept and a re-run resumes
     [[ $rc -eq 1 ]] && echo "!! build failed; vibe NOT pushed (local merge kept: fix origin/${BRS[${MERGED[0]}]} and drop it with 'git -C $REPO reset --hard origin/vibe', or fix the build env and just re-run — it resumes). log: $LOG"
+    [[ $rc -eq 1 ]] && echo "!! failed gate step: $GATE_STEP"
     FAILED=("${MERGED[@]}"); finish
   fi
   # the batch failed its gates: drop its (unpushed) merges, then one branch at a time
-  echo ">> batch gates failed (log: $LOG); falling back to one branch at a time to find the culprit"
-  for i in "${MERGED[@]}"; do
-    g fetch -q origin || exit 1
-    g reset -q --hard origin/vibe || exit 1
-    if ! g merge -q --no-ff "origin/${BRS[$i]}" -m "Merge ${BRS[$i]}"; then
+  echo ">> batch gates failed in step '$GATE_STEP' (log: $LOG); falling back to one branch at a time to find the culprit"
+  for k in "${!MERGED[@]}"; do
+    i="${MERGED[$k]}"
+    if ! g fetch -q origin || ! g reset -q --hard origin/vibe; then
+      echo "!! fetch / reset of $REPO failed; the remaining branches are not merged"
+      FAILED+=("${MERGED[@]:$k}"); finish
+    fi
+    if ! g merge -q --no-ff "${TIPS[$i]}" -m "Merge ${BRS[$i]}"; then
       g merge --abort; echo "!! ${BRS[$i]} conflicts with origin/vibe now; left out (merge aborted)"; CONFLICT+=("$i"); continue
     fi
     GATE_BRANCHES="${BRS[$i]}"
     echo ">> one by one: ${BRS[$i]}"
     ABORT_ON_CONFLICT=1 push_cycle; rc=$?
     if [[ $rc -eq 0 ]]; then LANDED+=("$i"); echo "merged ${BRS[$i]} into $REPO vibe: $(g log --oneline -1)"
-    else FAILED+=("$i"); echo "!! ${BRS[$i]}: $([[ $rc -eq 1 ]] && echo "gates failed (log: $LOG)" || echo "push failed"); its merge dropped"; fi
+    else FAILED+=("$i"); echo "!! ${BRS[$i]}: $([[ $rc -eq 1 ]] && echo "gate step '$GATE_STEP' failed (log: $LOG)" || echo "push failed"); its merge dropped"; fi
   done
   g reset -q --hard origin/vibe
   finish
 fi
 
 # ============================================ single ===========================================
-BR="$2"; ID="${3:-}"; MSG="${4:-Merge $BR}"; GATE_BRANCHES="$BR"
+BR="$2"; WANT_TIP=""
+if [[ "$BR" == *@* ]]; then WANT_TIP="${BR##*@}"; BR="${BR%@*}"; fi   # <branch>@<expected tip sha>
+ID="${3:-}"; MSG="${4:-Merge $BR}"; GATE_BRANCHES="$BR"
 g fetch -q origin || exit 1
 FEAT_TIP="$(g rev-parse -q --verify "refs/remotes/origin/$BR^{commit}")" || { echo "!! no origin/$BR in $REPO"; exit 1; }
+if [[ -n "$WANT_TIP" && "$FEAT_TIP" != "$WANT_TIP"* ]]; then
+  echo "!! origin/$BR is at ${FEAT_TIP:0:12}, not the reviewed $WANT_TIP: it moved after review; review it again (or drop @sha)"; exit 1
+fi
 g checkout -q vibe || exit 1
 # Already merged (re-run after success): the feat tip is in origin/vibe off its first-parent line
 # (merges are --no-ff). A tip ON the first-parent line is an empty branch: nothing to merge.
@@ -359,7 +404,7 @@ fi
 # failed, interrupted). Then skip the merge and go on with build -> push. Anything else: refuse.
 if [[ -z "$(g rev-list -1 origin/vibe..vibe)" ]]; then
   g merge -q --ff-only origin/vibe || { echo "!! cannot fast-forward local vibe in $REPO to origin/vibe"; exit 1; }
-  if ! g merge -q --no-ff "origin/$BR" -m "$MSG"; then
+  if ! g merge -q --no-ff "$FEAT_TIP" -m "$MSG"; then
     echo "!! merge conflicts in $REPO — resolve manually (merge left in progress), commit, then re-run this command (it resumes)"; exit 1
   fi
 elif resumable_tips "$FEAT_TIP"; then

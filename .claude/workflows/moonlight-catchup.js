@@ -133,14 +133,28 @@ const WAVES = [
   { repo: 'moonlight-qt', kind: 'qt' }, { repo: 'moonlight-android', kind: 'android' }, { repo: 'moonlight-ios', kind: 'ios' },
 ]
 const CLIENT = new Set(['qt', 'android', 'ios'])
+const WAVE = { type: 'object', properties: {
+  landed: { type: 'array', items: { type: 'string' }, description: 'ids now merged in this repo\'s origin/vibe (incl. already merged)' },
+  notLanded: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, reason: { type: 'string' } }, required: ['id', 'reason'] }, description: 'candidates with a feat branch in this repo that did NOT land' } },
+  required: ['landed', 'notLanded'] }
+// An item that failed to land in an earlier repo (e.g. its common-c part) must not land in a later
+// one: its client branch would build against a common-c vibe without it, and its shared backlog row
+// would be marked done.
+const failedIds = new Set()
 if (okIds.length) for (const w of WAVES) {
-  merged.push(await agent(`${RULES}
-Merge the reviewed items into vibe of mine/${w.repo} as ONE batch. Candidate backlog ids, in priority order: ${JSON.stringify(okIds)}. First git -C mine/${w.repo} fetch origin; the batch is every candidate whose origin/feat/<id> exists in mine/${w.repo} and has commits not in origin/vibe (an item may touch only some repos; if none qualify, return "nothing to merge in ${w.repo}" and stop).
+  const cands = okIds.filter(id => !failedIds.has(id))
+  for (const id of okIds.filter(id => failedIds.has(id))) log(`merge:${w.kind}: not merging ${id} (it did not land in an earlier repo)`)
+  if (!cands.length) break
+  const res = await agent(`${RULES}
+Merge the reviewed items into vibe of mine/${w.repo} as ONE batch. Candidate backlog ids, in priority order: ${JSON.stringify(cands)}. First git -C mine/${w.repo} fetch origin; the batch is every candidate whose origin/feat/<id> exists in mine/${w.repo} and has commits not in origin/vibe (an item may touch only some repos; if none qualify, return "nothing to merge in ${w.repo}" and stop).
 ${CLIENT.has(w.kind) ? `Before merging, on each of those feat/<id> branches of this client (in its worktree under worktrees/, or a fresh one from origin/feat/<id>): if that item also changed moonlight-common-c or moonlight-pyrowave (already merged into their vibe by the earlier batches of this run), point the submodule at the new common-c / moonlight-pyrowave vibe head (stage the submodule path explicitly, never git commit -a), run tools/pyrowave-pin-check.sh --ref feat/<id> (it must print RESULT : OK), build-verify with ${w.kind === 'qt' ? 'tools/build-qt.sh' : w.kind === 'android' ? 'tools/build-android.sh <worktree> build' : 'the fork CI'}, and push the feat branch (plain fast-forward push).` : ''}
 Also on each feat branch before merging (commit + push there, never commit to vibe directly): if the feature needs user action, add/update its section in the fork's adds-doc.md (settings with exact labels/locations, keys per OS) and link it from the README entry; add the feature to the fork README's "What this fork adds over upstream" list (with "— from <owner>/<repo>" if it came from another repo).
-${PUSH_VIBE ? `Then run ONE command: tools/merge-feature.sh ${w.kind} --batch feat/<id1>:<id1> feat/<id2>:<id2> ... (candidates in the order given). It merges each branch with its own merge commit, runs the build + Windows + e2e gates once for the whole batch, pushes, and marks every landed item done in docs/backlog.md. If the batch gates fail it drops the unpushed merges and retries one branch at a time itself, so the culprit is named and the others still land; a branch that conflicts is left out with a hint. Do not run it per item yourself, and do not pass E2E=0/WIN=0/WINVM=0/E2E_FULL unless a gate is broken for a reason unrelated to these items (say which and why). For a branch it reports as NOT LANDED or CONFLICT: fix it on its feat branch if the fix is small and clear (then run tools/merge-feature.sh ${w.kind} feat/<id> <id> for it alone), otherwise leave the row in-progress with a note of the failure.` : 'Do NOT push vibe (human gate): report which branches are ready.'}
-Remove the merged items' worktrees. Return one line per item: landed / not landed (why).`,
-    { label: `merge:${w.kind}`, phase: 'Review' }))
+${PUSH_VIBE ? `Then run ONE command: tools/merge-feature.sh ${w.kind} --batch feat/<id1>:<id1>@<tip> feat/<id2>:<id2>@<tip> ... (<tip> = the sha of origin/feat/<id> you just verified/pushed: it refuses a branch that moved since) (candidates in the order given). It merges each branch with its own merge commit, runs the build + Windows + e2e gates once for the whole batch, pushes, and marks every landed item done in docs/backlog.md. If the batch gates fail it drops the unpushed merges and retries one branch at a time itself, so the culprit is named and the others still land; a branch that conflicts is left out with a hint. Do not run it per item yourself, and do not pass E2E=0/WIN=0/WINVM=0/E2E_FULL unless a gate is broken for a reason unrelated to these items (say which and why). For a branch it reports as NOT LANDED or CONFLICT: fix it on its feat branch if the fix is small and clear (then run tools/merge-feature.sh ${w.kind} feat/<id> <id> for it alone), otherwise leave the row in-progress with a note of the failure.` : 'Do NOT push vibe (human gate): report which branches are ready.'}
+Remove the merged items' worktrees. Return {landed: ids now in origin/vibe of this repo, notLanded: [{id, reason}] for every candidate with a feat branch here that did not land (also when you did not push: human gate)}; candidates without a branch in this repo go in neither list.`,
+    { label: `merge:${w.kind}`, phase: 'Review', schema: WAVE })
+  if (!res) { log(`merge:${w.kind} failed; stopping the merge waves (later repos would build on an unknown state)`); merged.push(`${w.kind}: merge agent failed`); break }
+  for (const n of res.notLanded) { failedIds.add(n.id); merged.push(`${w.kind}: NOT landed ${n.id}: ${n.reason}`) }
+  for (const id of res.landed) merged.push(`${w.kind}: landed ${id}`)
 }
 
 await agent(`${RULES}\nFinal bookkeeping: update docs/STATUS.md (what landed this run, what needs the owner), then in ${ROOT} (the workspace repo, remote origin) commit the changes to tracked files (docs/, repos.tsv, tools/, AGENTS.md, .claude/workflows/) and push to origin master with tools/ws-commit.sh "<summary message>" docs repos.tsv tools AGENTS.md .claude/workflows (= ws_commit_push: commits only those paths, git pull --rebase, push, retries; exit 3 means a real conflict with someone else's push — resolve it, never force-push). Return the commit sha.`,

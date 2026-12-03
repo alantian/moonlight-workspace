@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# proven: protocol
 # groups: timing
 # shared-host: no
 # desc: netem 5 % random packet loss each way, 10 s 720p60: video FEC recovers the lost packets (frames recovered > 0, unrecoverable / IDR requests <= 5), 60 fps holds, no termination

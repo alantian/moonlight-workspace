@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# proven: protocol
 # groups: timing
 # shared-host: no
 # desc: netem 50±10 ms each way, in order (RTT ~110 ms), 10 s 720p60: common-c sees the RTT, 60 fps and frame pacing hold, no loss recovery needed, no termination
