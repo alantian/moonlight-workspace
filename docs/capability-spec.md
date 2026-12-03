@@ -125,6 +125,16 @@ Sunshine `738edb64` for what hosts send. Rule ids (PW-1, ...) are referenced fro
 | Stock behaviour | No line in the overlay or details. |
 | Clients | Qt `NvComputer::frameLimiterDescription()`, Android `ComputerDetails.frameLimiterDescription()`, iOS `ServerInfoResponse frameLimiterDescription`. Same wording in all three. |
 
+### HP-1: host platform (informational)
+
+| | |
+|---|---|
+| Rule | `HostPlatform` trimmed and lowercased; one of `windows`, `linux`, `macos`, `freebsd` is the host OS, anything else (absent, empty, unrecognised) is unknown. Sent by Vibeshine canary (`c6c5acf4b`, VS§25.9) on paired and unpaired serverinfo, no negotiation. |
+| Used for | A "Host OS: <name>" line (Windows / Linux / macOS / FreeBSD) in the PC details (Qt "View Details", Android "View Details", iOS/tvOS long-press menu status). Nothing else yet; host-specific shortcuts are a separate item. |
+| Stock behaviour | Stock Sunshine, GFE, Vibeshine master and older canary omit it: unknown, no line, no behaviour change. |
+| Clients | Qt `NvComputer::hostPlatform` / `parseHostPlatform()` / `hostPlatformDisplayName()` (empty = unknown). Android `ComputerDetails.hostPlatform` / `parseHostPlatform()` / `hostPlatformDisplayName()` (null = unknown). iOS `TemporaryHost.hostPlatform` (`ServerInfoResponse parseHostPlatform:`, `hostPlatformDisplayName`; nil = unknown). Not persisted (refreshed by every serverinfo poll). |
+| Vectors | key `host_platform` on every serverinfo vector; `vibeshine-canary-host-platform` (macos), `edge-host-platform-spelling` (` FreeBSD ` → freebsd), `edge-host-platform-unrecognised` (haiku → unknown) |
+
 ### RS-1: remote-session host controls
 
 | | |
@@ -215,7 +225,8 @@ placeholder ids.
 | `serverinfo/vibeshine-stable` | Vibeshine, PyroWave off: virtual display, sleep, metrics, limiter |
 | `serverinfo/vibeshine-pyrowave-probe` | Vibeshine with PyroWave + UDP probe (all PyroWave* keys) |
 | `serverinfo/vibeshine-pyrowave-unpaired-http` | the same host over HTTP before pairing |
-| `serverinfo/edge-*` | synthetic edges for F1, F2 and flag spellings / future versions |
+| `serverinfo/vibeshine-canary-host-platform` | Vibeshine canary with `HostPlatform` = macos (HP-1) |
+| `serverinfo/edge-*` | synthetic edges for F1, F2 and flag spellings / future versions; HP-1 spelling and unrecognised value |
 | `describe/*` | DESCRIBE for stock, MPEG-2, Vibeshine stable (E-AC-3 offer), PyroWave, unknown bitstream, launch-scoped `s=Amaterasu` with an incompatible id (stock fallback) |
 | `apps/host-controls` | RS-1 UUIDs, including near misses |
 

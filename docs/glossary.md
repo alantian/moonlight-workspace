@@ -67,6 +67,16 @@ Listed so the names are reserved. If another client adds one of these, reuse the
 | Android | "Jitter buffer" `jitter_buffer` balanced · "Ultra Low Latency (experimental)" `checkbox_ultra_low_latency` off (vendor decoder options; not Qt's "Ultra Low Latency VRR") · "Audio output" `list_audio_renderer` audiotrack · "Dolby audio passthrough (AC-3/E-AC-3)" `checkbox_dolby_passthrough` off · Steam Controller (`checkbox_steam_controller_*`, `steam_controller_*`, BLE off; USB always on. Qt has one opt-in switch for all transports, see Qt row) · "Back opens the stream menu" `checkbox_back_stream_menu` on · "PyroWave late frames" `pyrowave_late_frames` balanced · "PyroWave GPU boost" `checkbox_pyrowave_gpu_boost` off · "Video renderer" `video_renderer` auto · "Spatial Dithering" `spatial_dithering` off · Not a setting: "Video frame rate" title becomes "Video frame rate (display is 90Hz)" when the frame rate fits no refresh rate the display can switch to for the stream (current resolution up to 60 FPS, any resolution above; 🚧 `feat/and-fps-refresh-mismatch-hint`, Moonlight X; Qt counterpart qt-fps-refresh-mismatch-hint should reuse the wording) |
 | iOS | tvOS: "120 Hz HDMI Output" `tv120HzOutput` off (group "120 Hz Output (Experimental)" in the Settings app, after Video Options; 🚧 `feat/ios-tvos-120hz`); with it the Frame Rate list gains "120 FPS" |
 
+## PC details lines
+
+Fork-added lines in the host details (Qt PC tile "View Details", Android PC menu "View Details", iOS/tvOS
+PC long-press menu, under the status). Each appears only when the host reports the value.
+
+| Canonical line | Shown when | Accessor (Qt / And / iOS) | Qt | Android | iOS/tvOS | Status |
+|---|---|---|---|---|---|---|
+| **Host Frame Limiter: …** | `FrameLimiterSupported` (FL-1) | `NvComputer::frameLimiterDescription()` / `ComputerDetails.frameLimiterDescription()` / — | same | same | n/a (overlay only) | ✅ |
+| **Host OS: Windows / Linux / macOS / FreeBSD** | `HostPlatform` recognised (HP-1, Vibeshine canary) | `NvComputer::hostPlatform` / `ComputerDetails.hostPlatform` / `TemporaryHost.hostPlatform` (lowercase id or unknown; display via `hostPlatformDisplayName`) | same | same | same (second line of the menu message) | 🚧 `feat/host-platform-serverinfo` |
+
 ## Stats overlay
 
 Each client keeps its **stock block** exactly as its upstream has it (Qt: Video stream / Incoming /
