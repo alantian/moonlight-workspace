@@ -121,6 +121,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Rumble only on strength change | n/a (SDL; the bug is in Android's vibrator binder) | ✅ `b0889346` | n/a | n/a | |
 | Xbox USB rumble before first input | n/a | ✅ `c1cc062d` | n/a | n/a | Android's own USB driver. |
 | Joy-Con pair rumble (both halves get the stronger motor) | n/a (SDL combines Joy-Cons into one pad and maps its rumble itself) | ✅ e803b3bf (DELOS 2edc3f39 + ea6f8010; L+R halves sharing a controller number, joycond 057e:2008) | n/a (GameController combines Joy-Cons; system maps the haptics) | n/a | Client-side only, any host. Nintendo 057e:2006/2007/2008 only; other pads unchanged. Upstream fix for 2008: `upstream-fix/joycon-combined-rumble`. |
+| Middle click on mice that report it only as an action button (ACTION_BUTTON_PRESS, no button-state bit) | n/a (SDL delivers button events directly) | 🚧 `feat/and-middle-click-action-button` (Axixi2233 d04d6a79, Port; upstream-ready on `upstream-fix/middle-click-action-button`) | n/a (GCMouse/UIKit report the middle button directly) | n/a | Client-local; standard middle-button packets. Held fallback is released on focus loss / input ungrab. |
 | Native touch passthrough | ✅ stock | ✅ stock | 🚧 ios-native-touch-pencil | n/a | iOS stock sends pen events only. |
 | Apple Pencil | n/a | n/a | ✅ stock; improvements 🚧 ios-native-touch-pencil | n/a | |
 | Edit keys Undo/Cut/Copy/Paste | ❌ editing-keycodes-undo-cut-copy-paste | ❌ same | no row | no row | Blocked: needs a positive host signal. |
