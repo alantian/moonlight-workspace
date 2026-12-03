@@ -78,7 +78,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   `and-middle-click-action-button`, `and-dualsense-hidgeneric`, `and-steam-pad-smoothing`,
   `and-metered-bitrate`, `ios-tvos-120hz`. Vibe heads: Qt `60ccf4a1f`, Android `d6a6636e1`, iOS `0c0bf8a`,
   common-c `2fb11e1`, moonlight-pyrowave `d91d98e`; pin-check RESULT OK. Tags pushed: Qt `v6.2.0-vibe.11`,
-  Android `v12.2-vibe.9`, common-c `vibe.5`; iOS `v9.0.2-vibe.11` follows when CI on `0c0bf8a` is green.
+  Android `v12.2-vibe.9`, common-c `vibe.5`, iOS `v9.0.2-vibe.11` (CI green on all four heads).
   **Open:** (1) the Qt batch gate SKIPPED the Windows VM build + `qt-windows` (host-setup lock on the VM was
   held); GitHub's Windows build is green on `60ccf4a1f`, a local VM build + `qt-windows` run on it is still
   owed (Windows pen input is in this batch). (2) The post-merge review of the two PyroWave merges of batch 1
