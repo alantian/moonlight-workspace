@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# proven: protocol
+# groups: timing
+# shared-host: no
 # desc: netem burst outage: 100 % loss both ways for 3 s (well below common-c's ~10 s termination) in a 12 s stream: frames stop, then flow again in the same session, no termination
 e2e_test() {
     # shellcheck disable=SC1091  # lib/netem.sh, checked on its own

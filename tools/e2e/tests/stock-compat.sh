@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine
 # tags: quick
+# proven: protocol
 # desc: stock Sunshine: a client offering every Vibeshine extension (PyroWave, Dolby audio) still gets plain H.264 + Opus; no SCM_MPEG2/PyroWave mixup
 e2e_test() {
     local f="$E2E_ART/stream.json" rc=0 scm

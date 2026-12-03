@@ -24,6 +24,10 @@ hits="$(grep -nE 'sed[^|]*s/[^/]*/[^/]*\\r' "$TOOLS"/*.sh "$TOOLS"/lib/*.sh "$TO
 if [[ -z "$hits" ]]; then pass "no sed \\r replacements"; else fail "sed replacement with \\r (GNU-only):"; echo "$hits"; fi
 
 eq() { if [[ "$2" == "$3" ]]; then pass "$1"; else fail "$1: got '$2', want '$3'"; fi; }
+# every e2e test declares whether it may be skipped as proven (tools/e2e/run.sh --skip-proven)
+for f in "$TOOLS"/e2e/tests/*.sh; do
+    if grep -E '^# (proven: (protocol|never)|client: [a-z]+)$' "$f" >/dev/null; then :; else fail "$(basename "$f"): no '# proven: protocol|never' / '# client:' header"; fi
+done
 case "$(uname -s)" in Darwin) eq os_name "$(os_name)" macos ;; Linux) eq os_name "$(os_name)" linux ;; esac
 n="$(ncpu)"; if [[ "$n" =~ ^[0-9]+$ && "$n" -ge 1 ]]; then pass "ncpu=$n"; else fail "ncpu '$n'"; fi
 t="$(iso_now)"; if [[ "$t" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[+-][0-9]{2}:[0-9]{2}$ ]]; then pass "iso_now=$t"; else fail "iso_now '$t'"; fi

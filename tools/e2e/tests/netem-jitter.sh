@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# proven: protocol
+# groups: timing
+# shared-host: no
 # desc: netem jitter, in order (down 20±10 ms, up 10±5 ms), 15 s 720p60: frame pacing within bounds (p99 gap <= 60 ms), 60 fps holds, no termination
 e2e_test() {
     # shellcheck disable=SC1091  # lib/netem.sh, checked on its own

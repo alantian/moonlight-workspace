@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# proven: protocol
+# groups: timing
+# shared-host: no
 # desc: netem reordering (down 20±10 ms, every 5th packet sent at once with 25 % chance = ~5 % of packets ~20 ms early), 15 s: common-c holds the early packets until the frame before them is complete (commonc-reorder-tolerance), so nearly every frame arrives
 e2e_test() {
     # shellcheck disable=SC1091  # lib/netem.sh, checked on its own

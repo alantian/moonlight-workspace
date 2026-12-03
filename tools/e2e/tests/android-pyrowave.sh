@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # hosts: vibeshine
 # tags: slow
+# shared-host: no
+# groups: android lavapipe
+# client: android
 # desc: real moonlight-android decodes PyroWave in the emulator (SwiftShader Vulkan) from a dedicated Vibeshine on lavapipe (test-only layer): the flow of android-headless with Video format PyroWave at 720p30; heartbeats must decode + render. Same SKIPs as android-headless
 #
 # Host: like tests/pyrowave-stream.sh (VIBESHINE_E2E_ALLOW_CPU_VULKAN=1, host/e2e-lavapipe-layer.c).

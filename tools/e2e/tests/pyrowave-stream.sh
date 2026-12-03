@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # hosts: vibeshine
 # tags: quick
+# proven: protocol
+# groups: solo lavapipe
+# shared-host: no
 # desc: Vibeshine PyroWave positive path on Mesa lavapipe (CPU Vulkan, test-only layer): PyroWave negotiated, record-framed frames reassembled by common-c, clean stop
 e2e_test() {
     local h f="$E2E_ART/stream.json" rc=0 fmt frames fps="${E2E_PYROWAVE_FPS:-30}" secs=8

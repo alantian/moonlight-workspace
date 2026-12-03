@@ -1,12 +1,16 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# proven: protocol
+# shared-host: no
 # desc: input: keyboard, mouse (relative/absolute/button/scroll), text and controller packets sent through common-c arrive at the host with the same values (host verbose log; no uinput, so OS injection is not covered)
 e2e_test() {
     local f="$E2E_ART/stream.json" h log rc=0
     h="$(e2e_host_start "$E2E_HOST" "" LOG_LEVEL=verbose)" || { e2e_expect "verbose-log host started" false; e2e_done; }
     e2e_expect "paired with the verbose-log host" e2e_pair "$h"
-    e2e_stream "$h" stream -- --formats 0x1 --seconds 2 --min-frames 30 \
+    # 3 s: the inputs go out 1.0-1.9 s after connect; with 2 s the last ones (text, pad) sometimes
+    # raced the end of the session on a busy machine (2026-12-03, parallel runs)
+    e2e_stream "$h" stream -- --formats 0x1 --seconds 3 --min-frames 30 \
         --input "key:0x41,key:0x5A:0x1,rel:37:-11,abs:321:123:1280:720,btn:1,btn:3,scroll:240,hscroll:-120,text:e2eInput,pad:0:0x1000" || rc=$?
     e2e_host_stop "$h"; log="$E2E_ART/$h.log"
     e2e_expect_int "e2e-stream exit code" "$rc" -eq 0

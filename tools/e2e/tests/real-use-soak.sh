@@ -1,11 +1,14 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# proven: protocol
+# groups: timing
 # desc: 2 min soak with the animated test picture: no second without video or audio, full frame count, no termination, host and client memory do not grow
 e2e_test() {
     local f="$E2E_ART/soak.json" secs="${E2E_SOAK_SECONDS:-120}" pid rc=0 h1 h2 c1 c2 n
     host_rss() { e2e_host_exec "$E2E_HOST_NAME" ps -o rss= -C "$E2E_HOST" | sort -n | tail -1 | tr -d ' '; }
-    client_rss() { "$E2E_ENGINE" exec "$E2E_CLIENT" ps -o rss= -C e2e-stream | sort -n | tail -1 | tr -d ' '; }
+    # this test's own e2e-stream (other tests of a parallel run stream from the same client container)
+    client_rss() { "$E2E_ENGINE" exec "$E2E_CLIENT" ps -o rss=,args= -C e2e-stream | awk -v h="--address $E2E_HOST_NAME " 'index($0 " ", h) { print $1 }' | sort -n | tail -1; }
     e2e_expect "test picture shown on the host screen" e2e_pattern_start "$E2E_HOST_NAME"
     e2e_stream "$E2E_HOST_NAME" soak -- --formats 0x1 --seconds "$secs" --min-frames 100 & pid=$!
     e2e_expect "stream running (20 ticks)" e2e_wait_for 60 grep "E2E tick t=20 " "$E2E_ART/soak.stderr"

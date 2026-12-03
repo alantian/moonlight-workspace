@@ -31,9 +31,14 @@ Phases:
    origin; items whose branch already exists are skipped); each worked on from the claimed
    `origin/feat/<id>` in a git worktree under `worktrees/`,
    common-c items first (serially) since clients depend on them; build-verified; pushed.
-4. **Review** — skeptical compat review per feature, then **serial** merges into
-   `vibe` (common-c first, submodule bumps), rebuild, push (`tools/merge-feature.sh`; a
-   rejected push → merge `origin/vibe`, rebuild, retry). Workspace commits use `tools/ws-commit.sh`.
+4. **Review** — skeptical compat review per feature, then merges into `vibe` **one repo at a
+   time, one batch per repo** (common-c and moonlight-pyrowave first, then the clients with their
+   submodule bumps): `tools/merge-feature.sh <kind> --batch feat/a:a feat/b:b …` merges each branch
+   with its own merge commit, runs the gates (build, Windows, e2e) once for the batch and pushes; if
+   the batch fails it drops its unpushed merges and goes one branch at a time, so the culprit is
+   named and the rest still land. A rejected push → merge `origin/vibe`, rebuild, retry. The e2e
+   gate skips protocol tests already proven for the same common-c commit (docs/E2E.md "Speed").
+   Workspace commits use `tools/ws-commit.sh`.
    Features touching common-c or client connection/launch code must also pass the local
    end-to-end stream tests (`tools/e2e/run.sh --commonc <branch's common-c>`, docs/E2E.md) in review.
 
@@ -46,6 +51,7 @@ tools/build-android.sh mine/moonlight-android
 tools/claim.sh <backlog-id>              # creates feat/<id> on origin = the claim; prints CLAIM_TOKEN=<tok>
 tools/claim.sh <id> --token <tok>        # re-run: no-op success while that claim is still yours (release: tools/claim.sh <id> release --token <tok>)
 tools/merge-feature.sh <qt|android|common-c> feat/<id> <backlog-id> "msg"   # merge reviewed branch, build, push
+tools/merge-feature.sh qt --batch feat/a:a feat/b:b   # several reviewed branches, one gate run (one-by-one fallback on failure)
 tools/e2e/run.sh [--commonc <common-c checkout>]   # e2e stream tests vs containerized Sunshine + Vibeshine (docs/E2E.md)
 tools/merge-feature.sh ...               # runs the e2e suite after the build by default (common-c/qt/android; E2E=0 skips)
 tools/merge-feature.sh qt ...            # also builds Windows x64 (MSVC under Wine, tools/build-qt-windows.sh) after the Linux build;
@@ -67,7 +73,7 @@ copies running at the same time in the same checkout; don't do that.
 | `build-qt.sh`, `build-android.sh` | incremental rebuild (`CLEAN=1` for a full one) | make/Gradle resume; aqtinstall Qt and macOS prebuilt deps count as installed only with a success stamp; JDK download extracted to a temp dir then moved |
 | `build-qt-winvm.sh` | full rebuild in a fresh VM job dir (build-arch.bat always rebuilds); caches in `C:\ci\cache` reused | a VM reboot during the build (new boot time) makes it start over once; another lost connection = FAILED: re-run. The killed run's VM lock is stale after a reboot or 10 min without its heartbeat and is removed, with its job dir, by the next run |
 | `qml-selftest.sh` | runs again (read-only on the build) | temp HOME removed on exit/interrupt |
-| `merge-feature.sh` | **no-op**: "already merged", only re-does the (idempotent) backlog `done` update | **resumes**: local `vibe` ahead of `origin/vibe` only by the merge of the same `origin/feat/<id>` tip (+ `origin/vibe` retry merges) → skips the merge, builds, pushes (with the usual fetch/merge/retry). Anything else, or an unfinished merge, is refused with a fix hint (`reset --hard origin/vibe`, or finish/abort the merge) |
+| `merge-feature.sh` | **no-op**: "already merged", only re-does the (idempotent) backlog `done` update | **resumes**: local `vibe` ahead of `origin/vibe` only by the merge of the same `origin/feat/<id>` tip (+ `origin/vibe` retry merges) → skips the merge, builds, pushes (with the usual fetch/merge/retry). Anything else, or an unfinished merge, is refused with a fix hint (`reset --hard origin/vibe`, or finish/abort the merge). `--batch`: the same per branch; after an interruption the batch's own unpushed merges are kept and the re-run gates them once; after a fallback the landed branches count as already merged. A listed branch that moved since its kept merge is refused (reset hint) |
 | `claim.sh` | without token: refused (already claimed, unchanged behaviour). With `--token <tok>` from the successful run: no-op success while that claim is current (latest claim commit, `feat/<id>` present + unmerged) | failures roll back created branches. Killed between branch creation and the workspace commit (no token was printed): `claim.sh <id> release`, then claim again |
 | `ws-commit.sh` | nothing to commit/push → exit 0 | a commit made but not pushed is pushed by the re-run; an unfinished rebase is never auto-aborted (exit 1 with instructions) |
 | `inventory.sh` | regenerates `docs/INTEGRATED.md` | output written atomically (old file kept on interrupt) |

@@ -14,8 +14,11 @@ tools/e2e/run.sh --commonc worktrees/cc-foo/moonlight-common-c   # test a common
 tools/e2e/run.sh --slow                  # include tests tagged slow
 tools/e2e/run.sh --list                  # tests, their hosts/tags/description
 tools/e2e/run.sh --keep                  # leave containers + network up for poking (prints label)
+tools/e2e/run.sh -j1                     # one test at a time on one shared host per kind (the old way)
+tools/e2e/run.sh --skip-proven --client qt   # what a Qt merge gate runs (see "Speed" below)
 ```
-The script prints `PASS|FAIL|SKIP  <host>  <test>  (<s>)` and exits non-zero if any test fails.
+The script prints `PASS|FAIL|SKIP  <host>  <test>  (<s>)` (sorted by host, then test, at the end)
+and exits non-zero if any test fails.
 Artifacts go to `build/e2e/runs/<run-id>/`: host logs, the JSON for each stream, the stderr of
 e2e-stream, and the common-c build log. Requirements: podman (or docker via `CONTAINER_ENGINE`),
 curl and network access on the first run. It has been tested on Linux (x86_64). On macOS, podman
@@ -36,6 +39,7 @@ machine should work but is untested. The packages are x86_64 only.
   starts its own host; the probe takes about 3 s). `android-pyrowave` (slow) about 2 min with its own
   emulator boot. A full default run (both hosts, Android, other runs in parallel) took 6:20.
 - Several runs can go at once. Each run uses its own network and its own container names.
+- Parallel runs and proven-skip (2026-12-03): see "Speed" below.
 
 ## What is covered
 | test | hosts | checks |
@@ -328,12 +332,77 @@ gets the host's ingress. The kernel loads `sch_netem`, `ifb`, `act_mirred` and `
     `-gpu host` on the container's Mesa lavapipe. GLES goes through llvmpipe on an Xvfb screen
     inside the container. The guest then sees an `llvmpipe` Vulkan 1.3 device.
   - CI (`e2e.yml`) builds no APK, so the test SKIPs there.
-- **Isolation:** each run has a run id. The network is `e2e-<id>` and the containers are labelled
+- **Isolation:** each run has a run id (parallel tests within a run: "Speed" below). The network is `e2e-<id>` and the containers are labelled
   `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published (the
   client container is on the same network), except by `qt-windows` for its own host.
 - **Caching:** image tags are `e2e-host-<kind>:<tag>-<cksum of Containerfile+entrypoint>` and
   `e2e-client:<cksum of client files>`. Use `--rebuild` to force a rebuild (it still uses the
   layer cache). Downloads are cached under `build/e2e/pkgs/`.
+
+## Speed: parallel tests and proven-skip (2026-12-03)
+**Parallel (`-j N`, `E2E_JOBS`).** Default: cores/4, at most 4 (1 on a 4-vCPU CI runner, which keeps
+the nightly run sequential). `-j1` is the old behaviour: one shared, paired host per kind, tests one
+after another, output streamed. With `-j2` and more:
+- Up to N (host, test) pairs run at once, both hosts mixed. A test that uses the shared host (no
+  `# shared-host: no` header) gets **its own freshly started and paired host** instead (about 2-3 s),
+  so no two tests ever share a host's session, "current game" or pairing list. Tests that start
+  their own hosts (`# shared-host: no`) don't get one.
+- `# groups:` limits what may overlap. Tests that name the same group never run at the same time:
+  `android` (the run's one emulator, reused by the second host's test as before), `winvm` (the
+  Windows VM: the two hosts' `qt-windows` run one after another, so the VM lock is never waited on
+  inside the run and the published-port ranges of one run can't collide), `lavapipe` (CPU-heavy
+  software Vulkan: `pyrowave-stream`, `qt-pyrowave`, `android-pyrowave`). Group `timing` (tests with
+  frame-rate, frame-gap or outage thresholds: `netem-*`, `reconnect*`, `real-use*`,
+  `capture-content`) allows `E2E_TIMING_JOBS` (default 2) at once. Group `solo` runs alone, first,
+  before the fan-out: `pyrowave-stream`, whose "no lost packets" check (about 65 UDP packets per
+  90 kB frame, no FEC) is a known flake even alone (1 of 10 runs alone here; 3 of 44 sequential merge
+  gates on 2026-12-03) and lost 19-243 packets in 4 of 11 parallel runs before it was made solo
+  (1 of 6 after). Network churn (containers attached / detached, disconnect / connect on the same
+  network) did not cause it (0 of 6).
+- Hosts count as ready only when serverinfo answers **and** their X screen is up (`xdpyinfo`, up to
+  60 s). The entrypoint waits only 5 s for Xvfb; on a busy machine a host started before its screen
+  was up gave "Could not open X11 display" or an empty picture (PyroWave frames of 5 kB).
+- Order: longest first, from the durations of earlier runs (`build/e2e/durations.tsv`,
+  machine-local; unknown tests count as 60 s).
+- Output: `== start <test> @ <host>` when one starts, and its whole log (artifact `test.log`) as one
+  block when it ends; the `PASS|FAIL|SKIP` lines at the end are sorted as before. Per-test timeouts
+  are unchanged and don't include waiting for a free slot. Images (host, client) and the common-c
+  build are made once before the fan-out; the Qt test image is built under a run-wide lock
+  (`e2e_lock`), the Android image inside the `android` group.
+- Isolation: per-test host containers are named `e2e-<run>-<host>-<test>`; podman's IPAM hands out
+  addresses round-robin (a freed address is not reused until the /24 wraps), so a container taken off
+  the network by `reconnect*` gets its own address back. The client identity is created once before
+  the fan-out. netem changes only the namespace of its own dedicated host.
+- Teardown: on exit, Ctrl-C or SIGTERM the run first kills every process it started (test jobs,
+  their podman calls), then removes its containers (label `e2e.run=<id>`) and network. Checked with
+  SIGTERM mid-run: no container, network or process of the run left.
+
+**Proven-skip (`--skip-proven`, `E2E_SKIP_PROVEN=1`; the merge gate uses it).** Opt-in per test:
+only tests with the header `# proven: protocol` (and no `# client:`) are ever recorded or skipped; every
+test must declare `# proven: protocol`, `# proven: never` or `# client: <name>` (run.sh refuses to run
+otherwise, `tools/tests/portability.sh` checks it), so a new test is never skipped by accident. Such a
+test is not run again if it already PASSed with exactly the same inputs; it is reported as
+`SKIP  <host>  <test>  (0s) already passed for common-c <sha> (run <id>)`, and merge-feature prints how
+many were skipped. The key is a sha256 over: the common-c commit (only for a clean checkout: any local
+change or untracked file turns proven-skip off and records nothing) and its submodule commits; every
+file under `tools/e2e` plus `tools/lib/common.sh` and `tools/lib/winvm.sh` (so any harness, test, host
+pin or Containerfile change); the host and client image ids (a rebuilt image is a new key); the
+container engine; and every `E2E_*` variable the caller set except exactly these (client-test and
+scheduling knobs): `E2E_ANDROID`, `E2E_ANDROID_APK`, `E2E_ANDROID_IMAGE`, `E2E_QT_BUILD`,
+`E2E_QT_WINBUILD`, `E2E_QT_SDL_VIDEODRIVER`, `E2E_WINVM`, `E2E_WINVM_SESSION`, `E2E_WINVM_LOCK_WAIT`,
+`E2E_JOBS`, `E2E_TIMING_JOBS`, `E2E_SKIP_PROVEN`, `E2E_FULL`. `--proven-key` prints the inputs. The
+record is machine-local (`build/e2e/proven/<key>/<host>--<test>`, never committed). Only a run
+**without any FAIL** records its PASSes; SKIPs are never recorded; client tests (`qt-*`, `android-*`)
+are never skipped as proven (their binary is not in the key); `smoke-h264` (`# proven: never`) always
+runs as the minimal smoke. `E2E_FULL=1` turns it off; runs without the flag (manual runs, the nightly
+CI) are unaffected.
+**`--client qt|android`** (the merge gate passes the merged client): client tests of the *other*
+client are skipped, with that reason (e.g. an Android merge doesn't run `qt-headless` against
+whatever Qt build happens to be on the machine; it never contained the Android merge's common-c).
+
+So a Qt merge whose common-c already passed (any earlier merge or run with the same submodule commit)
+runs `qt-headless`, `qt-pyrowave`, `qt-windows` and `smoke-h264` only; an Android merge
+`android-headless` and `smoke-h264`. A common-c change (new sha) runs everything.
 
 ## Writing a test
 Add one file, `tools/e2e/tests/<name>.sh`. Tests are discovered automatically, so there is no
@@ -345,6 +414,9 @@ uses the helpers in `tools/e2e/lib/e2e.sh` (the API is documented at the top of 
 # hosts: sunshine vibeshine          # or one of them
 # tags: quick                        # "slow" = only with --slow or --test <name>
 # desc: one line for --list
+# shared-host: no                    # optional: the test starts its own hosts (no E2E_HOST_NAME needed)
+# groups: timing                     # optional: see "Speed" (timing, lavapipe, android, winvm)
+# proven: protocol                   # required: protocol | never, or instead "# client: <qt|android>"
 e2e_test() {
     local f="$E2E_ART/stream.json" rc=0
     e2e_stream "$E2E_HOST_NAME" stream --width 1280 --height 720 --fps 60 \
@@ -354,8 +426,9 @@ e2e_test() {
     e2e_done                         # exit 1 if any expectation failed
 }
 ```
-- **Environment:** `E2E_HOST` (kind), `E2E_HOST_NAME` (a shared host of that kind, already paired
-  with the run's client identity), `E2E_ART` (this test's artifact dir), `E2E_RUN_DIR` and
+- **Environment:** `E2E_HOST` (kind), `E2E_HOST_NAME` (a host of that kind, already paired
+  with the run's client identity: shared by the kind's tests with `-j1`, the test's own with `-j2+`;
+  empty for `# shared-host: no` tests in parallel runs), `E2E_ART` (this test's artifact dir), `E2E_RUN_DIR` and
   `E2E_CLIENT`.
 - **Helpers:**
   - `e2e_stream HOST OUT [e2e_client stream opts] [-- e2e-stream opts]`: launch, stream and
@@ -402,7 +475,8 @@ e2e_test() {
 ## Workflow integration
 - **Before merging** protocol, common-c or connection changes (common-c, or a client's
   connection/launch code), run `tools/e2e/run.sh --commonc <the branch's common-c>`.
-- `tools/merge-feature.sh …` runs the suite after every green build for common-c/qt/android (default on since 2026-11-30, owner; `E2E=0` skips)
+- `tools/merge-feature.sh …` runs the suite after every green build for common-c/qt/android (default on since 2026-11-30, owner; `E2E=0` skips),
+  with `--skip-proven` and, for client merges, `--client qt|android` ("Speed" above; `E2E_FULL=1` runs everything)
   (using that repo's common-c). A failure blocks the push. Android merges run `android-headless`
   on the debug APK that the gate just built from the merged tree (`E2E_ANDROID_APK`). Other merges
   skip it (`E2E_ANDROID=0`), because an APK from another build says nothing about them. Likewise
