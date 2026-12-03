@@ -1,8 +1,7 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
-Last reviewed: master 95254e272, canary 55001b69a (re-checked 2026-11-30 against
-`git ls-remote`: no new master/canary commits since the previous review; see §25.8 for
-unmerged host branches)
+Last reviewed: master 95254e272, canary 63f1fcbd2 (reviewed 2026-12-03: master did not
+move; canary moved 55001b69a -> 63f1fcbd2, see §25.9; see §25.8 for unmerged host branches)
 
 Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
 client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)
@@ -13,7 +12,7 @@ Source snapshot used for this analysis:
 | Repo | Ref |
 |---|---|
 | Vibeshine `master` | `95254e272` (2.18.9 stable + CI) |
-| Vibeshine `origin/canary` | 195 commits ahead of master; tip `55001b69a` (2026-11-27) |
+| Vibeshine `origin/canary` | 210 commits ahead of master; tip `63f1fcbd2` (2026-12-02); §1-§25.8 were written at `55001b69a`, §25.9 covers the delta |
 | Sunshine (SunshineStream/Sunshine) | `738edb64` |
 | Merge-base Vibeshine/Sunshine | `2db7176f7` (2026-05-19). That gives 2316 Vibeshine commits; `src/` alone is +182k/-6.6k lines |
 | Vibeshine's common-c submodule pin | `Nonary/moonlight-common-c@4ea115e8` (2026-09-19). Nonary master `0577df8` is 102 commits ahead |
@@ -861,3 +860,20 @@ params, SDP, control packets, codec negotiation or bitstream:
 | `dot/fix-414-pyrowave-frame-budget` (`0bc850f67`) | PyroWave encoder lends up to half a nominal frame of unused wire allowance to the next short-gap frame; still capped at one nominal frame, credit cleared on bitrate change/stalls | none (frames stay within existing size bounds; record framing unchanged) |
 | `codex/dualsense-speaker-canary-20261122` | already in canary as `317f6139b`: Linux speaker PCM forwarded separately, host keeps 6 pending 0x5602 blocks, feedback loop polls fast when `session_feature 0x08` negotiated | none (same packet type/ABI as VS§13) |
 | `dot/fix-733-shutdown-capture-retry`, `dot/fix-732-owned-display-retirement`, `dot/fix-566-vaapi-chroma-geometry`, `dot/fix-411-windows-startup-preference`, `dot/issue-769-steam-controller-help` | capture retry/teardown, Linux private-display leases, VAAPI odd-edge chroma, installer, web-UI help | none |
+
+### 25.9 Canary `55001b69a..63f1fcbd2` (reviewed 2026-12-03)
+
+Master is still `95254e272`. Canary gained 15 commits (13 non-merge). One adds a
+serverinfo field; the rest need no client work.
+
+| Commit | What | Client impact |
+|---|---|---|
+| `c6c5acf4b` feat(nvhttp): Report the host platform in serverinfo | `/serverinfo` gains `<HostPlatform>` with the build-time `SUNSHINE_PLATFORM` string: `windows`, `linux`, `macos` or `freebsd` (`src/nvhttp.cpp:4248`, `cmake/compile_definitions/*.cmake`). Sent to every client, paired or not, with no negotiation. | **New, optional.** Stock Sunshine, GFE, Vibeshine master and older canary builds do not send it, so absent or empty must mean "unknown" and keep today's behaviour. Compare case-insensitively and treat unknown values as unknown. Use: host-appropriate shortcuts and key names (the only consumer so far is benjweaver/moonlight-ios `472d9891`, host-key bar: Mac keys for `macos`, Windows keys for `windows`, none otherwise), host OS in the PC details. Backlog: `host-platform-serverinfo`. |
+| `cde10e44e` feat(macos): Add native touch and harden stream recovery | macOS 27 host: fingers go to a virtual HID touchscreen through a signed helper, otherwise the existing emulation. Keys get their intrinsic Fn/keypad flags so system shortcuts such as Control-F2/F3 fire. UDP send waits at most 50 ms per packet. | None. The advertised capability is unchanged (`platform_caps::pen_touch` -> `LI_FF_PEN_TOUCH_EVENTS`, same `SS_TOUCH`/`SS_PEN` packets), so clients that already send native touch get real touches on such a host. |
+| `b07685991` fix(stream): Report socket errors when video sends fail | Host log text only (native socket error, send path, session id in the frame-abort warning). | None. |
+| `7b91bdabc` Honor virtual display selections on Linux (#447) | Saved app and paired-client virtual display choices now resolve on Linux hosts. | None. Same launch params as §5. |
+| `39ff03ae4`, `decfe8b7a` KMS capture gaps / output changes (Linux) | Host holds the last frame through a brief modeset and reopens capture when the output changes. | None. A client may see a short freeze instead of a stream end. |
+| `4ce64fb92`, `3695c9104`, `32a76865b`, `614132219` PyroWave | **Codec pin moved on canary:** `third-party/pyrowave/VENDOR.txt` now vendors pyrowave `a32b05e0` and Granite `53090429` (was `186f0393` / `b6cffd5c`), described as the frozen upstream bitstream v1, with a new `patches/v1/` series plus local rate-allocation patches `0012` (weight discarded wavelet blocks) and `0013` (price marginal distortion). `BITSTREAM_ID` stays `186f0393`, now documented as a compatibility identifier and no longer as the vendored commit. `src/pyrowave_bandwidth.h` reserves only the critical parity a frame can use (and 4-byte aligns the image size). `docs/pyrowave-protocol.md` restates the bitrate guidance: the client bitrate is the total wire budget, with a table of defaults (1080p60 285, 1440p60 360, 4K60 365 Mbps) and four calibration targets (Minimum, Recommended, Moderate, Maximum) with relaxed pass thresholds (98% sent, under 2% loss). `FEATURE_RECORD_FRAMING` and the record framing are unchanged. | **Triaged by the separate PyroWave source** (pin check, decoder corpus, calibration targets), no item here. Nothing breaks a client built at the current pin as long as the v1 claim holds; `tools/pyrowave-pin-check.sh` will report the drift once this reaches master. |
+| `525231098`, `5cf405450`, `63f1fcbd2`, merges `15d41f348`, `6a02bbad3` | Tests, macOS DMG CI, opt-in API docs, master merged into canary. | None. |
+
+**Bottom line is unchanged: nothing in canary breaks current alantian clients.**
