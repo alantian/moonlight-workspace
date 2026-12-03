@@ -169,6 +169,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Capture timing + canary hardening tests | ✅ `882dea7` | cc-capture-timing row is still `todo` but is superseded. |
 | FEC shard size for host-capped `packetsize` | ✅ `71ae514` | |
 | Fresher capture-clock bound | ✅ `dd0bf6d` (cc-capture-clock-bound) | Bumped in Qt, Android and iOS. |
+| ENet packet throttle kept open (unreliable touch / pen / controller motion + touchpad packets no longer dropped at the sender on jittery links) | ✅ `1b495c2` (cc-enet-input-throttle, from jlobue10/moonlight-common-c@bad7f99) | Bumped in Qt `d408376a6`, Android `16543f532` and iOS `77b9d98` (2026-12-03), so = on all clients. Client-local, nothing negotiated; upstream-ready on `upstream-fix/enet-input-throttle`. |
 | Haptics / speaker PCM, Steam controller API, reassembly deadline | ✅ | |
 | `LiGetLastRtspFailure()` (narrow the 400 hint) | ❌ no row | Noted in announce-400-pacing-hint. |
 
