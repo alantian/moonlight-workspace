@@ -260,6 +260,37 @@ How each fork's common-c `Limelight.h` compares:
 
 ---
 
+## 11. linckosz/moonlight-qt — Video Super Resolution and the MWSR upscaler (added 2026-12-03)
+
+- URL: https://github.com/linckosz/moonlight-qt · branch `master` @ `65c310c4` · 5★ · 20 ahead / 47 behind upstream · pushed 2026-12-02.
+  Author of the upstream VSR pull request and of moonlight-web. common-c = upstream.
+- What it adds (151 files, +58k lines, much of it vendored): a new **D3D12 renderer** (`d3d12va.cpp`, 6.5k lines) with NVIDIA VSR / Intel VPL / AMD AMF
+  video processors and shader upscalers (FSR1, NIS, SGSR1), and since 2026-11 **MWSR** ("MoonlightWeb Super Resolution", MIT, one-pass spatial upscaler +
+  sharpen) for D3D12, the **libplacebo Vulkan renderer** (`78b1f585`, `761ba600` one pass from the decoder's planes) and the **Metal renderer** (`a005d4e8`),
+  Performance/Quality modes (`65c310c4`), an "Auto" choice per GPU vendor, `videoenhancement.{cpp,h}` capability probing.
+  Ships prebuilt `dxcompiler.dll` / `libvpl.dll` binaries and new submodules (AMF, DirectX-Headers, FidelityFX-FSR) — never take those as they are.
+- Host-independent. Overlaps our `qt-vsr-hdr10plus` (D3D11 VSR from V+) and `ios-metalfx-upscale`.
+- **Port rating: MEDIUM for the MWSR shader path on Metal + Vulkan only** (shaders ~1k lines, `vt_metal.mm` +444, `plvk.cpp` +419 — both files are heavily
+  changed on our vibe by the Nonary pacer and the macOS Metal work, so it is a re-implementation around the shaders, not a cherry-pick);
+  LOW for the D3D12 renderer (a second Windows renderer beside Nonary's D3D11 one). Parked as `qt-mwsr-upscaler` (owner triage).
+
+## 12. bobbe3636/moonlight-qt_PenPressure — Windows pen input and multi-screen windows for Apollo (added 2026-12-03)
+
+- URL: https://github.com/bobbe3636/moonlight-qt_PenPressure · branch `master` @ `29a5a494` · 0★ · 54 ahead / 10 behind · pushed 2026-12-01.
+  Windows-only builds; common-c = upstream, patched at build time by `scripts/patch-common-c.py` (do not run it; read it).
+- Useful with Sunshine/Vibeshine: **`321ec79d` native Windows pen input** (subclasses the stream window, reads `WM_POINTER` pen data incl. coalesced history and
+  himetric positions, sends `LiSendPenEvent` with pressure, tilt/azimuth, barrel button, eraser, hover/hover-leave; hosts without pen support keep mouse
+  behaviour), follow-ups `027fa1c9` (side-button clicks synthesized by the tablet driver), `c6ed6b52`/`e67c9526`/`7c728baf` (stuck buttons, per-sample pressure,
+  no Windows pen/touch feedback over the stream); the Wacom raw-report / Wintab / Raw Input paths (`96308886`, `a41aaa6a`, `31e96c2f`, `92e28530`) are a
+  per-tablet rabbit hole — leave them. **`551811c6`** a gamepad that disappears is kept on the host for 5 s with nothing pressed, so a wireless pad's short
+  dropout (or the gone/back/gone sequence when it powers off) does not unplug and re-plug the host's virtual pad.
+- Not for us: companion windows for the host's extra screens (one stream per screen; Apollo virtual displays), host pointer drawn locally (Apollo control
+  messages 0x7C01–0x7C03), clipboard through Apollo's endpoints, Parsec-style stream menu, rebindable shortcuts, gamepad button remapping. `29a5a494`
+  reconnect after a drop = our qt-reconnect-deeplinks; its second half sends absolute mouse positions unreliable-sequenced with a reliable resend of the last
+  position (common-c patch) — idea only, changes input delivery for every host.
+- **Port rating: MEDIUM** for pen input (`qt-windows-pen-input`, Windows only; iOS has Pencil, Android has upstream stylus), **small** for the dropout grace
+  (`qt-gamepad-dropout-grace`).
+
 ## Appendix: also seen (not cloned)
 
 - **kmobs/moonlight-qt** (branch `nonary`): a mirror of Nonary's fork. Skip.
@@ -288,21 +319,23 @@ How each fork's common-c `Limelight.h` compares:
 8. **andygrundman — Metal pacer, CoreAudio and EDR** only if macOS is a target. Choose either it or Nonary's Metal PyroWave, not both.
 9. For ideas only: StreamLight (mid-stream settings, Vibeshine Remote Input/Monitor UI), LuzLunar (per-app profiles, Apollo clipboard client), Pyrolight (CLI/IPC settings).
 
-## Last-reviewed shas (catch-up triage 2026-11-30)
+## Last-reviewed shas (catch-up triage 2026-12-03)
 
-Next triage starts from these. Previous pass: 2026-11-29.
+Next triage starts from these. Previous pass: 2026-11-30.
 
 | Fork | Branch | Last-reviewed | New since previous pass |
 |---|---|---|---|
-| Nonary | master | `e77ff437` | 2026-11-30: 9 commits after `b31d66d6`. `92b3ef10` (ULL keeps custom FPS) is already row `qt-ull-vrr-followup`; **`56e7c2eb`** restores the qualified external-display macOS Metal low-latency presentation on top of it → `qt-ull-vrr-macos-metal` (take together with 92b3ef10). From the mixed `8e6638d7` only the **RTSP 503 "host could not start the stream" message** is worth taking (Vibeshine answers 503 to a canceled/expired startup; the port test is misleading there) → `rtsp-503-message` (Port, all clients); its unlock-bitrate removal is covered by our bitrate-uncapped, the BandwidthTracker average fix is dead code upstream (DISPLAY_BITRATE off), Console-UI/Flatpak/AppImage/Gamescope-WSI bits not needed. `5922a2ac`, `acb017db`, `e4edba20` (SteamOS GR10 VRR recovery scripts), `f0ef6f6e`, `afae07c5`, `e77ff437`: CI/release/SteamOS — skip. Earlier: 2026-11-29 → qt-nonary-calib-latency, qt-nonary-ux. |
-| qiin2333 | master | `2e4d3c88` | 2026-11-30: `2e4d3c88` PyroWave runtime CI for V+'s own-protocol build — skip. |
-| FoggyBytes/StreamLight | main | `47290330` | badge updates only. |
-| andygrundman | andyg.macos-metal-frame-pacing-pyrowave2 | `0d5e3b54` | none (2026-11-30: taken 91fce2ea native Metal PyroWave (Port), b5f0735a CoreAudio spatial (opt-in), f0ab310a partial; EDR nothing to port; FrameQueue/pacer, rename, ImGui not taken) |
-| MoreOrLessSoftware | mlsoft-custom2 | `8da5ce28` | 2026-11-30: 22 commits after `21308de4` — the `mlsoft-stream-process` series landed on the default branch: separate `MoonlightStream.exe` stream process + GUI hand-off (Windows re-architecture), gamepad-navigable settings / "Navigate the UI with a gamepad" checkbox, session traces uploaded to MLX's own Sunshine fork (`/sessiontrace`, MlSessionTrace — not in Vibeshine), README. `59e064f7` (re-send text overlays to a new renderer) already holds on our vibe (Nonary overlay manager marks every overlay dirty). Nothing to port. Host controller LEDs = Sunshine 0x5504 player LEDs, collides with Vibeshine 0x5504 (Steam haptic); do not port. |
-| karsyboy/Pyrolight | master | `21bee419` | none |
+| Nonary | master | `0feb43f9` | 2026-12-03: 15 commits after `e77ff437`. **`f3d9d052`, `ded29a15`, `f2de0fc5`, `26e7a442`** one adaptive frame-pacing buffer for fixed-refresh and VRR displays (stock vsync sources `dxvsyncsource`/`waylandvsyncsource` removed, `framePacing` preference folded into the VRR smoothing one, FPS presets `fpsPreset`/Maximum, Allow Tearing renamed and renamed back to V-Sync, new `refreshslots.h` fixed-refresh placement, Wayland FIFO admission; app+tests/vrr 68 files +2613/−1708, and `26e7a442` already restores part of what `f3d9d052` changed) → `qt-nonary-unified-pacing`, **big, owner triage** (changes presentation on every fixed-refresh display, i.e. the stock path, and setting semantics). PyroWave (`00c58212`/`533deea3` upstream 1.0 codec, `0d3d22ea`/`5ffc1f4a`/`0feb43f9` empty-detail-band fast path, `7525c66e` Deck bench, `8a33aefd` transport overhead in the automatic bitrate) is left to the pyrowave triage source. Skip: `6a6a3c63` BenQ GR10 dock recovery inside the client (SteamOS dock, not ported here), `409a0d7b` Flatpak Gamescope layer order, `296a8e14` keep launch warnings until connected (ours shows the warning card for 3.5 s before connecting by design). Earlier: qt-ull-vrr-followup, rtsp-503-launch-error, qt-nonary-calib-latency, qt-nonary-ux. |
+| qiin2333 | master | `e59630a8` | 2026-12-03: 11 commits after `2e4d3c88`. Take: **`e59630a8`** "Pointer region lock" setting (Automatic / Off / Always for absolute mouse modes; upstream only has the Ctrl+Alt+Shift+L toggle and the automatic fullscreen rule) → `qt-pointer-region-lock-setting`. Not taken: `368a5517` close-to-tray with a close dialog (1.4k lines, adds CI package steps; low value here), `fc4e27bf` borderless stream over the notch in its own macOS Space (AppKit window re-parenting around the SDL window; risky next to our Metal/DisplayLink work), `8fcbb98a` clean-aperture for padded AV1 buffers in `vt_avsamplelayer.mm` (fallback renderer only; our macOS path is vt_metal), `e1bb794b` pointer mapping for their stretch-video option. Skip: `b47d3484` physical-screen mode (`FoundationPhysicalScreenModes`), `647b7777` RFC 8888 feedback (Foundation Sunshine), `20ca10c3` upstream cherry-picks, CI. |
+| FoggyBytes/StreamLight | main | `641c785e` | badge updates only. |
+| andygrundman | andyg.macos-metal-frame-pacing-pyrowave2 | `0d5e3b54` | none |
+| MoreOrLessSoftware | mlsoft-custom2 | `4b4c2c6b` | 2026-12-03: 14 commits after `8da5ce28`. `04737a5c` host-side gamepads drive the overlay menu and `e25e62ce` video send rate (`x-ml-video.sendRateMbps`) need MLX's own Sunshine fork — skip. `983b911b` unlock-bitrate removal = our bitrate-uncapped. PyroWave bits (`d2ba189a` Late frames setting Off/Balanced/Smoother, `6f8205f9` partial-frame counts split by cause in the stats, `35ea14b6` default bitrate that grows with pixels × fps, `7b8ea3b1`) are left to the pyrowave triage source. `4b4c2c6b` (Quit Session as the menu's main button with quit-after), settings regrouping and stats docs: MLX UI, nothing to port. Host controller LEDs = Sunshine 0x5504, collides with Vibeshine 0x5504 (Steam haptic); do not port. |
+| karsyboy/Pyrolight | master | `09cbdd13` | 2026-12-03: upstream merge (to 990229fb) + `021e3881` wired link speed sent as `x-ss-pyrowave.linkMbps` for Pyroshine's link pacing (different host contract; ours sends `pyrowaveLinkMbps` the Vibeshine way). Nothing to port. |
 | MrOz59/Hestia | master | `9d50e3b9` | none |
 | Koloses/aurora-qt | master | `2c574a9e` | none (stale) |
 | vibesoftwarecoder/MoonlightVibe | master | `ae296b0b` | none |
 | anyosag/LuzLunar | master | `10bd8078` | none |
+| linckosz | master | `65c310c4` | added 2026-12-03 (see section 11). `qt-mwsr-upscaler` (big, owner triage). |
+| bobbe3636 | master | `29a5a494` | added 2026-12-03 (see section 12). `qt-windows-pen-input`, `qt-gamepad-dropout-grace`. |
 
-GitHub re-scan 2026-11-30 (forks of moonlight-stream/moonlight-qt pushed after 2026-11-27; `gh search repos` pyrowave/vibeshine updated after 2026-11-27): nothing newly important — every recently pushed fork checked (`eskeartjom/moonlight-pyrowave`, `puigjoaco`, `WriesArtz/MoonAero`, `marcosmmb`, `etcherfx`, `arf-io`, `botiwiz`, `chentaoart`, `Dusk-islumi`, `FishOrBear`) is 0 commits ahead of upstream. Outside the network: `RamazanKara/nightjar` (Rust desktop/Android client for its own Rubylight host, own ecosystem), `USBridge-Technologies/USBridge-Remote` (KVM/remote-desktop product), `FoggyBytes/StreamTweak` (StreamLight's host bridge) — none added. Earlier scan (2026-11-29): `A-Rushton` (mic AEC3 — only if mic passthrough is revived), `n3ptune-cpu`, `Simiely`, `HM-321`, `Akiwane`, `mspeedo`, `samirmartins/vibelight-tizen`, `JKGiova/moonlight-tvos-pyrowave`, `with-developer/emberwave`.
+GitHub re-scan 2026-12-03 (forks of moonlight-stream/moonlight-qt pushed after 2026-11-30; `gh` repository search for pyrowave / vibeshine / "moonlight sunshine client" pushed after 2026-11-30). Added to repos.tsv: `linckosz/moonlight-qt`, `bobbe3636/moonlight-qt_PenPressure`. Seen, not added: `danalec/moonlight-qt` (4 ahead: clipboard sync through `/actions/clipboard`, an Apollo endpoint Vibeshine does not have), `leopck` (4 ahead: Windows clipboard + combined displays for its own host), `Goeroesmonk/moonlight-tailscale` (19 ahead: embedded Tailscale/WireGuard bridge in Go), `joehyunwoo/remotepcr-player` (28 ahead, rebrand), `A-Rushton` (24 ahead: mic AEC3 — only if mic passthrough is revived), `Simiely` (83 ahead: own overlay), `playertwo1`, `sleepgoose`/`bitness` (CI), mirrors of V+ (`Garyu-tt`, `sirius128`) and of Nonary (`LeeroyDing`); 0 ahead: `ignot0x`, `marekbujko`, `ToddAWalter`, `Chroma01`, `Alex-Baldwin`, `blowingwind05/moonlight-aurora`. Outside the network: `leonidas10009/Artemis-pc` (for its own "Apollo 2026" host), `Apkeniqo/Moonlight-WinUI`, `opsbsligm/moonlight-macos-enhanced`, `Lunamana00/moonlight-companion` (wrapper), `karsyboy/pyrowave-packages`, `system-vr/PyrolinkVR` (VR, own protocol), `SunshineStream/Sunshine-client` (LizardByte's own client, separate codebase), `USBridge-Technologies/USBridge-Remote`, `RamazanKara/nightjar`. Earlier scans (2026-11-29/30): `eskeartjom/moonlight-pyrowave`, `puigjoaco`, `WriesArtz/MoonAero`, `marcosmmb`, `etcherfx`, `arf-io`, `botiwiz`, `chentaoart`, `Dusk-islumi`, `FishOrBear`, `n3ptune-cpu`, `HM-321`, `Akiwane`, `mspeedo`, `samirmartins/vibelight-tizen`, `with-developer/emberwave`, `FoggyBytes/StreamTweak`.

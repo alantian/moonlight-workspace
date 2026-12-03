@@ -187,13 +187,19 @@ dropped or rewritten upstream in Nonary. All other regression checks and all 7 c
 > **Update (882dea7):** the 3 obsolete `input_motion` checks were replaced by wrap-around checks
 > (mod 4 for GFE, mod 16 for Sunshine-family hosts); `run-regressions.sh` is now fully green.
 
-## Last-reviewed shas (catch-up triage 2026-11-30)
+## Last-reviewed shas (catch-up triage 2026-12-03)
 
-All tracked common-c forks are unchanged since the 2026-11-29 pass (origin branch tip = recorded head, re-checked 2026-11-30):
-Nonary master `f0de13cb` (2026-11-29: take `f0de13c` fresher capture-clock bound → `cc-capture-clock-bound`); ClassicOldSong master `c999436`; jlobue10 pyrowave `45bc817`; karsyboy master `3264a53`;
-qiin2333 mic `45c997f`; MoonCastDev mooncast-android `f71557e`; andygrundman andyg.xbox-oct-2026 `8d665ce`.
-(Several local clones have a different checked-out HEAD, e.g. upstream commits; compare against `origin/<branch>`.)
-The "new commits" lines for MoonCastDev/qiin2333 in the 2026-11-29 sync report were upstream commits seen through a moved local HEAD, not fork work.
+Tips reviewed in this pass (compare against `origin/<branch>`; several local clones have a different checked-out HEAD). Previous pass: 2026-11-30.
+
+| Fork | Branch | Last-reviewed | New since previous pass |
+|---|---|---|---|
+| Nonary | master | `f0de13cb` | none (2026-11-29: `f0de13c` fresher capture-clock bound → cc-capture-clock-bound, done) |
+| ClassicOldSong | master | `c9994368` | none |
+| jlobue10 | pyrowave | `13be643b` | 2026-12-03: 48 commits after `45bc817`: a merge of upstream through 94c65fd (we have those through our own upstream merges), Nonary's capture-timing series and per-launch PyroWave offer (have), `d69948d` test for the per-launch fallback, and **`bad7f99`** "Keep ENet from discarding unreliable input packets": ENet's packet throttle drops a share of *unreliable* packets at the sender whenever a round trip is slower than its recent best (`enet/protocol.c`, `packetThrottleCounter > packetThrottle`), and the control stream's 100 ms reliable ping feeds it, so on Wi-Fi/VPN the client discards some of its own touch, pen, controller-touchpad and motion packets; fix sets `packetThrottleDeceleration = 0` and `packetThrottle = packetThrottleLimit` on the control peer after connect (client side only) + `tests/test_enet_throttle.c` → `cc-enet-input-throttle`. The bug is upstream's (upstream-fix candidate). |
+| karsyboy | master | `4e9786e2` | 2026-12-03: upstream merge + `4e9786e` `x-ss-pyrowave.linkMbps` SDP echo when the host offers it (Pyroshine contract; Vibeshine takes `pyrowaveLinkMbps` at launch). Nothing to port. |
+| qiin2333 | mic | `b5346bca` | 2026-12-03: `0bebe7a` RFC 8888 per-packet video feedback on the control channel (`RtpCcfb.h`, Foundation Sunshine only), `b5346bc` dedicated PyroWave bitrate after negotiation (own PyroWave contract; ours is pyrowave-stock-fallback-bitrate), `a806c62` enet bump (upstream). Nothing to port. |
+| MoonCastDev | mooncast-android | `f71557ec` | none |
+| andygrundman | andyg.xbox-oct-2026 | `8d665ce9` | none |
 
 Note for client ports: upstream **Sunshine** sends control packet **0x5504 = set player indicator LEDs**
 (`ref-repos/servers/sunshine/src/stream.cpp:72`); MoreOrLessSoftware's common-c/Android (`423694dd`) consume it.

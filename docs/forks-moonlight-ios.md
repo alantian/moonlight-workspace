@@ -235,7 +235,7 @@ Nothing was cloned for this survey (read-only `gh api`); only `ref-repos/forks/a
 8. **andygrundman Metal renderer + pacing + 4:4:4**, then spatial audio / float32 Opus.
 9. **Auto-reconnect / in-stream quality change** (kiyor `f6bf0330`, `c0b845be`); stream menu from Penumbra `d767f3d5`.
 
-## Last-reviewed shas (survey 2026-11-29, re-checked 2026-11-30)
+## Last-reviewed shas (survey 2026-11-29, catch-up triage 2026-12-03)
 
 Next triage starts from these.
 
@@ -247,7 +247,7 @@ Next triage starts from these.
 | Neguete10/twilight-ios | master | `9c5045be` |
 | zpaulsgrove | master / perf/hot-path-simplify | `39575539` / `ad753b02` |
 | andygrundman | andyg.ios-frame-pacing-metal / andyg.ios-metal-squash / andyg.ios-spatial-audio / andyg.ipad-external-display | `57d40a5b` / `b2092541` / `982925f5` / `23450d16` |
-| benjweaver | modern-ui | `ad87a621` |
+| benjweaver | modern-ui | `929043ba` |
 | The-Fried-Fish/VoidLink | Integration | `abc4fc2a` |
 | kiyor | master | `01c34614` |
 | cole-titze | master | `1c2aac06` |
@@ -256,8 +256,11 @@ Next triage starts from these.
 | craigmdennis/moonlight-tvos | master | `e25b30d1` |
 | ottogiron | otto | `14280664` |
 | jonahnm | master | `90143f91` |
-| DELOS-STREAM/DELOS-apple | main | `136967f5` |
+| DELOS-STREAM/DELOS-apple | main | `956db8f4` |
+| lajoerkk/moonlight-120hz | tvos-120hz-public | `206d97cb` |
 | upstream open PRs | — | newest seen #739 (2026-11-19) |
 
 - 2026-11-30 triage: all tracked iOS forks unchanged except DELOS-STREAM/DELOS-apple (47 commits, Swift rewrite: mirrors Delos Android — rumble intensity/Haptic feel `66c97a56` (already done as ios-rumble-intensity), Joy-Con pair rumble `9a7799ff`, audio-engine stall rebuild + media-services-reset recovery `a9b4a13d` (AVAudioEngine-specific, not our AudioQueue path), PS Remote Play, per-app settings, UI regroup). Nothing to port; the Joy-Con idea is tracked for Android (`and-joycon-combined-rumble`). The-Fried-Fish/VoidLink is gone (404).
 - 2026-11-30: JKGiova/moonlight-tvos-pyrowave read at main `8167259`; ported files as of `beb3820` (Apple5 portable decoder, MIT) into ios vibe c7e335a. Upstreamable note for JKGiova: their 10-bit pack `round(v*1023)<<6` is off by one LSB for codes ≥ ~512 when the host sends P010-style (code<<6) values; we write the decoder's R16 values unchanged.
+- 2026-12-03 triage: unchanged except three. **benjweaver** `ad87a621`→`929043ba` (8 commits): on-screen game controls overhaul (`6aab7ae`, +2.2k lines), controls decoupled from the touch mode, host-key bars (Windows/Linux keys per `<HostPlatform>`), customizer sheet — their modern-ui redesign, skip (the touch/Pencil series we ported is unchanged). **DELOS-STREAM/DELOS-apple** `136967f5`→`956db8f4` (14 commits): per-choice help texts, aspect-ratio filter, Siri Remote hints, tutorial, PlayStation Remote Play, Mac language choice — own shell, nothing to port. New, added to repos.tsv: **lajoerkk/moonlight-120hz** (tvOS, 5 commits on upstream, 2★): `1f45b877` switches the Apple TV's HDMI output to a 1080p/1440p **120 Hz** mode for the stream (SDR or HDR10) through the private `CADisplay` class (`displays` → `TVOut` → `availableModes` → `setCurrentMode:`, restored on exit), lifts the `maximumFramesPerSecond` clamp only when such a mode exists, adds a presentation counter and a minimal tvOS SceneDelegate (we have ios-uiscene) → `ios-tvos-120hz` (opt-in; private API, so sideload builds only). Other tracked tips re-checked through the GitHub API on 2026-12-03 (zpaulsgrove, cole-titze, codms-ai, chkkv, craigmdennis, ottogiron, jonahnm, andygrundman side branches): unchanged.
+- GitHub re-scan 2026-12-03 (forks of moonlight-stream/moonlight-ios pushed after 2026-11-30): `aeone` (8 ahead = upstream PR #730 merged into its master; see the PR table), `jmmorgado/starlight-ios` (146 ahead, for the Rubylight host), `daniel-zn/artemis-ios` (88 ahead, Apollo client on the App Store), `JmJ0809/moonlight-mytune` (Korean IME keys), `simulaxx/moonlight-ios-fh` (Foghub rental), `NicolasGuilloux/moonshine-iOS` (controller-first library UI); `sffinx`, `Starttoaster`, `TimTh3Enchant3r`, `IsThisMeta1`: nothing ahead or not comparable. None added besides lajoerkk.
