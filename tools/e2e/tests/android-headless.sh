@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# groups: android
+# client: android
 # desc: real moonlight-android debug APK in a headless x86_64 emulator (KVM): add PC by address, pair (PIN via host web API), moonlight:// deep link -> Desktop 720p60 H.264 ~12 s, Back -> clean disconnect; asserted from logcat (Debug logging heartbeat). SKIP without KVM/emulator/system image/APK
 #
 # The APK under test is $E2E_ANDROID_APK (default: the nonRoot debug APK that

@@ -14,8 +14,11 @@ tools/e2e/run.sh --commonc worktrees/cc-foo/moonlight-common-c   # test a common
 tools/e2e/run.sh --slow                  # include tests tagged slow
 tools/e2e/run.sh --list                  # tests, their hosts/tags/description
 tools/e2e/run.sh --keep                  # leave containers + network up for poking (prints label)
+tools/e2e/run.sh -j1                     # one test at a time on one shared host per kind (the old way)
+tools/e2e/run.sh --skip-proven --client qt   # what a Qt merge gate runs (see "Speed" below)
 ```
-The script prints `PASS|FAIL|SKIP  <host>  <test>  (<s>)` and exits non-zero if any test fails.
+The script prints `PASS|FAIL|SKIP  <host>  <test>  (<s>)` (sorted by host, then test, at the end)
+and exits non-zero if any test fails.
 Artifacts go to `build/e2e/runs/<run-id>/`: host logs, the JSON for each stream, the stderr of
 e2e-stream, and the common-c build log. Requirements: podman (or docker via `CONTAINER_ENGINE`),
 curl and network access on the first run. It has been tested on Linux (x86_64). On macOS, podman

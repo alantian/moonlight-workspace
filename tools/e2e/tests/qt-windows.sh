@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: winvm
+# shared-host: no
+# groups: winvm
+# client: qt
 # timeout: 1500
 # desc: real moonlight-qt Windows x64 build (tools/build-qt-winvm.sh output) on the Windows VM against a host with published ports: `pair` with a PIN, `list`, `stream <host> Desktop` 720p60 software decode, window close -> clean quit, `quit`; asserted from Qt's --debug log. SKIP without WINVM_SSH, VM or build
 #

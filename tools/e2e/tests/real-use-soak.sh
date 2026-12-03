@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# groups: timing
 # desc: 2 min soak with the animated test picture: no second without video or audio, full frame count, no termination, host and client memory do not grow
 e2e_test() {
     local f="$E2E_ART/soak.json" secs="${E2E_SOAK_SECONDS:-120}" pid rc=0 h1 h2 c1 c2 n

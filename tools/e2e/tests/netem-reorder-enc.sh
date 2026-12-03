@@ -1,11 +1,14 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# groups: timing
+# shared-host: no
 # desc: netem-reorder with video encryption (ENCFLG_ALL, what moonlight-qt uses): common-c must still notice the out-of-order packets, which it drops before decryption unless they belong to a skipped frame (commonc-reorder-followup)
 e2e_test() {
     # shellcheck disable=SC1091  # lib/netem.sh, checked on its own
     . "$E2E_DIR/lib/netem.sh"
     # The hosts only offer video encryption to LAN clients with lan_encryption_mode >= 1
+    # shellcheck disable=SC2034  # read by lib/netem.sh
     NETEM_HOST_ENV="EXTRA_CONF=lan_encryption_mode = 1"
     netem_stream_test "delay 20ms 10ms distribution normal rate 1gbit reorder 25% gap 5" "delay 10ms 5ms rate 1gbit" 15 --encryption all
     netem_summary reorder-enc

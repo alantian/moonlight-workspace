@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# groups: timing
+# shared-host: no
 # desc: long network outage mid-stream: the client reports termination, the host times the session out, the app stays running; after the network returns /resume brings frames back
 e2e_test() {
     local h b="$E2E_ART/outage.json" c="$E2E_ART/resumed.json" pid rc game

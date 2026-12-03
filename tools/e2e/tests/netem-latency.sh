@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: slow
+# groups: timing
+# shared-host: no
 # desc: netem 50±10 ms each way, in order (RTT ~110 ms), 10 s 720p60: common-c sees the RTT, 60 fps and frame pacing hold, no loss recovery needed, no termination
 e2e_test() {
     # shellcheck disable=SC1091  # lib/netem.sh, checked on its own

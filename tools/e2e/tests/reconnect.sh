@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# groups: timing
+# shared-host: no
 # desc: 4 s network outage mid-stream (network disconnect/connect of the host container): frames stop, then flow again in the same session, no termination
 e2e_test() {
     local h a="$E2E_ART/blip.json" pid rc t_d t_c f0 f1 f2 f3

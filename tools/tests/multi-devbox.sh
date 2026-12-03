@@ -33,6 +33,7 @@ printf '/build/\n/mine/\n/ref-repos/\n/worktrees/\n' > "$T/seed/.gitignore"
   for i in a b c d e g h; do echo "| item-$i | Qt | test | todo | | note $i |"; done
   echo '| item-m | CC+Qt | test | todo | | multi-repo |'
   for i in r s t; do echo "| item-$i | CC | test | review | | resume $i |"; done
+  for i in b1 b2 b3 x1 x2 x3 c1 c2 c3 p1 p2 k1 k2 q1; do echo "| item-$i | CC | test | review | | batch $i |"; done
   echo '| item-f | Qt | test | done | feat/item-f | finished |'
 } > "$T/seed/docs/backlog.md"
 echo base > "$T/seed/docs/shared.md"
@@ -239,6 +240,104 @@ inA env MERGE_BUILD_CMD='echo "RESULT : OK"' tools/merge-feature.sh common-c fea
 eq "foreign local commit: refused" "$rc" 1
 chk "foreign local commit: fix hint" grep -q 'reset --hard origin/vibe' "$T/mf"
 git -C "$ACC" reset -q --hard origin/vibe
+
+# --- merge-feature.sh --batch: one gate for several branches, fallback, conflicts, retry, resume --
+export GATES="$T/gates"
+# shellcheck disable=SC2016  # expanded by bash -c in merge-feature.sh
+OKB='echo x >> "$GATES"; echo "RESULT : OK"'
+fp_merges() { git -C "$T/cc.git" log --first-parent --format='%s' "$1..vibe"; }
+git -C "$ACC" checkout -q vibe; git -C "$ACC" reset -q --hard origin/vibe
+for b in b1 b2 b3; do push_feat cc "feat/item-$b" now; done
+v0="$(rsha cc vibe)"; : > "$GATES"
+inA env MERGE_BUILD_CMD="$OKB" tools/merge-feature.sh common-c --batch feat/item-b1:item-b1 feat/item-b2:item-b2 feat/item-b3:item-b3 > "$T/mf" 2>&1; rc=$?
+eq "batch: exit 0" "$rc" 0
+eq "batch: gates ran once" "$(wc -l < "$GATES" | tr -d ' ')" 1
+eq "batch: one merge commit per branch, in order" "$(fp_merges "$v0" | tr '\n' ' ')" "Merge feat/item-b3 Merge feat/item-b2 Merge feat/item-b1 "
+for b in b1 b2 b3; do eq "batch: backlog item-$b done" "$(remote_field "item-$b" 5)" "done"; done
+eq "batch: local vibe = origin/vibe" "$(git -C "$ACC" rev-parse vibe)" "$(rsha cc vibe)"
+v1="$(rsha cc vibe)"; : > "$GATES"
+inA env MERGE_BUILD_CMD="$OKB" tools/merge-feature.sh common-c --batch feat/item-b1:item-b1 feat/item-b2:item-b2 > "$T/mf" 2>&1; rc=$?
+eq "batch: re-run after success exits 0" "$rc" 0
+chk "batch: re-run says already merged" grep -q 'already merged: origin/feat/item-b2' "$T/mf"
+eq "batch: re-run ran no gate" "$(wc -l < "$GATES" | tr -d ' ')" 0
+eq "batch: re-run pushed nothing" "$(rsha cc vibe)" "$v1"
+# fallback: the batch fails because of x2 only -> one by one: x1 and x3 land, x2 does not
+for b in x1 x2 x3; do push_feat cc "feat/item-$b" now; done
+: > "$GATES"
+# shellcheck disable=SC2016
+FAILX2='echo x >> "$GATES"; if [ -e "$1/feat-item-x2.txt" ]; then echo "RESULT : FAILED"; exit 1; fi; echo "RESULT : OK"'
+inA env MERGE_BUILD_CMD="$FAILX2" tools/merge-feature.sh common-c --batch feat/item-x1:item-x1 feat/item-x2:item-x2 feat/item-x3:item-x3 > "$T/mf" 2>&1; rc=$?
+eq "batch fallback: exit 1 (one branch failed)" "$rc" 1
+chk "batch fallback: announced" grep -q 'falling back to one branch at a time' "$T/mf"
+eq "batch fallback: gates ran 1 + 3 times" "$(wc -l < "$GATES" | tr -d ' ')" 4
+eq "batch fallback: x1 and x3 landed, each its own merge" "$(fp_merges "$v1" | tr '\n' ' ')" "Merge feat/item-x3 Merge feat/item-x1 "
+chk "batch fallback: x2 not on origin/vibe" not git -C "$T/cc.git" merge-base --is-ancestor "$(rsha cc feat/item-x2)" vibe
+eq "batch fallback: rows x1/x2/x3" "$(remote_field item-x1 5) $(remote_field item-x2 5) $(remote_field item-x3 5)" "done review done"
+chk "batch fallback: summary names the culprit" grep -q 'NOT LANDED: *feat/item-x2' "$T/mf"
+eq "batch fallback: local vibe clean = origin/vibe" "$(git -C "$ACC" rev-parse vibe)" "$(rsha cc vibe)"
+eq "batch fallback: no merge in progress" "$(git_inprogress "$ACC")" ""
+# conflict: c2 changes the same file as c1 -> c2 left out (aborted), c1 + c3 land with one gate
+cfeat() {  # BRANCH CONTENT: a commit writing CONTENT to the file "conflict"
+  git -C "$CS" fetch -q origin; git -C "$CS" checkout -q -B "$1" origin/vibe
+  echo "$2" > "$CS/conflict"; git -C "$CS" add conflict; git -C "$CS" commit -qm "$1"; git -C "$CS" push -q -f origin "HEAD:refs/heads/$1"
+}
+cfeat feat/item-c1 one; cfeat feat/item-c2 two; push_feat cc feat/item-c3 now
+v2="$(rsha cc vibe)"; : > "$GATES"
+inA env MERGE_BUILD_CMD="$OKB" tools/merge-feature.sh common-c --batch feat/item-c1:item-c1 feat/item-c2:item-c2 feat/item-c3:item-c3 > "$T/mf" 2>&1; rc=$?
+eq "batch conflict: exit 1" "$rc" 1
+chk "batch conflict: reported" grep -q 'feat/item-c2 conflicts with vibe or an earlier branch' "$T/mf"
+eq "batch conflict: no merge left in progress" "$(git_inprogress "$ACC")" ""
+eq "batch conflict: gates ran once" "$(wc -l < "$GATES" | tr -d ' ')" 1
+eq "batch conflict: c1 and c3 landed" "$(fp_merges "$v2" | tr '\n' ' ')" "Merge feat/item-c3 Merge feat/item-c1 "
+eq "batch conflict: rows c1/c2/c3" "$(remote_field item-c1 5) $(remote_field item-c2 5) $(remote_field item-c3 5)" "done review done"
+chk "batch conflict: hint to merge it alone" grep -q 'merge it alone: tools/merge-feature.sh common-c feat/item-c2 item-c2' "$T/mf"
+# rejected push: B pushes to vibe during A's batch gate -> merge origin/vibe, gate again, push
+for b in p1 p2; do push_feat cc "feat/item-$b" now; done
+rm -f "$RACE_FLAG"; git -C "$BCC" checkout -q vibe; git -C "$BCC" pull -q --ff-only origin vibe; : > "$GATES"
+# shellcheck disable=SC2016
+RACEB='echo x >> "$GATES"; if [ ! -e "$RACE_FLAG" ]; then touch "$RACE_FLAG"; echo p > "$BCC/bp"; git -C "$BCC" add bp; git -C "$BCC" commit -qm "B pushed during the batch"; git -C "$BCC" push -q origin vibe; fi; echo "RESULT : OK"'
+inA env MERGE_BUILD_CMD="$RACEB" tools/merge-feature.sh common-c --batch feat/item-p1:item-p1 feat/item-p2:item-p2 > "$T/mf" 2>&1; rc=$?
+eq "batch retry: exit 0" "$rc" 0
+chk "batch retry: origin/vibe moved detected" grep -q 'origin/vibe moved' "$T/mf"
+eq "batch retry: gates ran twice (no fallback)" "$(wc -l < "$GATES" | tr -d ' ')" 2
+chk "batch retry: B's commit kept" git -C "$T/cc.git" merge-base --is-ancestor "$(git -C "$BCC" rev-parse HEAD)" vibe
+for b in p1 p2; do chk "batch retry: item-$b merged" git -C "$T/cc.git" merge-base --is-ancestor "$(rsha cc "feat/item-$b")" vibe; done
+eq "batch retry: rows" "$(remote_field item-p1 5) $(remote_field item-p2 5)" "done done"
+# interrupted (SIGKILL during the batch gate) -> re-run resumes with the batch's merges, gate once
+for b in k1 k2; do push_feat cc "feat/item-$b" now; done
+v3="$(rsha cc vibe)"; rm -f "$KSTART" "$KPID"
+# shellcheck disable=SC2016
+inA env MERGE_BUILD_CMD='echo $PPID > "$KPID"; touch "$KSTART"; exec sleep 60' tools/merge-feature.sh common-c --batch feat/item-k1:item-k1 feat/item-k2:item-k2 > "$T/mf" 2>&1 &
+bg=$!
+for _ in $(seq 1 100); do [[ -e "$KSTART" ]] && break; sleep 0.1; done
+chk "batch kill: gate started" [ -e "$KSTART" ]
+pkill -KILL -P "$(cat "$KPID")" 2>/dev/null; kill -KILL "$(cat "$KPID")" 2>/dev/null
+wait "$bg" 2>/dev/null
+eq "batch kill: nothing pushed" "$(rsha cc vibe)" "$v3"
+: > "$GATES"
+inA env MERGE_BUILD_CMD="$OKB" tools/merge-feature.sh common-c --batch feat/item-k1:item-k1 feat/item-k2:item-k2 > "$T/mf" 2>&1; rc=$?
+eq "batch kill: re-run exits 0" "$rc" 0
+chk "batch kill: re-run resumed" grep -q 'resuming: local vibe already has merges of this batch' "$T/mf"
+eq "batch kill: gates ran once" "$(wc -l < "$GATES" | tr -d ' ')" 1
+eq "batch kill: exactly one merge per branch" "$(fp_merges "$v3" | tr '\n' ' ')" "Merge feat/item-k2 Merge feat/item-k1 "
+# a moved branch after an interrupted batch: refused with the fix hint (stale merge)
+push_feat cc feat/item-q1 now
+inA env MERGE_BUILD_CMD='echo "RESULT : FAILED"; exit 1' tools/merge-feature.sh common-c --batch feat/item-q1:item-q1 > "$T/mf" 2>&1; rc=$?
+eq "batch of one, failing gate: exit 1, local merge kept" "$rc $(git -C "$ACC" rev-parse vibe^2)" "1 $(rsha cc feat/item-q1)"
+echo more >> "$CS/feat-item-q1.txt"; git -C "$CS" commit -qam "q1 more"; git -C "$CS" push -q origin feat/item-q1
+inA env MERGE_BUILD_CMD="$OKB" tools/merge-feature.sh common-c --batch feat/item-q1:item-q1 > "$T/mf" 2>&1; rc=$?
+eq "batch: moved branch after a kept merge is refused" "$rc" 1
+chk "batch: refusal has the reset hint" grep -q 'reset --hard origin/vibe' "$T/mf"
+git -C "$ACC" reset -q --hard origin/vibe
+inA env MERGE_BUILD_CMD="$OKB" tools/merge-feature.sh common-c --batch feat/item-q1:item-q1 > "$T/mf" 2>&1; rc=$?
+eq "batch: after the reset it lands" "$rc $(remote_field item-q1 5)" "0 done"
+if inA tools/merge-feature.sh common-c --batch feat/nope > "$T/mf" 2>&1; then fail "batch: missing branch accepted"; else chk "batch: missing branch refused" grep -q 'no origin/feat/nope' "$T/mf"; fi
+# the e2e step of the gate: --skip-proven always, --client for client merges, E2E=0 still skips
+push_feat qt feat/e2e-args now
+# shellcheck disable=SC2016
+inA env E2E=1 E2EARGS="$T/e2eargs" MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD='echo "$*" > "$E2EARGS"' tools/merge-feature.sh qt --batch feat/e2e-args > "$T/mf" 2>&1; rc=$?
+eq "e2e step: qt batch merges" "$rc" 0
+chk "e2e step: --skip-proven --client qt" grep -q -- '--skip-proven --client qt' "$T/e2eargs"
 
 # --- merge-feature.sh qt Windows gate: judged on its own output + exit, not the Linux RESULT ----
 push_feat qt feat/win-w now; tip_w="$(rsha qt feat/win-w)"; vq="$(rsha qt vibe)"

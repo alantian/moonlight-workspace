@@ -15,7 +15,8 @@
 #                                        (E2E_HOST_PORT: the host's base port if not 47989)
 #   e2e_host_start KIND [NAME] [K=V...]  start an extra host container (env K=V passed to the
 #                                        entrypoint, e.g. EXTRA_CONF=..., RES=1920x1080), wait until
-#                                        serverinfo answers; prints NAME. Removed at end of run.
+#                                        serverinfo answers and its X screen is up (60 s); prints NAME.
+#                                        Removed at end of run.
 #                                        E2E_HOST_RUN_ARGS (word-split) adds container run options,
 #                                        e.g. published ports (tests/qt-windows.sh).
 #   e2e_host_stop NAME                   stop/remove an extra host (saves its log first)
@@ -45,6 +46,8 @@
 #   e2e_web_pin HOSTNAME PIN [NAME] [WEBPORT]  enter a client's pairing PIN in the host's web UI API, like
 #                                        a person would (retries until the host has the pending pairing);
 #                                        WEBPORT: the host's web UI port (default 47990 = base port + 1)
+#   e2e_lock NAME / e2e_unlock NAME      run-wide mutex (tests of one run may execute in parallel,
+#                                        run.sh -j): e.g. around building an image several tests need
 #   e2e_skip REASON                      mark test skipped (exit 77)
 #   e2e_done                             end of test: exit 1 if any e2e_expect failed, else 0
 
@@ -77,8 +80,10 @@ e2e_host_start() {
     # shellcheck disable=SC2086  # E2E_HOST_RUN_ARGS is a word list on purpose
     "$E2E_ENGINE" run -d --name "$name" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
         ${E2E_HOST_RUN_ARGS:-} -e HOST_BIN="$bin" ${envs[@]+"${envs[@]}"} "$img" >/dev/null || return 1
-    for _ in $(seq 1 60); do
-        if e2e_client "$name" serverinfo >/dev/null 2>&1; then
+    # ready = serverinfo answers and the X screen it captures is up (the entrypoint waits only 5 s
+    # for Xvfb; on a busy machine it can take longer, and a session started before it fails)
+    for _ in $(seq 1 120); do
+        if e2e_client "$name" serverinfo >/dev/null 2>&1 && e2e_host_exec "$name" xdpyinfo >/dev/null 2>&1; then
             echo "$name"; return 0
         fi
         sleep 0.5
@@ -214,6 +219,19 @@ e2e_web_pin() {
 }
 
 e2e_host_bitrate() { awk '/Streaming bitrate is/ {v=$NF} END {print v}' "$1"; }
+
+e2e_lock() {
+    local d="$E2E_RUN_DIR/locks/$1" n=0 pid
+    mkdir -p "$E2E_RUN_DIR/locks"
+    until mkdir "$d" 2>/dev/null; do
+        pid="$(cat "$d/pid" 2>/dev/null || true)"
+        if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then rm -rf "$d"; continue; fi
+        n=$((n + 1)); [ $n -lt 3000 ] || { echo "e2e_lock $1: held by pid ${pid:-?} for 600 s" >&2; return 1; }
+        sleep 0.2
+    done
+    echo "$$" >"$d/pid"
+}
+e2e_unlock() { rm -rf "$E2E_RUN_DIR/locks/$1"; }
 
 e2e_skip() { echo "      skip: $*" >&2; echo "$*" >"$E2E_ART/SKIPPED"; exit 77; }
 

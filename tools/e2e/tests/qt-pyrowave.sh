@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # hosts: vibeshine
 # tags: quick
+# groups: lavapipe
+# shared-host: no
+# client: qt
 # desc: real moonlight-qt decodes PyroWave: dedicated Vibeshine on lavapipe (test-only layer), Qt `stream --video-codec PyroWave` with its Vulkan (libplacebo) renderer on lavapipe (PLVK_ALLOW_SOFTWARE=1); heartbeats must decode + render. SKIP without a Qt build
 #
 # Host: like tests/pyrowave-stream.sh (VIBESHINE_E2E_ALLOW_CPU_VULKAN=1, host/e2e-lavapipe-layer.c).

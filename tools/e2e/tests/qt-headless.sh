@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# client: qt
 # desc: real moonlight-qt binary (tools/build-qt.sh output), headless: `pair` with a PIN, `list`, `stream <host> Desktop` ~12 s with software decode, SIGTERM -> clean quit, `quit`; asserted from Qt's --debug log. SKIP without a Qt build
 #
 # The Qt build under test is $E2E_QT_BUILD (default build/qt-moonlight-qt, what
@@ -56,11 +57,14 @@ qt_container_start() {
     "$E2E_ENGINE" image inspect "$base" >/dev/null 2>&1 || e2e_skip "image $base is missing (tools/build-qt.sh builds it)"
 
     img="localhost/e2e-qt:$( { cat "$E2E_DIR/qt.Containerfile"; "$E2E_ENGINE" image inspect -f '{{.Id}}' "$base"; } | cksum | cut -d' ' -f1)"
+    # (several Qt tests of a run may start at once: one builds, the others wait for it)
+    e2e_lock qt-image || { e2e_expect "image build lock" false; e2e_done; }
     if ! "$E2E_ENGINE" image inspect "$img" >/dev/null 2>&1; then
         e2e_log "building $img"
         "$E2E_ENGINE" build -q -t "$img" --build-arg "BASE=$base" -f "$E2E_DIR/qt.Containerfile" "$E2E_DIR/tests" \
-            >"$E2E_ART/build-qt-image.log" 2>&1 || { tail -20 "$E2E_ART/build-qt-image.log" >&2; e2e_expect "build $img" false; e2e_done; }
+            >"$E2E_ART/build-qt-image.log" 2>&1 || { tail -20 "$E2E_ART/build-qt-image.log" >&2; e2e_unlock qt-image; e2e_expect "build $img" false; e2e_done; }
     fi
+    e2e_unlock qt-image
     QT_CTR="e2e-$E2E_RUN_ID-qt-$E2E_HOST-$(basename "$E2E_ART")"
     "$E2E_ENGINE" run -d --name "$QT_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
         -v "$bin:/opt/moonlight:ro,z" "$img" \

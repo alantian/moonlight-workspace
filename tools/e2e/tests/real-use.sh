@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # hosts: sunshine vibeshine
 # tags: quick
+# groups: timing
+# shared-host: no
 # desc: real use: an app from apps.json (animated X program) is launched and seen in the picture, survives the client quitting, is resumed at another resolution/fps, is ended by /cancel; then Desktop sessions with the Vibeshine launch parameters (virtualDisplay, clientName, scaleFactor)
 e2e_test() {
     local h s1="$E2E_ART/launch.json" s2="$E2E_ART/resume.json" s3="$E2E_ART/desktop.json" rc pid1 pid2 appid game k t0 dt nsess
