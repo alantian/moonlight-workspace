@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # hosts: vibeshine
 # tags: quick
-# groups: lavapipe timing
+# groups: solo lavapipe
 # shared-host: no
 # desc: Vibeshine PyroWave positive path on Mesa lavapipe (CPU Vulkan, test-only layer): PyroWave negotiated, record-framed frames reassembled by common-c, clean stop
 e2e_test() {

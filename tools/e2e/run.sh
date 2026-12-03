@@ -290,8 +290,10 @@ else
     # header) gets its own freshly started + paired host instead, so no two tests ever share a host
     # session. "# groups:" limit what overlaps: tests sharing a group never run at the same time
     # (single resources: the run's Android emulator, the Windows VM; lavapipe = CPU-heavy software
-    # Vulkan), except group "timing" (frame-rate / gap / outage thresholds), E2E_TIMING_JOBS at once. Each test's output goes to its artifact dir and
-    # is printed as one block when it ends. Longest tests (last recorded durations) start first.
+    # Vulkan), except group "timing" (frame-rate / gap / outage thresholds): E2E_TIMING_JOBS at once,
+    # and group "solo": runs alone (first, before the fan-out; for zero-loss checks).
+    # Each test's output goes to its artifact dir (test.log) and is printed as one block when it
+    # ends. Longest tests (durations of earlier runs) start first.
     DUR="$WS_ROOT/build/e2e/durations.tsv"
     job_main() {  # KIND NAME (background)
         local kind="$1" name="$2" art hname="" log
@@ -308,14 +310,21 @@ else
             [ $KEEP -eq 1 ] || "$E2E_ENGINE" rm -f -t 3 "$hname" >/dev/null 2>&1 || true
         fi
     }
-    est() { awk -v k="$1" -v n="$2" '$1 == k && $2 == n { v = $3 } END { print (v == "" ? 60 : v) }' "$DUR" 2>/dev/null || echo 60; }
+    groups_of() { hdr "$(tfile "$1")" groups; }
+    is_solo() { case " $(groups_of "$1") " in *" solo "*) return 0 ;; esac; return 1; }
+    # solo tests first (they run alone, before the fan-out), then the longest first
+    est() {
+        if is_solo "$2"; then echo 999999; return; fi
+        awk -v k="$1" -v n="$2" '$1 == k && $2 == n { v = $3 } END { print (v == "" ? 60 : v) }' "$DUR" 2>/dev/null || echo 60
+    }
     PENDING=""
     for j in $(for x in $JOBLIST; do echo "$(est "${x%%:*}" "${x#*:}") $x"; done | sort -k1,1nr -k2 | cut -d' ' -f2); do PENDING="$PENDING $j"; done
     RUN_PIDS=""; NRUN=0; BUSY=" "
-    groups_of() { hdr "$(tfile "$1")" groups; }
     cap_of() { if [ "$1" = timing ]; then echo "$TIMING_JOBS"; else echo 1; fi; }
-    groups_free() {  # every group of test $1 has a free slot
+    groups_free() {  # test $1 may start now: a solo test only on an idle run, nothing beside a solo
         local g n
+        if is_solo "$1"; then [ "$NRUN" -eq 0 ]; return; fi
+        case "$BUSY" in *" solo "*) return 1 ;; esac
         for g in $(groups_of "$1"); do
             n="$(printf '%s\n' $BUSY | grep -cx "$g" || true)"
             [ "$n" -lt "$(cap_of "$g")" ] || return 1
