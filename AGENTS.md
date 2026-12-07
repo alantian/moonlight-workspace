@@ -158,6 +158,11 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   (e.g. a concurrency/race review, protocol or codec debugging, code that can't be compiled locally), and
   then state the reason where it is spawned (a code comment or `log()` line in workflows, a sentence in
   the report otherwise). An agent found on Fable without such a reason: stop it and relaunch on Opus.
+  **Simple mechanical subtasks use a cheaper model than Opus**: Sonnet (`model: "sonnet"`) for scripted,
+  low-judgement steps (running claim/commit tools and capturing their output, editing a table row,
+  bookkeeping summaries, file lookups), Haiku (`model: "haiku"`) for trivial ones (a single tool run and
+  its result). Keep Opus for anything needing judgement: triage, implementation, review, conflict
+  resolution, merges.
 - When you find a problem that's within scope, just fix it (and report what was fixed) rather than
   proposing the fix first. Ask only for real decisions (cost, publishing, upstream PRs, accounts).
 - Preserve original fork commits; adaptations as separate commits (porting policy above).

@@ -11,6 +11,9 @@ export const meta = {
 }
 
 // See docs/WORKFLOW.md for the human-readable version of this loop.
+// Models (AGENTS.md "Subagent model"): Opus for judgement work (sync/merge-upstream, triage, implement,
+// review, merge); cheaper models for mechanical steps — Sonnet for backlog-update, claim and the final
+// STATUS bookkeeping, Haiku for the plain workspace commit. Fable only with a stated reason.
 const A = args || {}
 // Host-independent: agents run with cwd = the workspace root. args.root pins an explicit path.
 const ROOT = A.root ? `the workspace root ${A.root}` : 'the workspace root (the current working directory, which contains AGENTS.md)'
@@ -72,7 +75,7 @@ items = items.filter(i => /^[a-z0-9][a-z0-9-]{1,48}$/.test(i.id))
 items.sort((a, b) => a.priority - b.priority)
 
 await agent(`${RULES}\nMerge these triaged items into docs/backlog.md (dedupe against existing entries, keep its format, status=todo for new with the repos column written as CC/Qt/And/iOS/PW (moonlight-pyrowave) joined by "+" — tools/claim.sh derives the repos to claim from it; leave existing rows' status alone; for items with size "big" write "needs owner triage (big)" at the start of the notes column), then share it with tools/ws-commit.sh "backlog: triage <date>" docs/backlog.md docs/vibeshine-client-features.md docs/forks-*.md repos.tsv. Items: ${JSON.stringify(items)}. Return "ok".`,
-  { model: 'opus', label: 'backlog-update', phase: 'Triage' })
+  { model: 'sonnet', label: 'backlog-update', phase: 'Triage' })
 
 const big = items.filter(i => i.size === 'big')
 if (big.length) log(`owner triage needed (not implemented): ${big.map(i => i.id).join(', ')}`)
@@ -82,7 +85,7 @@ if (IMPLEMENT && chosen.length) {
   // Claim before working (feat/<id> created on origin = the claim); skip items already claimed.
   phase('Implement')
   const claims = await agent(`${RULES}\nFor each backlog id below, in this order, run tools/claim.sh <id> from the workspace root (one at a time). It creates feat/<id> from origin/vibe on origin of every repo the backlog row names (create-only push: exit 1 = already claimed, or a stale claim), sets the row to "in-progress" with that branch and pushes docs/backlog.md itself. Do NOT use --force-takeover. On success it prints a line CLAIM_TOKEN=<hex> on stdout: capture it exactly — it is the only proof this run owns the claim (no machine identity). If a claim command was interrupted or its output lost, re-running tools/claim.sh <id> --token <tok> with a token you already have is a safe no-op; without a token, an id whose feat/<id> you just created but got no token for must be released (tools/claim.sh <id> release) and claimed again. Record every id whose command exited 0 as claimed together with its token, and every refused id with the refusal line as reason. Ids: ${JSON.stringify(chosen.map(i => i.id))}`,
-    { model: 'opus', label: 'claim', phase: 'Implement', schema: { type: 'object', properties: {
+    { model: 'sonnet', label: 'claim', phase: 'Implement', schema: { type: 'object', properties: {
       claimed: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, token: { type: 'string', description: 'the CLAIM_TOKEN=<hex> value printed by tools/claim.sh' } }, required: ['id', 'token'] } },
       skipped: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, reason: { type: 'string' } }, required: ['id', 'reason'] } } },
       required: ['claimed', 'skipped'] } })
@@ -91,7 +94,7 @@ if (IMPLEMENT && chosen.length) {
   chosen = chosen.filter(i => mine.has(i.id)).map(i => ({ ...i, token: mine.get(i.id) }))
 }
 if (!IMPLEMENT || chosen.length === 0) {
-  await agent(`${RULES}\nIn ${ROOT} (the workspace repo), commit and push the tracked changes (docs/, repos.tsv) from this triage run with tools/ws-commit.sh "<summary>" docs repos.tsv (pull --rebase + push with retries; never force). Return the commit sha or "nothing to commit".`, { model: 'opus', label: 'workspace-commit', phase: 'Triage' })
+  await agent(`${RULES}\nIn ${ROOT} (the workspace repo), commit and push the tracked changes (docs/, repos.tsv) from this triage run with tools/ws-commit.sh "<summary>" docs repos.tsv (pull --rebase + push with retries; never force). Return the commit sha or "nothing to commit".`, { model: 'haiku', label: 'workspace-commit', phase: 'Triage' })
   return { sync, items, implemented: [] }
 }
 
@@ -158,6 +161,6 @@ Remove the merged items' worktrees. Return {landed: ids now in origin/vibe of th
 }
 
 await agent(`${RULES}\nFinal bookkeeping: update docs/STATUS.md (what landed this run, what needs the owner), then in ${ROOT} (the workspace repo, remote origin) commit the changes to tracked files (docs/, repos.tsv, tools/, AGENTS.md, .claude/workflows/) and push to origin master with tools/ws-commit.sh "<summary message>" docs repos.tsv tools AGENTS.md .claude/workflows (= ws_commit_push: commits only those paths, git pull --rebase, push, retries; exit 3 means a real conflict with someone else's push — resolve it, never force-push). Return the commit sha.`,
-  { model: 'opus', label: 'workspace-commit', phase: 'Review' })
+  { model: 'sonnet', label: 'workspace-commit', phase: 'Review' })
 
 return { sync, items, implemented: done, merged }
