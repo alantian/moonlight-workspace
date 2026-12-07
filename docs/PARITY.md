@@ -115,6 +115,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | AC-3 / E-AC-3 | see VS§16 | | | | |
 | AAudio low-latency output | n/a | ✅ `55899a05` (opt-in) | n/a | n/a | Android API. |
 | Spatial / multichannel audio | 🚧 qt-macos-andyg (CoreAudio, macOS) | n/a (OS Spatializer handles multichannel AudioTrack) | ❌ ios-spatial-audio | ❌ ios-spatial-audio | |
+| Adaptive audio jitter buffer (refill after Wi-Fi delivery gaps; PR alantian/moonlight-ios#1 by Aixile) | see qt-audio-jitter-buffer | see and-audio-jitter-buffer | 🚧 `feat/ios-ipad-audio-jitter-buffer` (iPad idiom only, incl. "Designed for iPad" on Mac; iPhone unchanged) | n/a for now (PR gates on iPad; Apple TV path unchanged) | Prime 20 ms; queue empty + packet >= 30 ms late → pause, refill to min(gap,120)+60 ms (max 180, grow-only per stream); 220 ms cap, excess packets dropped; stock 30 ms pending-audio cutoff and SDL backpressure bypassed. Same constants on all clients. |
 
 ## Input / controllers
 
