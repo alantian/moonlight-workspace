@@ -24,7 +24,7 @@ MULTIPLE DEVBOXES: other machines push to the same GitHub repos concurrently (AG
 phase('Sync')
 const sync = await agent(`${RULES}
 Run tools/sync-refs.sh. Then for each of mine/moonlight-common-c, mine/moonlight-qt, mine/moonlight-android, mine/moonlight-ios: on branch vibe, first git fetch origin and fast-forward to origin/vibe, then merge upstream/master (resolve conflicts carefully, preferring to keep our features). Also rebase every upstream-fix/* branch listed in docs/upstreamable.md onto the new upstream/master (drop it from the table if upstream fixed it independently), force-push those branches only. For the clients, if common-c vibe moved, bump the submodule pointer to the vibe HEAD of our moonlight-common-c fork (origin of mine/moonlight-common-c). Verify builds with tools/build-qt.sh and tools/build-android.sh, and on macOS tools/check-ios.sh (on Linux iOS is verified by the fork's CI: check gh run list on the pushed branch) (fix breakage). Push vibe to origin only if the build passes; if the push is rejected because origin/vibe moved (someone else pushed), merge origin/vibe into vibe (no rebase), rebuild, retry (max 3), never force-push. tools/sync-refs.sh is stateless: it prints the report and writes build/sync-report.md (gitignored; nothing to commit) — new-this-run commits, upstream commits not yet in vibe, and commits since the last-reviewed shas recorded in docs/. Return that report path and a summary of what moved in every repo.`,
-  { label: 'sync+merge-upstream', schema: { type: 'object', properties: {
+  { model: 'opus', label: 'sync+merge-upstream', schema: { type: 'object', properties: {
     reportPath: { type: 'string' }, summary: { type: 'string' }, buildsGreen: { type: 'boolean' } },
     required: ['summary', 'buildsGreen'] } })
 log(`sync: ${sync ? sync.summary.slice(0, 300) : 'failed'}`)
@@ -55,7 +55,7 @@ if (A.request) sources.push({ key: 'owner-request', prompt: `The owner requests:
 
 const TRIAGE_RULE = `OWNER TRIAGE RULE (2026-11-30, AGENTS.md "Catch-up triage rule"; do not waste cycles): return items only if useful with a Vibeshine/Sunshine host. Size each item: small or medium -> it will be ported; big (multi-day, a new cross-client design, a UI rework) -> return it with size "big", it only becomes a backlog row "needs owner triage" and is NOT implemented. Things unique to that fork's own ecosystem (its own UI redesign/branding/styling, translations of its own texts, its bots/release/coverage tooling, other host types such as PlayStation Remote Play) -> skip entirely: return no item, just advance the last-reviewed sha. Items already parked as "needs owner triage" in docs/backlog.md are not returned again.`
 const triaged = await parallel(sources.map(s => () =>
-  agent(`${RULES}\n${TRIAGE_RULE}\n${s.prompt}`, { label: `triage:${s.key}`, phase: 'Triage', schema: ITEMS })))
+  agent(`${RULES}\n${TRIAGE_RULE}\n${s.prompt}`, { model: 'opus', label: `triage:${s.key}`, phase: 'Triage', schema: ITEMS })))
 // PyroWave findings land in the shared repo only (+ common-c for negotiation), never in per-client copies.
 const routePyroWave = i => {
   const repos = i.repos.filter(r => r === 'moonlight-pyrowave' || r === 'moonlight-common-c')
@@ -72,7 +72,7 @@ items = items.filter(i => /^[a-z0-9][a-z0-9-]{1,48}$/.test(i.id))
 items.sort((a, b) => a.priority - b.priority)
 
 await agent(`${RULES}\nMerge these triaged items into docs/backlog.md (dedupe against existing entries, keep its format, status=todo for new with the repos column written as CC/Qt/And/iOS/PW (moonlight-pyrowave) joined by "+" — tools/claim.sh derives the repos to claim from it; leave existing rows' status alone; for items with size "big" write "needs owner triage (big)" at the start of the notes column), then share it with tools/ws-commit.sh "backlog: triage <date>" docs/backlog.md docs/vibeshine-client-features.md docs/forks-*.md repos.tsv. Items: ${JSON.stringify(items)}. Return "ok".`,
-  { label: 'backlog-update', phase: 'Triage' })
+  { model: 'opus', label: 'backlog-update', phase: 'Triage' })
 
 const big = items.filter(i => i.size === 'big')
 if (big.length) log(`owner triage needed (not implemented): ${big.map(i => i.id).join(', ')}`)
@@ -82,7 +82,7 @@ if (IMPLEMENT && chosen.length) {
   // Claim before working (feat/<id> created on origin = the claim); skip items already claimed.
   phase('Implement')
   const claims = await agent(`${RULES}\nFor each backlog id below, in this order, run tools/claim.sh <id> from the workspace root (one at a time). It creates feat/<id> from origin/vibe on origin of every repo the backlog row names (create-only push: exit 1 = already claimed, or a stale claim), sets the row to "in-progress" with that branch and pushes docs/backlog.md itself. Do NOT use --force-takeover. On success it prints a line CLAIM_TOKEN=<hex> on stdout: capture it exactly — it is the only proof this run owns the claim (no machine identity). If a claim command was interrupted or its output lost, re-running tools/claim.sh <id> --token <tok> with a token you already have is a safe no-op; without a token, an id whose feat/<id> you just created but got no token for must be released (tools/claim.sh <id> release) and claimed again. Record every id whose command exited 0 as claimed together with its token, and every refused id with the refusal line as reason. Ids: ${JSON.stringify(chosen.map(i => i.id))}`,
-    { label: 'claim', phase: 'Implement', schema: { type: 'object', properties: {
+    { model: 'opus', label: 'claim', phase: 'Implement', schema: { type: 'object', properties: {
       claimed: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, token: { type: 'string', description: 'the CLAIM_TOKEN=<hex> value printed by tools/claim.sh' } }, required: ['id', 'token'] } },
       skipped: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, reason: { type: 'string' } }, required: ['id', 'reason'] } } },
       required: ['claimed', 'skipped'] } })
@@ -91,7 +91,7 @@ if (IMPLEMENT && chosen.length) {
   chosen = chosen.filter(i => mine.has(i.id)).map(i => ({ ...i, token: mine.get(i.id) }))
 }
 if (!IMPLEMENT || chosen.length === 0) {
-  await agent(`${RULES}\nIn ${ROOT} (the workspace repo), commit and push the tracked changes (docs/, repos.tsv) from this triage run with tools/ws-commit.sh "<summary>" docs repos.tsv (pull --rebase + push with retries; never force). Return the commit sha or "nothing to commit".`, { label: 'workspace-commit', phase: 'Triage' })
+  await agent(`${RULES}\nIn ${ROOT} (the workspace repo), commit and push the tracked changes (docs/, repos.tsv) from this triage run with tools/ws-commit.sh "<summary>" docs repos.tsv (pull --rebase + push with retries; never force). Return the commit sha or "nothing to commit".`, { model: 'opus', label: 'workspace-commit', phase: 'Triage' })
   return { sync, items, implemented: [] }
 }
 
@@ -110,14 +110,14 @@ Source/prior art: ${i.source}. Repos: ${i.repos.join(', ')}. Compat requirement:
 The item is claimed: feat/${i.id} already exists on origin of each repo (created from origin/vibe by tools/claim.sh), claim token ${i.token}. First run tools/claim.sh ${i.id} --token ${i.token}: exit 0 confirms the claim is still ours (a no-op); if it refuses, someone took the item over — stop and report blocked. In each repo start FROM THE CLAIMED BRANCH: git fetch origin, then git worktree add -B feat/${i.id} worktrees/<repo>-${i.id} origin/feat/${i.id} under the workspace root (so parallel items don't collide); if an origin/stale/${i.id}-* branch exists it holds abandoned earlier work you may reuse. If the item turns out to need a repo the row doesn't list, create the branch there create-only (git push --force-with-lease=refs/heads/feat/${i.id}: origin origin/vibe:refs/heads/feat/${i.id}; rejected = someone else holds it, stop) and add the repo to the row. If common-c is touched, client branches must bump the submodule to your common-c feat commit. If moonlight-pyrowave is touched: its gate is tools/check-pyrowave.sh <worktree> (unit vectors + v1 corpus when Vulkan is available; a codec pin bump needs the corpus to pass); codec/src changes only via codec/patches + codec/fetch.sh --regenerate; to build-verify clients against it, create feat/${i.id} create-only in the clients and point their moonlight-pyrowave submodule at your PW feat commit (stage the submodule path explicitly). Build-verify with tools/build-qt.sh <worktree> / tools/build-android.sh <worktree> until green. Push with plain git push origin feat/${i.id} (fast-forward only, never force-push). Do NOT merge into vibe. Keep the row's "in-progress" status and only add notes to its docs/backlog.md row (share with tools/ws-commit.sh). If you end up blocked before pushing any commit, run tools/claim.sh ${i.id} release --token ${i.token} (it deletes the empty branches and resets the row to todo; it refuses when the branch has commits). If blocked after pushing commits, leave the branch, note the blocker in the row (it becomes takeover-able after 72 h without activity).`
 
 const done = []
-for (const i of cc) done.push(await agent(implPrompt(i), { label: `impl:${i.id}`, phase: 'Implement', schema: IMPL }))
-done.push(...await parallel(rest.map(i => () => agent(implPrompt(i), { label: `impl:${i.id}`, phase: 'Implement', schema: IMPL }))))
+for (const i of cc) done.push(await agent(implPrompt(i), { model: 'opus', label: `impl:${i.id}`, phase: 'Implement', schema: IMPL }))
+done.push(...await parallel(rest.map(i => () => agent(implPrompt(i), { model: 'opus', label: `impl:${i.id}`, phase: 'Implement', schema: IMPL }))))
 
 phase('Review')
 const ready = done.filter(Boolean).filter(d => d.buildsGreen && d.status !== 'blocked')
 const reviews = await parallel(ready.map(d => () =>
   agent(`${RULES}\nReview feat/${d.id} branches (in mine/*) against vibe as a skeptical reviewer: correctness, backward compatibility with stock Sunshine (feature detection!), no regressions, origin recorded in commits. If the feature touches moonlight-common-c or client connection/launch/stream-setup code, run the end-to-end stream tests: tools/e2e/run.sh --commonc <the feat branch's common-c checkout (worktree or client submodule)> (docs/E2E.md; requires podman/docker) — any FAIL means not ok; add a tools/e2e/tests/ case if the feature is testable against a software-encoding host. Fix real problems on the feat branch and rebuild. Return {ok, notes}.`,
-    { label: `review:${d.id}`, phase: 'Review', schema: { type: 'object', properties: { ok: { type: 'boolean' }, notes: { type: 'string' } }, required: ['ok', 'notes'] } })))
+    { model: 'opus', label: `review:${d.id}`, phase: 'Review', schema: { type: 'object', properties: { ok: { type: 'boolean' }, notes: { type: 'string' } }, required: ['ok', 'notes'] } })))
 // Merges: one batch per repo (tools/merge-feature.sh <kind> --batch: one merge commit per item, the
 // gates once for the whole batch, automatic one-by-one fallback to name a culprit). Repos go in
 // dependency order (common-c and moonlight-pyrowave before the clients that bump them), one at a time:
@@ -151,13 +151,13 @@ ${CLIENT.has(w.kind) ? `Before merging, on each of those feat/<id> branches of t
 Also on each feat branch before merging (commit + push there, never commit to vibe directly): if the feature needs user action, add/update its section in the fork's adds-doc.md (settings with exact labels/locations, keys per OS) and link it from the README entry; add the feature to the fork README's "What this fork adds over upstream" list (with "— from <owner>/<repo>" if it came from another repo).
 ${PUSH_VIBE ? `Then run ONE command: tools/merge-feature.sh ${w.kind} --batch feat/<id1>:<id1>@<tip> feat/<id2>:<id2>@<tip> ... (<tip> = the sha of origin/feat/<id> you just verified/pushed: it refuses a branch that moved since) (candidates in the order given). It merges each branch with its own merge commit, runs the build + Windows + e2e gates once for the whole batch, pushes, and marks every landed item done in docs/backlog.md. If the batch gates fail it drops the unpushed merges and retries one branch at a time itself, so the culprit is named and the others still land; a branch that conflicts is left out with a hint. Do not run it per item yourself, and do not pass E2E=0/WIN=0/WINVM=0/E2E_FULL unless a gate is broken for a reason unrelated to these items (say which and why). For a branch it reports as NOT LANDED or CONFLICT: fix it on its feat branch if the fix is small and clear (then run tools/merge-feature.sh ${w.kind} feat/<id> <id> for it alone), otherwise leave the row in-progress with a note of the failure.` : 'Do NOT push vibe (human gate): report which branches are ready.'}
 Remove the merged items' worktrees. Return {landed: ids now in origin/vibe of this repo, notLanded: [{id, reason}] for every candidate with a feat branch here that did not land (also when you did not push: human gate)}; candidates without a branch in this repo go in neither list.`,
-    { label: `merge:${w.kind}`, phase: 'Review', schema: WAVE })
+    { model: 'opus', label: `merge:${w.kind}`, phase: 'Review', schema: WAVE })
   if (!res) { log(`merge:${w.kind} failed; stopping the merge waves (later repos would build on an unknown state)`); merged.push(`${w.kind}: merge agent failed`); break }
   for (const n of res.notLanded) { failedIds.add(n.id); merged.push(`${w.kind}: NOT landed ${n.id}: ${n.reason}`) }
   for (const id of res.landed) merged.push(`${w.kind}: landed ${id}`)
 }
 
 await agent(`${RULES}\nFinal bookkeeping: update docs/STATUS.md (what landed this run, what needs the owner), then in ${ROOT} (the workspace repo, remote origin) commit the changes to tracked files (docs/, repos.tsv, tools/, AGENTS.md, .claude/workflows/) and push to origin master with tools/ws-commit.sh "<summary message>" docs repos.tsv tools AGENTS.md .claude/workflows (= ws_commit_push: commits only those paths, git pull --rebase, push, retries; exit 3 means a real conflict with someone else's push — resolve it, never force-push). Return the commit sha.`,
-  { label: 'workspace-commit', phase: 'Review' })
+  { model: 'opus', label: 'workspace-commit', phase: 'Review' })
 
 return { sync, items, implemented: done, merged }

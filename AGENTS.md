@@ -152,9 +152,10 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   Workspace tools only detect a missing prerequisite and SKIP/fail with a clear message naming it.
 - **e2e means local** (owner, 2026-11-30): `tools/e2e/run.sh` on the devbox is the real test; the nightly
   GitHub run is only a safety net. Don't add cross-repo CI triggers/tokens for it.
-- **Subagent model** (owner, 2026-11-30, to save cost): spawn subagents on **Opus** by default
-  (`model: "opus"`); use Fable only for genuinely hard subtasks (e.g. concurrency/race reviews,
-  protocol or codec debugging, code that can't be compiled locally).
+- **Subagent model** (owner, 2026-12-07, cost; replaces the 2026-11-30 "Fable for hard subtasks" exception):
+  every subagent and every workflow `agent()` runs on **Opus** (`model: "opus"`, i.e. Opus 5.5) — never
+  Fable, never inherited from a Fable main session (workflow agents inherit the session model unless
+  `model` is set, so always set it). If an agent is found running on Fable, stop it and relaunch on Opus.
 - When you find a problem that's within scope, just fix it (and report what was fixed) rather than
   proposing the fix first. Ask only for real decisions (cost, publishing, upstream PRs, accounts).
 - Preserve original fork commits; adaptations as separate commits (porting policy above).
