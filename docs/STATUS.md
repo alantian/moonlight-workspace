@@ -70,6 +70,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **`ios-ipad-audio-jitter-buffer` (PR alantian/moonlight-ios#1 by Aixile), 2026-12-07:** PR commit `1e4b621a4` + our Adapt follow-ups on `feat/ios-ipad-audio-jitter-buffer` (tip `53ec6452d`: testable `AudioJitterBuffer.h` + XCTests, idiom read on the main thread, interruption-backlog drop, README); CI/IPA/Test/PyroWave green on the tip. Reviewed + simulated; waiting for the coordinator to merge it into vibe (the PR then shows as merged). Open: the latency only grows within a stream (owner triage, see the backlog row).
 - **Catch-up batch 2, 2026-12-03 evening — merged and tagged.** The 12 remaining small/medium items of the
   catch-up were implemented and independently reviewed on feat branches, then merged with the new batch gate
   (one gate per client): `host-platform-serverinfo` (CC+Qt+And+iOS), `pyrowave-auto-bitrate-clients`
