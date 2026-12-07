@@ -70,6 +70,15 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Adaptive audio buffer, 2026-12-07 — merged on all clients and tagged.** From alantian/moonlight-ios PR #1
+  (Aixile; merged, GitHub shows it merged): iOS `3abafea` (always on for iPad, plus our interruption fix),
+  Qt `2acc7779b` and Android `db6c387c7` (opt-in "Adaptive audio buffer", default off; both shown to have the same
+  drop-after-gap failure before porting). Tags: Qt `v6.2.0-vibe.12`, Android `v12.2-vibe.10`, iOS `v9.0.2-vibe.12`.
+  **Owner decisions open:** (1) give iOS the same switch? (2) backlog item to trim the buffer back down after a
+  stall (today latency stays ~150-220 ms for the rest of the stream after one stall)? (3) suggest the
+  interruption fix to the PR author? Leftover worktrees `worktrees/catchup-1205-{common-c,qt}` (another
+  session's unfinished 2026-12-05 catch-up; the Qt one has a conflicted merge) make `devbox.sh handoff` report
+  NOT SAFE; left untouched.
 - **`ios-ipad-audio-jitter-buffer` (PR alantian/moonlight-ios#1 by Aixile), 2026-12-07:** PR commit `1e4b621a4` + our Adapt follow-ups on `feat/ios-ipad-audio-jitter-buffer` (tip `53ec6452d`: testable `AudioJitterBuffer.h` + XCTests, idiom read on the main thread, interruption-backlog drop, README); CI/IPA/Test/PyroWave green on the tip. Reviewed + simulated; waiting for the coordinator to merge it into vibe (the PR then shows as merged). Open: the latency only grows within a stream (owner triage, see the backlog row).
 - **Catch-up batch 2, 2026-12-03 evening — merged and tagged.** The 12 remaining small/medium items of the
   catch-up were implemented and independently reviewed on feat branches, then merged with the new batch gate
