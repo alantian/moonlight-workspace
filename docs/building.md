@@ -317,6 +317,8 @@ App ID for iOS/iPadOS and tvOS; the macOS Qt app is meant to reuse it), Apple te
   Distribution), `profiles/appstore/AppStore_io.github.alantian.moonlight.mobileprovision` and
   `..._tvos.mobileprovision`. CI uses match **readonly** and never creates, renews or revokes anything. CI reaches the
   repo with a read-only deploy key loaded into ssh-agent (pinned github.com host keys); fastlane never sees the key.
+  The lane fetches all profiles first, then removes `MATCH_PASSWORD`, `ASC_*` and `SSH_AUTH_SOCK` from its
+  environment before xcodebuild (build scripts inherit it).
 - **Secrets** on `alantian/moonlight-ios` (Settings → Secrets and variables → Actions; set by the owner, never by
   agents): `MATCH_GIT_PRIVATE_KEY` (deploy key, private part), `MATCH_PASSWORD`, `APPLE_TEAM_ID` (must equal the
   Appfile), `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` = the **raw text** of `AuthKey_<id>.p8` including the
@@ -330,7 +332,8 @@ App ID for iOS/iPadOS and tvOS; the macOS Qt app is meant to reuse it), Apple te
 - **Running it:** tag builds run on their own. By hand (the workflow file must be on the default branch `vibe` for
   `workflow_dispatch`): `gh workflow run testflight.yml -R alantian/moonlight-ios --ref vibe -f platforms=both -f upload=false`
   (sign only), then `-f upload=true`. The signed IPAs + dSYMs are run artifacts (not release assets); distribution is
-  TestFlight's internal testing (no external testers, no beta review). Locally on a Mac:
+  TestFlight's internal testing (no external testers, no beta review; testers must be App Store Connect users of the
+  team, max. 100). Locally on a Mac:
   `BUNDLE_GEMFILE=fastlane/Gemfile bundle exec fastlane beta platforms:ios upload:false build_number:1` with the same
   environment and an ssh-agent that can read the match repo.
 - **Export compliance:** both Info.plists already carry upstream's `ITSAppUsesNonExemptEncryption = false` (kept as
