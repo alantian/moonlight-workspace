@@ -124,6 +124,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `docs/backlog.md` — feature backlog & status per repo (source of truth for "what's done").
 - `docs/building.md` — how to verify compilation.
 - `docs/E2E.md` — local end-to-end stream tests (`tools/e2e/run.sh`), how to add a test.
+- `docs/macos-signing.md` — Developer ID signed + notarized macOS DMG (Qt): CI flow, secret names, rotation.
 
 ## Owner preferences (durable — keep here, not in machine-local memory)
 - **Release tags are pre-approved** (owner, 2026-11-29): tag `v<upstream>-vibe.<n>` on a fork's `vibe`
