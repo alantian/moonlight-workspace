@@ -20,12 +20,14 @@ creates the release, the other uploads into it; runs for one tag are serialized)
 ## How the signed job works (mine/moonlight-qt)
 
 1. Checks that all six secrets are set (fails with the names of the missing ones).
-2. Installs create-dmg (npm, pinned `8.1.0`), Qt (`jurplel/install-qt-action` pinned by sha,
+2. Installs create-dmg (`npm ci` from `.github/macos-signed/package-lock.json`: `8.1.0` and every
+   dependency pinned with integrity hashes), Qt (`jurplel/install-qt-action` pinned by sha,
    aqtinstall pinned by sha, cache off), Ruby (`ruby/setup-ruby` pinned by sha) and fastlane via
    `bundle install` with the frozen `fastlane/Gemfile.lock` (fastlane 2.242.0, checksums).
    All third-party actions run before any secret is used.
-3. Loads `MATCH_GIT_PRIVATE_KEY` into a plain `ssh-agent` (temp file, mode 600, deleted at once;
-   github.com host keys pinned in the workflow, `StrictHostKeyChecking=yes`).
+3. One step "Signing setup": loads `MATCH_GIT_PRIVATE_KEY` into an `ssh-agent` (piped to `ssh-add -`,
+   no file; github.com host keys pinned, `StrictHostKeyChecking=yes`) that exists only for this step
+   (EXIT trap kills it, nothing goes to `$GITHUB_ENV`), as in the iOS workflow, and runs
 4. `bundle exec fastlane mac developer_id_setup` (`fastlane/Fastfile`): `setup_ci` (temporary
    keychain), `app_store_connect_api_key` from env, `match(type developer_id, platform macos,
    readonly, skip_provisioning_profiles)` → installs the **existing** Developer ID Application
@@ -41,8 +43,9 @@ creates the release, the other uploads into it; runs for one tag are serialized)
    runtime + secure timestamp) → create-dmg (signs the DMG) → `notarytool submit --wait` →
    `stapler staple`.
 6. Verifies: bundle id, `codesign --verify --deep --strict`, team id, `spctl -t exec` on the app,
-   `spctl -t install` on the DMG, `stapler validate`.
-7. Always: kills ssh-agent, deletes the temporary keychain. Then uploads the DMG + dSYM artifacts.
+   `spctl -t open --context context:primary-signature` on the DMG, `stapler validate`.
+7. Always: deletes the temporary keychain (it is unlocked from step 4 on, so every tool that runs in
+   the job — Qt, the compiler, macdeployqt, create-dmg — must be trusted; hence the pins). Then uploads the DMG + dSYM artifacts.
 
 Without the env overrides `generate-dmg.sh` behaves like upstream's (local signing with
 `SIGNING_IDENTITY` / `NOTARY_KEYCHAIN_PROFILE` still works; signing is now inside-out instead of
@@ -74,7 +77,8 @@ signed app **keeps** existing settings and pairings, shared with the unsigned fo
 Moonlight. No keychain storage is used. What does change: macOS privacy grants (Local Network,
 Input Monitoring/Bluetooth if they were granted) are keyed by bundle ID + signature, so macOS asks
 again once; Cocoa-level `NSUserDefaults` (window restoration) start fresh. Both apps register the
-`moonlight://` URL scheme; Launch Services picks one.
+`moonlight://` URL scheme; Launch Services picks one. Don't run two Moonlight builds at the same
+time: they share one settings domain and can overwrite each other's changes (e.g. the host list).
 
 ## Entitlements
 
@@ -92,5 +96,6 @@ gh workflow run macos-signed.yml -R alantian/moonlight-qt --ref <branch>   # man
 gh run list -R alantian/moonlight-qt --workflow macos-signed.yml --limit 3
 ```
 A manual run on `vibe` (after merge) is the cheapest end-to-end test; tag pushes then publish. To
-attach a signed DMG to an existing tag's release: push-trigger is gone, so dispatch `macos-signed.yml`
-on the tag (`--ref <tag>`) and then `gh workflow run release.yml -f run_id=<that run id> -f tag=<tag>`.
+attach a signed DMG to a release whose tag was pushed before this workflow existed (or whose signed
+run failed): dispatch `macos-signed.yml` on the tag (`--ref <tag>`; a dispatch run is not published
+automatically) and then `gh workflow run release.yml -f run_id=<that run id> -f tag=<tag>`.
