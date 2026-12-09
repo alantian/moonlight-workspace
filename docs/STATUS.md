@@ -70,6 +70,16 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Signed Apple builds, 2026-12-09 — pipelines merged, not yet run.** iOS `32914fa` (`testflight.yml`: fastlane
+  match readonly from the team's match repo, TestFlight upload of iOS + tvOS as "Moonlight Vibe",
+  `io.github.alantian.moonlight`; unsigned AltStore IPAs unchanged) and Qt `27d62ee05` (`macos-signed.yml`:
+  Developer ID signed + notarized `Moonlight-Vibe-<tag>.dmg` next to the unsigned DMG). Both independently
+  reviewed. Secrets set on both repos except **`MATCH_PASSWORD`** (owner gets it from the Apple team member). Until
+  it is set, a new iOS or Qt release tag makes these two workflows fail red at "Check secrets" — set it before the
+  next tag. Then: `gh workflow run testflight.yml -R alantian/moonlight-ios --ref vibe -f platforms=both -f upload=false`
+  (then `upload=true`) and `gh workflow run macos-signed.yml -R alantian/moonlight-qt --ref vibe`; device tests by the
+  owner. Rotate the App Store Connect API key after the first good run (its .p8 was shared in chat). Docs:
+  docs/building.md (iOS), docs/macos-signing.md.
 - **`qt-macos-notarized-dmg`, 2026-12-09 — implemented + reviewed, not merged.** `feat/qt-macos-notarized-dmg` tip `feb5c3346` (review fixes on top of `65ca28605`) (moonlight-qt): new `.github/workflows/macos-signed.yml` (tags `v*-vibe.*` + dispatch) builds "Moonlight Vibe" (`io.github.alantian.moonlight`), fastlane match developer_id readonly, inside-out hardened-runtime signing, notarize + staple, verify; release.yml attaches `Moonlight-Vibe-<tag>.dmg` next to the unsigned DMG. Linux build OK; macOS signing path only verifiable on GitHub with the secrets. Needs: owner sets `MATCH_PASSWORD`, `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_TEAM_ID` on alantian/moonlight-qt, review, merge, then first run `gh workflow run macos-signed.yml -R alantian/moonlight-qt --ref vibe` (dispatch needs the file on the default branch). Details: docs/macos-signing.md.
 - **`ios-signed-testflight`, 2026-12-09 — implemented, not merged.** `feat/ios-signed-testflight` tip `ea77eb4` (moonlight-ios): fastlane match (readonly, jerryli27/apl_cred) + `.github/workflows/testflight.yml` (tags `v*-vibe.*` + dispatch) build signed "Moonlight Vibe" (`io.github.alantian.moonlight`, team 654S6DYXS8) for iOS + tvOS and upload to TestFlight (internal); ipa.yml / project file unchanged. Setup: docs/building.md "iOS signed TestFlight builds". Next: review; owner sets secrets `MATCH_PASSWORD`, `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (raw .p8 text) **before the next iOS vibe tag** (a tag build fails red without them); after the merge: `gh workflow run testflight.yml -R alantian/moonlight-ios --ref vibe -f platforms=both -f upload=false`, then `-f upload=true`. Owner decisions: export compliance (upstream's `ITSAppUsesNonExemptEncryption=false` kept), tvOS 120 Hz private API in an App Store-signed build.
 - **Adaptive audio buffer, 2026-12-07 — merged on all clients and tagged.** From alantian/moonlight-ios PR #1
