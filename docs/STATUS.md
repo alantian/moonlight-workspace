@@ -70,6 +70,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **`ios-signed-testflight`, 2026-12-09 — implemented, not merged.** `feat/ios-signed-testflight` tip `ea77eb4` (moonlight-ios): fastlane match (readonly, jerryli27/apl_cred) + `.github/workflows/testflight.yml` (tags `v*-vibe.*` + dispatch) build signed "Moonlight Vibe" (`io.github.alantian.moonlight`, team 654S6DYXS8) for iOS + tvOS and upload to TestFlight (internal); ipa.yml / project file unchanged. Setup: docs/building.md "iOS signed TestFlight builds". Next: review; owner sets secrets `MATCH_PASSWORD`, `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (raw .p8 text) **before the next iOS vibe tag** (a tag build fails red without them); after the merge: `gh workflow run testflight.yml -R alantian/moonlight-ios --ref vibe -f platforms=both -f upload=false`, then `-f upload=true`. Owner decisions: export compliance (upstream's `ITSAppUsesNonExemptEncryption=false` kept), tvOS 120 Hz private API in an App Store-signed build.
 - **Adaptive audio buffer, 2026-12-07 — merged on all clients and tagged.** From alantian/moonlight-ios PR #1
   (Aixile; merged, GitHub shows it merged): iOS `3abafea` (always on for iPad, plus our interruption fix),
   Qt `2acc7779b` and Android `db6c387c7` (opt-in "Adaptive audio buffer", default off; both shown to have the same
