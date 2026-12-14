@@ -277,8 +277,17 @@ Timings (VM: 8 vCPU, 16 GB, 2026-12-03, `vibe` 222c83f40): shipping the source (
 - Launch smoke test: `tools/smoke-ios-sim.sh [path] [ios|tvos|all]` builds Debug for the iOS /
   tvOS Simulator, launches the app and checks it is still running after `SMOKE_SECONDS` (10);
   on a crash it prints the crashing frames. Catches launch crashes a build can't, e.g. the iOS 27
-  SDK's mandatory UIScene lifecycle (apps without it trap at launch). Note: CI runners still use
-  Xcode 26.x, so a crash that only appears with the 27 SDK shows up locally first.
+  SDK's mandatory UIScene lifecycle (apps without it trap at launch).
+- **Xcode / runner (CI):** the fork-only workflows `ipa.yml`, `testflight.yml` and `test.yml` run on GitHub's
+  standard `xcode-27` runner image ("macOS 27"; never the paid `xcode-27-xlarge`) with Xcode pinned by
+  `XCODE_VERSION` (27.2: `sudo xcode-select -s /Applications/Xcode_27.2.app`), so builds use the iOS/tvOS 27.2 SDK
+  that App Store Connect requires from April 2027 (ITMS-90725). Keep the three on the same version; each job prints
+  `xcodebuild -version`, `ipa.yml` prints the app's `DTSDKName`/`MinimumOSVersion`, and the fastlane `beta` lane
+  fails before upload if the IPA's SDK is older than 27 (`MIN_SDK_MAJOR`). Upstream's `ci.yml` is untouched and
+  stays on `macos-latest` (Xcode 26.x), which keeps covering the older Xcode. The app targets pin the deployment
+  target to 15.0 (Xcode 27's `RECOMMENDED_*_DEPLOYMENT_TARGET` would be 17.0); the project's toolchain header
+  path is `$(TOOLCHAIN_DIR)` (`upstream-fix/xcode-toolchain-include`; a hardcoded `/Applications/Xcode.app` broke
+  any non-default Xcode with "Redefinition of module 'SwiftBridging'").
 - Tests (`ios-xctest`): the shared schemes `Moonlight` / `Moonlight TV` carry XCTest unit targets
   `MoonlightTests` / `MoonlightTVTests` (same sources in `MoonlightTests/`: deep-link parsing and the
   host-name rule, the shared capability vectors from common-c `tests/vectors/capability` (copied into
@@ -302,7 +311,7 @@ App ID for iOS/iPadOS and tvOS; the macOS Qt app is meant to reuse it), Apple te
 
 - **Pieces:** `fastlane/` (Gemfile + Gemfile.lock pin fastlane; Appfile = bundle ID + team; Matchfile; Fastfile lane
   `beta`) and `.github/workflows/testflight.yml` (tags `v*-vibe.*` + `workflow_dispatch`, never pushes/PRs; matrix
-  iOS / tvOS on `macos-latest` like `ipa.yml` — keep the two in sync).
+  iOS / tvOS on `xcode-27` with the same pinned Xcode as `ipa.yml` — keep the two in sync).
 - **Build-time signing only:** the lane overrides bundle ID, team, manual signing, `Apple Distribution` identity, the
   match profile (only for `.app` targets, via `PROVISIONING_PROFILE_SPECIFIER=$(VIBE_PROFILE_$(WRAPPER_EXTENSION))`)
   and the build number as xcodebuild settings, and patches `CFBundleDisplayName` in the two Info.plists for the build
