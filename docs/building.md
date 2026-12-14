@@ -284,8 +284,9 @@ Timings (VM: 8 vCPU, 16 GB, 2026-12-03, `vibe` 222c83f40): shipping the source (
   that App Store Connect requires from April 2027 (ITMS-90725). Keep the three on the same version; each job prints
   `xcodebuild -version`, `ipa.yml` prints the app's `DTSDKName`/`MinimumOSVersion`, and the fastlane `beta` lane
   fails before upload if the IPA's SDK is older than 27 (`MIN_SDK_MAJOR`). Upstream's `ci.yml` is untouched and
-  stays on `macos-latest` (Xcode 26.x), which keeps covering the older Xcode. The app targets pin the deployment
-  target to 15.0 (Xcode 27's `RECOMMENDED_*_DEPLOYMENT_TARGET` would be 17.0); the project's toolchain header
+  stays on `macos-latest` (Xcode 26.x), which keeps covering the older Xcode. All iOS/tvOS targets (apps, the
+  moonlight-common library, tests) pin the deployment target to 15.0 (Xcode 27's `RECOMMENDED_*_DEPLOYMENT_TARGET`
+  would be 17.0; upstream d31febf moves to the recommended value, so revisit the pin at the next upstream catch-up); the project's toolchain header
   path is `$(TOOLCHAIN_DIR)` (`upstream-fix/xcode-toolchain-include`; a hardcoded `/Applications/Xcode.app` broke
   any non-default Xcode with "Redefinition of module 'SwiftBridging'").
 - Tests (`ios-xctest`): the shared schemes `Moonlight` / `Moonlight TV` carry XCTest unit targets
