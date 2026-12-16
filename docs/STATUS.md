@@ -70,6 +70,18 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Upstream sync 2026-12-17 (common-c, Qt, Android merged; iOS deferred).** common-c vibe `190e3df` (35 upstream
+  commits: crypto-agile pairing/keypair/PIN APIs, LiSetLoggingCallback, servers < 7.1.431 dropped → PTYPE_* control
+  stream, PyroWave value reservations, hardening; our Vibeshine PyroWave wire values kept, see backlog
+  `pyrowave-upstream-wire-values`), Qt vibe `9a530e1de` (23 commits, pairing through common-c, OpenSSL 3.5 AppImage,
+  expat; Windows deps pin now v23 in tools/winbuild/versions.env), Android vibe `e65e2b3f4` (16 commits, pairing through
+  common-c, RSA-4096, PiP callbacks, prebuilt deps via Gradle, upstream's own GitHub CI workflow next to ours). Gates:
+  common-c ctest + regressions, Qt Linux build + unit tests + Wine Windows build, Android `build` (lint), e2e on both hosts
+  (incl. qt-headless/qt-pyrowave/android-headless with the new builds; capture-content @ vibeshine failed once with the
+  host not showing the picture, passed on re-run). Not tagged yet. **iOS not merged**: 48 upstream commits, 24 conflicted
+  files (own UIScene, pairing via common-c, d31febf) → backlog `ios-upstream-catchup-1217`; iOS stays on common-c
+  `2fb11e1` until then. All upstream-fix branches rebased; qt plvk-colorspace-hint-deadlock and ios uiscene dropped
+  (fixed upstream).
 - **Signed Apple builds — live since 2026-12-15.** All secrets set; first runs green after one fix
   (`ios-testflight-identity-fix`: no conditional CODE_SIGN_IDENTITY on the xcodebuild command line). Tags
   Qt `v6.2.0-vibe.13` (release has the notarized `Moonlight-Vibe-v6.2.0-vibe.13.dmg` next to the unsigned DMG) and
