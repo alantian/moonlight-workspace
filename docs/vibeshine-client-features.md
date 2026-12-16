@@ -1,7 +1,7 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
-Last reviewed: master 95254e272, canary 63f1fcbd2 (reviewed 2026-12-03: master did not
-move; canary moved 55001b69a -> 63f1fcbd2, see §25.9; see §25.8 for unmerged host branches)
+Last reviewed: master 9a05afeb9, canary 2878011d2 (reviewed 2026-12-17: master moved
+95254e272 -> 9a05afeb9 (CI only); canary moved 63f1fcbd2 -> 2878011d2, see §25.10)
 
 Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
 client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)
@@ -489,6 +489,10 @@ before starting the game. Ignored by stock.
 
 **Detect:** the DESCRIBE attribute. Absent means Opus as usual. **P2 (Android) / P3.**
 
+*Canary `d6c7144b8` (2026-12-04):* the host `high_quality_audio` option is retired; the
+Dolby bitrate now follows the client's ANNOUNCE `x-nv-audio.surround.AudioQuality`, and the
+reply echoes it. See §25.10.
+
 ## 17. Capture-timing metadata (*canary only*)
 
 **Host (canary `55001b69a`):**
@@ -877,3 +881,24 @@ serverinfo field; the rest need no client work.
 | `525231098`, `5cf405450`, `63f1fcbd2`, merges `15d41f348`, `6a02bbad3` | Tests, macOS DMG CI, opt-in API docs, master merged into canary. | None. |
 
 **Bottom line is unchanged: nothing in canary breaks current alantian clients.**
+
+### 25.10 Master `95254e272..9a05afeb9`, canary `63f1fcbd2..2878011d2` (reviewed 2026-12-17)
+
+Master gained one commit, `9a05afeb9` (GitHub issue follow-up bot and release-signing
+workflow only): no client impact. Canary gained 25 commits (24 non-merge, master merged in
+via `30d52846c`). One changes the Dolby audio negotiation (§16); the rest need no client work.
+
+| Commit | What | Client impact |
+|---|---|---|
+| `d6c7144b8` fix(stream): Bound audio transport packets and preserve Opus RTSP headers (#430), docs `7ab81bc33` | **Dolby quality is now client-selected.** The host setting `high_quality_audio` is retired (removed from config and web UI). When the client accepted the offered Dolby codec (`x-ss-audio-codec-accept` == offer), the ANNOUNCE `x-nv-audio.surround.AudioQuality` picks the Dolby bitrate: stereo AC-3/E-AC-3 128 vs 192 kbit/s, AC-3 5.1 384 vs 640, E-AC-3 5.1 192 vs 384. The stereo "Host header is not 0.0.0.0" high-quality heuristic is kept for Opus only. The ANNOUNCE reply now carries `X-SS-Audio-Codec` and `x-nv-audio.surround.AudioQuality: 0/1` **only** when Dolby was negotiated (none for Opus, as stock). Audio packets are bounded: max Dolby access unit 2560 bytes (was a 4096 buffer), CBC ciphertext at most 2576. | **New client work (`dolby-audio-quality`).** Our common-c sends `AudioQuality=1` only for Opus high-quality surround (>2 ch, bitrate >= `HIGH_AUDIO_BITRATE_THRESHOLD`, `HighQualitySurroundSupported`, no slow decoder), so with Dolby negotiated a stereo stream always gets 128 kbit/s and users who had the host option on lose it. CC: when `NegotiatedAudioCodec != OPUS`, send `AudioQuality` from an app opt-in (default 0 = today) without touching `HighQualitySurroundEnabled`/Opus packet duration; log the reply's `x-nv-audio.surround.AudioQuality`. Android: "High quality Dolby audio" option next to the Dolby passthrough pref (default off). Stock hosts never offer Dolby, so nothing changes there. The existing `X-SS-Audio-Codec` check copes with the header being absent for Opus. 4224-byte rx buffer still fits. |
+| `a2581f296` Fix #772 stream disconnects (Windows UDP send retry/fallback logging), `3f6365658`, `9a0d27014`, `c5fed0b49` | Windows host send-path and driver installer fixes. | None. |
+| `2878011d2`, `2c61102da` Desktop / per-app RTX HDR and Auto HDR conversion | Host-side SDR-to-HDR conversion policy, app-editor and config options. | None (the client still just sees an HDR stream when it asked for HDR). |
+| `ef36f57a2`, `3623fc837`, `bbb9a0d3f` Steam shortcut sync, box art by name, app catalog | Host app list content and artwork. | None (same `/applist` / `/appasset` surface). |
+| `ed7a04d39`, `42d54dee7` stdin pairing restored (upstream Sunshine #4912) | Host-console PIN entry. | None (same pairing protocol). |
+| `d41ddb3d7`, `63cb866cc` and Linux KWin/PipeWire/private-display work | Host keeps physical screens until the encoder verifies the private display; KWin capture relay; logical-size input geometry. | None. Same launch params as §5. |
+| `001140788`, `e22c56337` Lossless Scaling profile, RTSS Reflex adapter | Host tooling. | None. |
+| `c1fc5196a`, `b8e976613`, `211c5a30e` PyroWave | Encoder-side only: high-priority Vulkan queue (new `patches/v1/04-global-queue-priority.patch` on Granite), D3D12 conversion by default, capture-adapter check before probing. Bitstream and framing unchanged. | **Triaged by the separate PyroWave source**, no item here. |
+| `e4dfe52fc`, `e05be72e7`, `729128f4f`, tests | CI and tests. | None. |
+
+**Bottom line:** nothing in canary breaks current alantian clients; Dolby users get the
+lower bitrate until `dolby-audio-quality` lands.
