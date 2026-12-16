@@ -70,6 +70,15 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **`ios-upstream-catchup-1217`, 2026-12-17 — implemented, CI green, review pending (not merged).** `feat/ios-upstream-catchup-1217`
+  tip `911a8b4` (moonlight-ios): `git merge upstream/master` (0f6c804, 48 commits) with upstream's UIScene, pairing/keypair/
+  unique ID through common-c + keychain, video scaling, SDL3 and prebuilt deps; common-c bumped to vibe `190e3df`;
+  upstream-fix xcode-toolchain-include / ios-log-secrets / stats-drop-percent merged. CI, IPA, Test, PyroWave green.
+  **Minimum OS (owner decision: follow upstream):** our 15.0 pins are gone; Xcode 27.1/27.2 resolve upstream's
+  `$(RECOMMENDED_*_DEPLOYMENT_TARGET)` to **17.0** (IPA `MinimumOSVersion` 17.0), so iOS/iPadOS/tvOS 17+ (not 18 as
+  d31febf's title says). **CI change:** ipa/test/testflight.yml run `python3 setup-deps.py` (unpinned upstream release
+  asset; hardening in backlog `ios-deps-pin-sha256`, due before the next iOS tag). Next: independent review, merge, tag
+  `v9.0.2-vibe.15`, check testflight.yml + ipa.yml on the tag.
 - **Upstream sync 2026-12-17 (common-c, Qt, Android merged; iOS deferred).** common-c vibe `190e3df` (35 upstream
   commits: crypto-agile pairing/keypair/PIN APIs, LiSetLoggingCallback, servers < 7.1.431 dropped → PTYPE_* control
   stream, PyroWave value reservations, hardening; our Vibeshine PyroWave wire values kept, see backlog
@@ -87,8 +96,8 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   Qt `v6.2.0-vibe.13` (release has the notarized `Moonlight-Vibe-v6.2.0-vibe.13.dmg` next to the unsigned DMG) and
   iOS `v9.0.2-vibe.13` (TestFlight upload of iOS + tvOS as "Moonlight Vibe" + the usual unsigned AltStore IPAs).
   iOS CI moved to the `xcode-27` runner (Xcode 27.2, iOS/tvOS 27.2 SDK; `ios-xcode27-sdk`, vibe `371f98a`, tag
-  `v9.0.2-vibe.14` uploaded to TestFlight; owner confirmed build 9.1 installs and works on an iPhone, 2026-12-17) to clear Apple's ITMS-90725; all iOS/tvOS targets pinned to 15.0. At the next
-  iOS upstream catch-up decide: follow upstream's d31febf (drops iOS 17 and earlier) or keep 15 and restore guards. Owner keeps the current App Store Connect key for now. Docs: docs/building.md (iOS),
+  `v9.0.2-vibe.14` uploaded to TestFlight; owner confirmed build 9.1 installs and works on an iPhone, 2026-12-17) to clear Apple's ITMS-90725; all iOS/tvOS targets pinned to 15.0 (owner decided 2026-12-17 to follow upstream's
+  minimum instead; done on `feat/ios-upstream-catchup-1217`, see above). Owner keeps the current App Store Connect key for now. Docs: docs/building.md (iOS),
   docs/macos-signing.md.
 - **`qt-macos-notarized-dmg`, 2026-12-09 — implemented + reviewed, not merged.** `feat/qt-macos-notarized-dmg` tip `feb5c3346` (review fixes on top of `65ca28605`) (moonlight-qt): new `.github/workflows/macos-signed.yml` (tags `v*-vibe.*` + dispatch) builds "Moonlight Vibe" (`io.github.alantian.moonlight`), fastlane match developer_id readonly, inside-out hardened-runtime signing, notarize + staple, verify; release.yml attaches `Moonlight-Vibe-<tag>.dmg` next to the unsigned DMG. Linux build OK; macOS signing path only verifiable on GitHub with the secrets. Needs: owner sets `MATCH_PASSWORD`, `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `APPLE_TEAM_ID` on alantian/moonlight-qt, review, merge, then first run `gh workflow run macos-signed.yml -R alantian/moonlight-qt --ref vibe` (dispatch needs the file on the default branch). Details: docs/macos-signing.md.
 - **`ios-signed-testflight`, 2026-12-09 — implemented, not merged.** `feat/ios-signed-testflight` tip `ea77eb4` (moonlight-ios): fastlane match (readonly, jerryli27/apl_cred) + `.github/workflows/testflight.yml` (tags `v*-vibe.*` + dispatch) build signed "Moonlight Vibe" (`io.github.alantian.moonlight`, team 654S6DYXS8) for iOS + tvOS and upload to TestFlight (internal); ipa.yml / project file unchanged. Setup: docs/building.md "iOS signed TestFlight builds". Next: review; owner sets secrets `MATCH_PASSWORD`, `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (raw .p8 text) **before the next iOS vibe tag** (a tag build fails red without them); after the merge: `gh workflow run testflight.yml -R alantian/moonlight-ios --ref vibe -f platforms=both -f upload=false`, then `-f upload=true`. Owner decisions: export compliance (upstream's `ITSAppUsesNonExemptEncryption=false` kept), tvOS 120 Hz private API in an App Store-signed build.
