@@ -189,6 +189,9 @@ pw_tip="$(git -C "$PW" rev-parse -q --verify "origin/vibe^{commit}")" || { unk "
 while IFS='	' read -r repo path; do
   c="$WS_ROOT/mine/$repo"
   if ! git_valid_clone "$c"; then unk "mine/$repo missing"; continue; fi
+  if [[ "$REF" != vibe ]] && ! git -C "$c" rev-parse -q --verify "origin/$REF^{commit}" >/dev/null; then
+    info "$repo has no origin/$REF (item doesn't touch it)"; continue
+  fi
   sha="$(git -C "$c" ls-tree "origin/$REF" -- "$path" 2>/dev/null | awk '$2 == "commit" { print $3 }')"
   if [[ -z "$sha" ]]; then unk "$repo origin/$REF has no submodule at $path"; continue; fi
   [[ -n "$pw_tip" ]] || continue
