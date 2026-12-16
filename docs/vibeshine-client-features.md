@@ -491,7 +491,14 @@ before starting the game. Ignored by stock.
 
 *Canary `d6c7144b8` (2026-12-04):* the host `high_quality_audio` option is retired; the
 Dolby bitrate now follows the client's ANNOUNCE `x-nv-audio.surround.AudioQuality`, and the
-reply echoes it. See §25.10.
+reply echoes it. See §25.10. Standard (0): 128 kbit/s stereo, 384 AC-3 5.1, 192 E-AC-3 5.1;
+high (1): 192, 640, 384. The reply header `x-nv-audio.surround.AudioQuality` is sent only for an
+accepted Dolby codec. **Client (🚧 `feat/cc-dolby-audio-quality`):** CC flag
+`AUDIO_CODEC_FLAG_DOLBY_HIGH_QUALITY` (0x100 in `supportedAudioCodecs`) sends AudioQuality=1 only
+when `x-ss-audio-codec-accept` is sent; without it, and for Opus/stock hosts, ANNOUNCE is unchanged
+(Opus surround layout untouched). `LiGetNegotiatedAudioQuality()` returns the confirmed tier
+(-1 unknown). Android: "High-quality Dolby audio" (`checkbox_dolby_high_quality`, off, dependent on
+Dolby passthrough). Qt/iOS n/a (no Dolby path).
 
 ## 17. Capture-timing metadata (*canary only*)
 
