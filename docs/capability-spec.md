@@ -151,6 +151,14 @@ Sunshine `738edb64` for what hosts send. Rule ids (PW-1, ...) are referenced fro
 | Stock behaviour | The fields are absent, so nothing is shown. |
 | Clients | Qt `LaunchWarning::parse` (also rejects duplicates, DTDs and responses > 16 KiB). Android reads the fields in `NvHTTP.launchApp` without response-size, duplicate or `gamesession` checks, and `Game.displayClientWarning` strips Cc/Cf characters, collapses whitespace and truncates to 300 characters + "…" (finding F7). iOS `StreamManager handleClientWarningInResponse` (512-byte limit). |
 
+### CM-1: controller model in the arrival (RTSP DESCRIBE, common-c)
+
+| | |
+|---|---|
+| Rule | The controller-arrival `type` byte carries the family (`LI_CTYPE_*`) in the low nibble and a model (`LI_CMODEL_*`, Sunshine's `platf::gamepad_model_t`: 1 Xbox 360, 2 Xbox One, 3 Xbox Series, 4 DualShock 4, 5 DualSense, 6 Switch Pro) in the high nibble only when the host is Sunshine (`IS_SUNSHINE()`) and `a=x-ss-general.featureFlags` has `LI_FF_CONTROLLER_MODEL` (0x04). Clients always pack `LI_CTYPE_WITH_MODEL(family, model)`, with a model only when it agrees with the family; common-c strips the nibble for every other host. Family checks (speaker PCM on `LI_CTYPE_PS`) use `LI_CTYPE_FAMILY()`. SunshineStream/Sunshine@6537135 (#6251). |
+| Stock behaviour | Older Sunshine, Vibeshine (featureFlags 0x01/0x02 as of 9a05afeb9) and GFE (no arrival packet) get the plain family byte as before. |
+| Clients | common-c `sendControllerArrivalEvent` (tests/test_controller_model.c). Qt `ControllerModel::arrivalType()` (SDL controller type; Xbox Series by mapped Share button or VID 045e PID 0b12/0b13). Android `MoonBridge.guessControllerModel()` (SDL controller list by VID/PID) + `ControllerModel.pack()`. iOS: not yet (ios-controller-model-arrival). Automatic, no setting. |
+
 ### Other launch parameters (no gate: ignored by stock hosts)
 
 | Param | Rule | Clients |
