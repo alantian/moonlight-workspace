@@ -290,9 +290,11 @@ Timings (VM: 8 vCPU, 16 GB, 2026-12-03, `vibe` 222c83f40): shipping the source (
   fails before upload if the IPA's SDK is older than 27 (`MIN_SDK_MAJOR`). Upstream's `ci.yml` keeps upstream's runner and Xcode
   (`xcode-27` since upstream 7676fde, default Xcode). Minimum OS: since the 2026-12-17 upstream catch-up
   (owner decision) every iOS/tvOS target (apps, the moonlight-common library, tests) uses upstream's
-  `$(RECOMMENDED_IPHONEOS/TVOS_DEPLOYMENT_TARGET)` (upstream d31febf "Remove support for iOS 17 and earlier": iOS/iPadOS/tvOS
-  18 with Xcode 27); our earlier 15.0 pins are gone (releases up to `v9.0.2-vibe.14` were the last for iOS/tvOS 15-17).
-  `ipa.yml` prints the built `MinimumOSVersion`. The project's toolchain header
+  `$(RECOMMENDED_IPHONEOS/TVOS_DEPLOYMENT_TARGET)` (upstream d31febf, titled "Remove support for iOS 17 and earlier",
+  but Xcode 27.1/27.2 resolve it to **17.0**: CI compiles with `-target arm64-apple-ios17.0` / `tvos17.0`), so the
+  minimum is iOS/iPadOS/tvOS 17; our earlier 15.0 pins are gone (releases up to `v9.0.2-vibe.14` were the last for
+  iOS/tvOS 15-16). Keep `@available` guards for APIs newer than 17.0 (e.g. the iOS 17.5 Pencil squeeze). `ipa.yml`
+  prints the built `MinimumOSVersion`. The project's toolchain header
   path is `$(TOOLCHAIN_DIR)` (`upstream-fix/xcode-toolchain-include`; a hardcoded `/Applications/Xcode.app` broke
   any non-default Xcode with "Redefinition of module 'SwiftBridging'").
 - Tests (`ios-xctest`): the shared schemes `Moonlight` / `Moonlight TV` carry XCTest unit targets
