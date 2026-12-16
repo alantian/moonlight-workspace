@@ -1,4 +1,4 @@
-# Status (updated 2026-12-03)
+# Status (updated 2026-12-17)
 
 All `alantian/*` forks have a pushed `vibe` branch (GitHub default). Every merged feature was
 reviewed by an independent agent and builds (`tools/build-qt.sh`, `tools/build-android.sh`, iOS CI,
@@ -70,6 +70,7 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Run 2026-12-17 (bookkeeping):** merged since last note: common-c `cc-dolby-audio-quality`, qt `vibeshine-game-exit-disconnect` (android counterpart 507e84a84 on its branch); `pyrowave-pin-check` fix (a missing `--ref` branch in a client is not drift). Pending: `feat/and-metered-vpn-wifi`, `ios-upstream-catchup-1217` review. No CI workflow/signing changes in this step.
 - **`ios-upstream-catchup-1217`, 2026-12-17 — implemented, CI green, review pending (not merged).** `feat/ios-upstream-catchup-1217`
   tip `911a8b4` (moonlight-ios): `git merge upstream/master` (0f6c804, 48 commits) with upstream's UIScene, pairing/keypair/
   unique ID through common-c + keychain, video scaling, SDL3 and prebuilt deps; common-c bumped to vibe `190e3df`;
