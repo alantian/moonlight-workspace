@@ -54,6 +54,7 @@ Status legend: ✅ same everywhere (case style aside) · 🔧 drift, fixed on `f
 | **Enable debug logging** | `debuglogging` (all) | off | on/off | same · Debug logging group | same · Debug logging category | same · Debug logging; tvOS Debug logging group | ✅ |
 | **Export logs (ZIP)** | action | — | — | same (+ "Open log folder") | same | same; tvOS n/a | ✅ |
 | **Sleep Host** (action) | — | — | — | "Sleep Host" · PC tile menu | was "Sleep host" → "Sleep Host" · PC menu (Title Case like the other PC menu items) | was "Sleep PC" → "Sleep Host" · PC long-press menu | 🔧 |
+| **Quit App and Sleep Host** (action) | — | — | — | "Quit App and Sleep Host" · PC tile menu, replaces Sleep Host while the host reports a running app; confirmation dialog of the same title | same · PC menu (replaces Sleep Host while an app runs) | same · PC long-press menu; confirm button "Quit and Sleep" | ✅ on 🚧 `feat/host-sleep-quit-first` (Qt, And, iOS/tvOS): quit via /cancel (Quit App ownership check), stop on failure, then re-read /power-actions/v1 every 500 ms for ≤ 5 s while granted but SleepAvailable=0, then one POST |
 | **YUV 4:4:4** | stock `yuv444` / `checkbox_enable_yuv444` / `enableYUV444` | off | on/off | stock "Enable YUV 4:4:4" (covers PyroWave too) | "YUV 4:4:4 (PyroWave)" · Advanced Settings | "YUV 4:4:4 (PyroWave)" · PyroWave section | ⚠️ Android's and iOS's apply to PyroWave only, so the suffix is accurate; Qt keeps the stock label |
 
 Per-launch virtual-display menu verbs follow each client's stock app menu: Android "Start …"
