@@ -187,19 +187,21 @@ dropped or rewritten upstream in Nonary. All other regression checks and all 7 c
 > **Update (882dea7):** the 3 obsolete `input_motion` checks were replaced by wrap-around checks
 > (mod 4 for GFE, mod 16 for Sunshine-family hosts); `run-regressions.sh` is now fully green.
 
-## Last-reviewed shas (catch-up triage 2026-12-03)
+## Last-reviewed shas (catch-up triage 2026-12-17)
 
-Tips reviewed in this pass (compare against `origin/<branch>`; several local clones have a different checked-out HEAD). Previous pass: 2026-11-30.
+Tips reviewed in this pass (compare against `origin/<branch>`; several local clones have a different checked-out HEAD). Previous pass: 2026-12-03.
 
 | Fork | Branch | Last-reviewed | New since previous pass |
 |---|---|---|---|
-| Nonary | master | `f0de13cb` | none (2026-11-29: `f0de13c` fresher capture-clock bound → cc-capture-clock-bound, done) |
+| Nonary | master | `3904f225` | 2026-12-17: **`3904f22`** DualSense extended output controls (host→client 0x5506: player LEDs, LED brightness, mic LED, speaker/headphone volume; opt-in through `x-ml-general.featureFlags` 0x10 when the client registers `LiSetDualSenseOutputCallback`), client→host 3.5 mm jack / mic-mute status (input magic 0x5500000A) and controller mic audio (0x5603, `LiSetControllerMicEnabled`). Labelled a Vibepollo extension; Vibeshine master (pin 4ea115e8, last commit 2026-12-04) has no host side yet, so nothing usable today and no row. Revisit (merge Nonary/master into our common-c, then client wiring) once Vibeshine handles 0x5506 / 0x5603 — check `docs/vibeshine-client-features.md`. |
 | ClassicOldSong | master | `c9994368` | none |
-| jlobue10 | pyrowave | `13be643b` | 2026-12-03: 48 commits after `45bc817`: a merge of upstream through 94c65fd (we have those through our own upstream merges), Nonary's capture-timing series and per-launch PyroWave offer (have), `d69948d` test for the per-launch fallback, and **`bad7f99`** "Keep ENet from discarding unreliable input packets": ENet's packet throttle drops a share of *unreliable* packets at the sender whenever a round trip is slower than its recent best (`enet/protocol.c`, `packetThrottleCounter > packetThrottle`), and the control stream's 100 ms reliable ping feeds it, so on Wi-Fi/VPN the client discards some of its own touch, pen, controller-touchpad and motion packets; fix sets `packetThrottleDeceleration = 0` and `packetThrottle = packetThrottleLimit` on the control peer after connect (client side only) + `tests/test_enet_throttle.c` → `cc-enet-input-throttle`. The bug is upstream's (upstream-fix candidate). |
-| karsyboy | master | `4e9786e2` | 2026-12-03: upstream merge + `4e9786e` `x-ss-pyrowave.linkMbps` SDP echo when the host offers it (Pyroshine contract; Vibeshine takes `pyrowaveLinkMbps` at launch). Nothing to port. |
-| qiin2333 | mic | `b5346bca` | 2026-12-03: `0bebe7a` RFC 8888 per-packet video feedback on the control channel (`RtpCcfb.h`, Foundation Sunshine only), `b5346bc` dedicated PyroWave bitrate after negotiation (own PyroWave contract; ours is pyrowave-stock-fallback-bitrate), `a806c62` enet bump (upstream). Nothing to port. |
+| jlobue10 | pyrowave | `1035adbb` | 2026-12-17: upstream sync (`1035adb`: upstream through 10f876b, incl. the PyroWave reserved values 7a4d01a, received byte counts, MPEG-2/H.263+ negotiation) + the same Nonary DualSense commit (`3d08bd3`) + `4ce1474` re-indent and a test of the PyroWave capability-bit move. Nothing to port (we merge upstream ourselves; wire values tracked as pyrowave-upstream-wire-values). |
+| karsyboy | master | `cc80b4f1` | 2026-12-17: upstream PyroWave reservation adopted (`cc80b4f`, `13755e1`), nanors bump. Nothing to port (pyrowave-upstream-wire-values). |
+| qiin2333 | mic | `39e442e1` | 2026-12-17: `39e442e` `LI_CCAP_DUALSENSE_IDENTITY` for controller arrival (Foundation Sunshine / V+ contract). Nothing to port. |
 | MoonCastDev | mooncast-android | `f71557ec` | none |
-| andygrundman | andyg.xbox-oct-2026 | `8d665ce9` | none |
+| andygrundman | andyg.xbox-oct-2026 | `c68523c8` | 2026-12-17: `c68523c` SPTP (Simple Precision Time Protocol, Meta's library) so the client can use timestamps on the host's clock. Host side only on Vibeshine branch `andyg.sptp-clock-sync`, not master; watch, no row (our cc-capture-clock-bound covers clock mapping today). |
+
+Other source (not a tracked fork): anyosag/LuzLunar (Qt fork, see docs/forks-moonlight-qt.md) carries common-c patches as files; its patch 0006 (input send latency) → `cc-input-send-latency`.
 
 Note for client ports: upstream **Sunshine** sends control packet **0x5504 = set player indicator LEDs**
 (`ref-repos/servers/sunshine/src/stream.cpp:72`); MoreOrLessSoftware's common-c/Android (`423694dd`) consume it.

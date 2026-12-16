@@ -235,7 +235,7 @@ Nothing was cloned for this survey (read-only `gh api`); only `ref-repos/forks/a
 8. **andygrundman Metal renderer + pacing + 4:4:4**, then spatial audio / float32 Opus.
 9. **Auto-reconnect / in-stream quality change** (kiyor `f6bf0330`, `c0b845be`); stream menu from Penumbra `d767f3d5`.
 
-## Last-reviewed shas (survey 2026-11-29, catch-up triage 2026-12-03)
+## Last-reviewed shas (survey 2026-11-29, catch-up triage 2026-12-17)
 
 Next triage starts from these.
 
@@ -246,21 +246,22 @@ Next triage starts from these.
 | ScaryFr92/penumbra-ios | master | `7e977357` |
 | Neguete10/twilight-ios | master | `9c5045be` |
 | zpaulsgrove | master / perf/hot-path-simplify | `39575539` / `ad753b02` |
-| andygrundman | andyg.ios-frame-pacing-metal / andyg.ios-metal-squash / andyg.ios-spatial-audio / andyg.ipad-external-display | `57d40a5b` / `b2092541` / `982925f5` / `23450d16` |
-| benjweaver | modern-ui | `929043ba` |
+| andygrundman | andyg.ios-frame-pacing-metal / andyg.ios-metal-squash / andyg.ios-spatial-audio / andyg.ipad-external-display | `57d40a5b` / `0aba4d87` / `982925f5` / `23450d16` |
+| benjweaver | modern-ui | `1a87fad9` |
 | The-Fried-Fish/VoidLink | Integration | `abc4fc2a` |
 | kiyor | master | `01c34614` |
 | cole-titze | master | `1c2aac06` |
 | codms-ai | master | `f85c349f` |
 | chkkv | master | `f8e51154` |
-| craigmdennis/moonlight-tvos | master | `e25b30d1` |
+| craigmdennis/moonlight-tvos | master | `618ff366` |
 | ottogiron | otto | `14280664` |
 | jonahnm | master | `90143f91` |
-| DELOS-STREAM/DELOS-apple | main | `956db8f4` |
-| lajoerkk/moonlight-120hz | tvos-120hz-public | `206d97cb` |
+| DELOS-STREAM/DELOS-apple | main | `0916d273` |
+| lajoerkk/moonlight-120hz | tvos-120hz-public | `9397c4cb` |
 | upstream open PRs | — | newest seen #739 (2026-11-19) |
 
 - 2026-11-30 triage: all tracked iOS forks unchanged except DELOS-STREAM/DELOS-apple (47 commits, Swift rewrite: mirrors Delos Android — rumble intensity/Haptic feel `66c97a56` (already done as ios-rumble-intensity), Joy-Con pair rumble `9a7799ff`, audio-engine stall rebuild + media-services-reset recovery `a9b4a13d` (AVAudioEngine-specific, not our AudioQueue path), PS Remote Play, per-app settings, UI regroup). Nothing to port; the Joy-Con idea is tracked for Android (`and-joycon-combined-rumble`). The-Fried-Fish/VoidLink is gone (404).
 - 2026-11-30: JKGiova/moonlight-tvos-pyrowave read at main `8167259`; ported files as of `beb3820` (Apple5 portable decoder, MIT) into ios vibe c7e335a. Upstreamable note for JKGiova: their 10-bit pack `round(v*1023)<<6` is off by one LSB for codes ≥ ~512 when the host sends P010-style (code<<6) values; we write the decoder's R16 values unchanged.
 - 2026-12-03 triage: unchanged except three. **benjweaver** `ad87a621`→`929043ba` (8 commits): on-screen game controls overhaul (`6aab7ae`, +2.2k lines), controls decoupled from the touch mode, host-key bars (Windows/Linux keys per `<HostPlatform>`), customizer sheet — their modern-ui redesign, skip (the touch/Pencil series we ported is unchanged). **DELOS-STREAM/DELOS-apple** `136967f5`→`956db8f4` (14 commits): per-choice help texts, aspect-ratio filter, Siri Remote hints, tutorial, PlayStation Remote Play, Mac language choice — own shell, nothing to port. New, added to repos.tsv: **lajoerkk/moonlight-120hz** (tvOS, 5 commits on upstream, 2★): `1f45b877` switches the Apple TV's HDMI output to a 1080p/1440p **120 Hz** mode for the stream (SDR or HDR10) through the private `CADisplay` class (`displays` → `TVOut` → `availableModes` → `setCurrentMode:`, restored on exit), lifts the `maximumFramesPerSecond` clamp only when such a mode exists, adds a presentation counter and a minimal tvOS SceneDelegate (we have ios-uiscene) → `ios-tvos-120hz` (opt-in; private API, so sideload builds only). Other tracked tips re-checked through the GitHub API on 2026-12-03 (zpaulsgrove, cole-titze, codms-ai, chkkv, craigmdennis, ottogiron, jonahnm, andygrundman side branches): unchanged.
 - GitHub re-scan 2026-12-03 (forks of moonlight-stream/moonlight-ios pushed after 2026-11-30): `aeone` (8 ahead = upstream PR #730 merged into its master; see the PR table), `jmmorgado/starlight-ios` (146 ahead, for the Rubylight host), `daniel-zn/artemis-ios` (88 ahead, Apollo client on the App Store), `JmJ0809/moonlight-mytune` (Korean IME keys), `simulaxx/moonlight-ios-fh` (Foghub rental), `NicolasGuilloux/moonshine-iOS` (controller-first library UI); `sffinx`, `Starttoaster`, `TimTh3Enchant3r`, `IsThisMeta1`: nothing ahead or not comparable. None added besides lajoerkk.
+- 2026-12-17 triage: **benjweaver** `929043ba`→`1a87fad9` (5 commits, `901ff43` +3.7k lines): remote-desktop UX suite of their modern-ui redesign (keyboard bar, rotation lock, viewport shift, AutoStreamSize) — skip. **lajoerkk** `206d97cb`→`9397c4cb`: README only. **craigmdennis/moonlight-tvos** `e25b30d1`→`618ff366` (20 commits, "Selene" rebrand): `8344700a` sleep through Vibepollo's `/power-actions/v1` (we have it as ios-host-actions); the host refuses sleep while an app is retained for Resume, so their tile item became "Quit and Sleep" (quit the running app first, stop if the quit fails) → `host-sleep-quit-first` (Qt+And+iOS; ours tells the user to end the game first). `9046ae96` one tile per PC with records under two host IDs (host reinstall), `7646bb18` host box art / host failure sentence, tvOS deprecation fixes: not needed. **andygrundman** `andyg.ios-metal-squash` `b2092541`→`0aba4d87`: upstream merge + README warnings. **DELOS-STREAM/DELOS-apple** `956db8f4`→`0916d273` (296 commits): Delos shell ports (Pearl/Tide upscaler and frame generation, stats notch, Kishi rumble, PlayStation, Auto surround `d7046614` — tracked for Android as `and-surround-auto`; iOS counterpart can follow it). Others unchanged (zpaulsgrove, codms-ai, chkkv, ottogiron, jonahnm checked through the GitHub API; cole-titze/moonlight-ios is gone, 404).
