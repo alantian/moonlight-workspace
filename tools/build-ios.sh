@@ -27,6 +27,7 @@ case "$WHICH" in
 esac
 
 sync_submodules "$SRC"
+ios_fetch_deps "$SRC" || die "could not fetch the prebuilt iOS dependencies (setup-deps.py)"
 
 OUT="$ROOT/build/ios-$(basename "$SRC")"
 [[ -n "${CLEAN:-}" ]] && rm -rf "$OUT"

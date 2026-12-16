@@ -145,6 +145,24 @@ sync_submodules() {
     fi
 }
 
+# ios_fetch_deps <moonlight-ios checkout>
+# Upstream moonlight-ios (18f5040) no longer commits libs/: its setup-deps.py downloads the prebuilt
+# SDL3/opus/FFmpeg/OpenSSL/expat release asset of moonlight-stream/moonlight-mobile-deps into libs/.
+# Runs it (our own fork's copy, never a ref-repos one) when libs/ is missing or setup-deps.py changed
+# since the last run (stamp in libs/). No-op for older checkouts without setup-deps.py.
+ios_fetch_deps() {
+    local src="$1" want have=""
+    [ -f "$src/setup-deps.py" ] || return 0
+    want="$(git -C "$src" hash-object setup-deps.py)" || return 1
+    [ -f "$src/libs/.ws-deps-stamp" ] && have="$(cat "$src/libs/.ws-deps-stamp")"
+    if [ -d "$src/libs" ] && [ "$have" = "$want" ]; then
+        return 0
+    fi
+    echo ">> fetching prebuilt dependencies (setup-deps.py) in $src"
+    ( cd "$src" && python3 setup-deps.py ) || { echo "!! setup-deps.py failed"; return 1; }
+    echo "$want" > "$src/libs/.ws-deps-stamp"
+}
+
 # ---------------------------------------------------------------------------------------------
 # Multiple devboxes (see docs/SETUP.md "Multiple devboxes"): several machines share the same
 # GitHub repos. Stateless: no machine identity anywhere; shared state lives only in git on GitHub

@@ -20,6 +20,7 @@ SECS="${SMOKE_SECONDS:-10}"
 case "$WHICH" in ios) T=(ios) ;; tvos) T=(tvos) ;; all) T=(ios tvos) ;; *) die "ios|tvos|all" ;; esac
 
 sync_submodules "$SRC"
+ios_fetch_deps "$SRC" || die "could not fetch the prebuilt iOS dependencies (setup-deps.py)"
 OUT="$ROOT/build/ios-sim-$(basename "$SRC")"; mkdir -p "$OUT"
 RC=0
 

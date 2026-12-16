@@ -256,6 +256,10 @@ Timings (VM: 8 vCPU, 16 GB, 2026-12-03, `vibe` 222c83f40): shipping the source (
 
 ## moonlight-ios (macOS + full Xcode only)
 
+- Dependencies: upstream (18f5040) no longer commits `libs/`; `setup-deps.py` in the checkout downloads the prebuilt
+  SDL3 / opus / FFmpeg / OpenSSL / expat asset of the official `moonlight-stream/moonlight-mobile-deps` release into
+  `libs/` (gitignored). `build-ios.sh`, `smoke-ios-sim.sh` and `install-ios-device.sh` run it (`ios_fetch_deps` in
+  `tools/lib/common.sh`: when `libs/` is missing or `setup-deps.py` changed); the fork's workflows run it after checkout.
 - `xcodebuild archive` per scheme — `Moonlight` (iPhone + iPad, sdk `iphoneos`) and
   `Moonlight TV` (Apple TV, sdk `appletvos`) — with `CODE_SIGNING_ALLOWED=NO`, then the `.app`
   is zipped into `Payload/` → unsigned `.ipa` (no Apple Developer account; sideload with AltStore
@@ -283,10 +287,12 @@ Timings (VM: 8 vCPU, 16 GB, 2026-12-03, `vibe` 222c83f40): shipping the source (
   `XCODE_VERSION` (27.2: `sudo xcode-select -s /Applications/Xcode_27.2.app`), so builds use the iOS/tvOS 27.2 SDK
   that App Store Connect requires from April 2027 (ITMS-90725). Keep the three on the same version; each job prints
   `xcodebuild -version`, `ipa.yml` prints the app's `DTSDKName`/`MinimumOSVersion`, and the fastlane `beta` lane
-  fails before upload if the IPA's SDK is older than 27 (`MIN_SDK_MAJOR`). Upstream's `ci.yml` is untouched and
-  stays on `macos-latest` (Xcode 26.x), which keeps covering the older Xcode. All iOS/tvOS targets (apps, the
-  moonlight-common library, tests) pin the deployment target to 15.0 (Xcode 27's `RECOMMENDED_*_DEPLOYMENT_TARGET`
-  would be 17.0; upstream d31febf moves to the recommended value, so revisit the pin at the next upstream catch-up); the project's toolchain header
+  fails before upload if the IPA's SDK is older than 27 (`MIN_SDK_MAJOR`). Upstream's `ci.yml` keeps upstream's runner and Xcode
+  (`xcode-27` since upstream 7676fde, default Xcode). Minimum OS: since the 2026-12-17 upstream catch-up
+  (owner decision) every iOS/tvOS target (apps, the moonlight-common library, tests) uses upstream's
+  `$(RECOMMENDED_IPHONEOS/TVOS_DEPLOYMENT_TARGET)` (upstream d31febf "Remove support for iOS 17 and earlier": iOS/iPadOS/tvOS
+  18 with Xcode 27); our earlier 15.0 pins are gone (releases up to `v9.0.2-vibe.14` were the last for iOS/tvOS 15-17).
+  `ipa.yml` prints the built `MinimumOSVersion`. The project's toolchain header
   path is `$(TOOLCHAIN_DIR)` (`upstream-fix/xcode-toolchain-include`; a hardcoded `/Applications/Xcode.app` broke
   any non-default Xcode with "Redefinition of module 'SwiftBridging'").
 - Tests (`ios-xctest`): the shared schemes `Moonlight` / `Moonlight TV` carry XCTest unit targets

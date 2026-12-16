@@ -39,6 +39,7 @@ fi
 [[ -n "$DEVICE" ]] || die "no connected iPhone/iPad (plug it in, unlock it, Trust This Computer, enable Developer Mode)"
 
 sync_submodules "$SRC"
+ios_fetch_deps "$SRC" || die "could not fetch the prebuilt iOS dependencies (setup-deps.py)"
 OUT="$ROOT/build/ios-device-$(basename "$SRC")"; mkdir -p "$OUT"
 echo ">> building $CONFIG for device $DEVICE (team $TEAM, bundle id $BUNDLE_ID)"
 if ! ( cd "$SRC" && xcodebuild build -project Moonlight.xcodeproj -scheme Moonlight -configuration "$CONFIG" \
