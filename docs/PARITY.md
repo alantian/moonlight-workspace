@@ -185,6 +185,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | FEC shard size for host-capped `packetsize` | ✅ `71ae514` | |
 | Fresher capture-clock bound | ✅ `dd0bf6d` (cc-capture-clock-bound) | Bumped in Qt, Android and iOS. |
 | ENet packet throttle kept open (unreliable touch / pen / controller motion + touchpad packets no longer dropped at the sender on jittery links) | ✅ `1b495c2` (cc-enet-input-throttle, from jlobue10/moonlight-common-c@bad7f99) | Bumped in Qt `d408376a6`, Android `16543f532` and iOS `77b9d98` (2026-12-03), so = on all clients. Client-local, nothing negotiated; upstream-ready on `upstream-fix/enet-input-throttle`. |
+| Input send latency (controller packet not held behind the 1 ms mouse/pen batching sleep; control thread wakes every 1 ms for 50 ms after an input send so a lost input packet's resend isn't up to 10 ms late; user-interactive QoS for the input send / control receive threads on Apple) | 🚧 `feat/cc-input-send-latency` (from anyosag/LuzLunar@94658dd0 + 8c0a2db9, patch 0006) | Client scheduling only, no wire change, all hosts; upstream-ready on `upstream-fix/input-send-latency`. No client code or setting: Qt, Android and iOS get it with their next CC submodule bump (QoS part only affects Qt macOS + iOS/tvOS). |
 | Haptics / speaker PCM, Steam controller API, reassembly deadline | ✅ | |
 | `LiGetLastRtspFailure()` (narrow the 400 hint) | ❌ no row | Noted in announce-400-pacing-hint. |
 
