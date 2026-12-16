@@ -377,7 +377,11 @@ int main(int argc, char **argv) {
   cl.stageFailed = cl_stage_failed;
   cl.connectionStarted = cl_started;
   cl.connectionTerminated = cl_terminated;
+#ifdef HAVE_SET_LOGGING_CALLBACK
+  LiSetLoggingCallback(cl_log); /* common-c after upstream ec96ea0 */
+#else
   cl.logMessage = cl_log;
+#endif
   cl.connectionStatusUpdate = cl_status;
   LiInitializeVideoCallbacks(&dr);
   dr.setup = dr_setup;
