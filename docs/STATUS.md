@@ -70,6 +70,17 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **Catch-up 2026-12-17 — merged and released.** Upstream merged into all forks (common-c 35, Qt 23, Android 16,
+  iOS 48 commits incl. upstream's UIScene lifecycle + keychain pairing; iOS minimum now 17 per owner decision
+  "follow upstream"). Plus 17 reviewed items via one batch per repo, among them: game-exit quiet end (pinned-HTTPS
+  check), controller model on connect (all clients), quit before host sleep (all clients), PyroWave partial grace +
+  device keep-warm, input send latency, Dolby HQ audio (Android), metered VPN-over-Wi-Fi, Android surround auto +
+  4K TV surface size + battery poll fix, Qt touch edge gestures / reconnect cancel keys / gamepad poll thread / axis
+  fold / follow display mode, iOS setup-deps.py SHA-256 pin + symlink checks (upstream-fix/setup-deps-verify).
+  Tags: Qt `v6.2.0-vibe.14` (incl. signed DMG), Android `v12.2-vibe.11`, iOS `v9.0.2-vibe.15` (TestFlight + AltStore),
+  common-c `vibe.6`. Open: `ios-arrival-battery-else` (upstream bug), `e2e-pyrowave-stream-lost-buffers` (flake,
+  also an empty-frame variant), PyroWave wire-value watch item `pyrowave-upstream-wire-values`, big items awaiting
+  owner triage. New upstream-ready branches listed in docs/upstreamable.md.
 - **Run 2026-12-17 (bookkeeping):** merged since last note: common-c `cc-dolby-audio-quality`, qt `vibeshine-game-exit-disconnect` (android counterpart 507e84a84 on its branch); `pyrowave-pin-check` fix (a missing `--ref` branch in a client is not drift). Pending: `feat/and-metered-vpn-wifi`, `ios-upstream-catchup-1217` review. No CI workflow/signing changes in this step.
 - **`ios-upstream-catchup-1217`, 2026-12-17 — implemented, CI green, review pending (not merged).** `feat/ios-upstream-catchup-1217`
   tip `911a8b4` (moonlight-ios): `git merge upstream/master` (0f6c804, 48 commits) with upstream's UIScene, pairing/keypair/
