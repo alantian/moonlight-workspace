@@ -216,6 +216,8 @@ Nothing was cloned for this survey (read-only `gh api`); only `ref-repos/forks/a
   (single-app client), hekheler (embedded Tailscale), kumamuk-git (JIS keys, SonoBus audio), Security6699 (MOBA
   controls), MohammedScott (external monitor), PGSCOM (Pencil barrel roll), TimmyOVO/bodyhammer92 "Orion"
   (2024 native touch + MetalFX), seastwood (VoidLink + device gyro), 2026120105 (YOLO experiment).
+- **RamazanKara/nightjar** iOS/iPadOS/tvOS app (Rust engine + VideoToolbox/Metal, for its own Rubylight host): assessed
+  2026-12-18 with the Android app, not tracked. See docs/forks-moonlight-android.md §10.
 - **Not Moonlight-based**: AmanBhardwaj25/ChloroFrame (Swift/Metal Sunshine client, 15★), NickMagic25/swiftlight,
   Alumnae/PyrowaveCast, shoesio/steam-remote-play-tvos, punktfunk, slipstream, USBridge-Remote,
   razerofficial/Razer-PC-Remote-Play-ios (no licence).

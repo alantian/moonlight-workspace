@@ -305,6 +305,7 @@ How each fork's common-c `Limelight.h` compares:
 - **emog33k**: "LocalRDP" agent.
 - **Simiely**: connection-quality overlay.
 - **Kaynegiordano/KanePlay**: D3D11 frame doubler.
+- **RamazanKara/nightjar** desktop client (Rust, SDL3/FFmpeg, Windows/Linux/macOS; for its own Rubylight host): assessed 2026-12-18 together with the Android app, not tracked. See docs/forks-moonlight-android.md §10.
 - **laweirdo/bulan-qt**, **Djingerr/CocoOS**, **WonderwerksSoftware/perigee**, **BarMy49/perigee**: UI and console-shell reskins.
 
 ## Recommended port order

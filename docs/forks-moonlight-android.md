@@ -138,13 +138,74 @@ Licence: every fork below is GPL-3.0, the same as upstream. PyroWave itself is M
 - Features: touch, keyboard and gamepad UX, DualSense protocol (`91b6392f`), USB/IP to "StarCore PC" (`27b19702`), five settings profiles (`dd900633`). Commit messages are terse and in Chinese.
 - **Port rating: LOW.**
 
+## 10. RamazanKara/nightjar: "Nightjar" (assessed 2026-12-18, not tracked)
+
+- Repo: https://github.com/RamazanKara/nightjar. It is not a GitHub fork (~378★, GPL-3.0). It mirrors `client/` of the author's host repo
+  RamazanKara/Rubylight (its AGENTS.md: "`Rubylight/client/` is the sole editing source of truth"). Assessed at `main`
+  `5d815a92` (v7.9.6, 2026-12-17). A local clone may exist at `ref-repos/forks/RamazanKara__nightjar`; it is not in repos.tsv.
+- History: the full moonlight-android history (Cameron Gutman and others, 2013–2025, ~2.8k commits), then ~5.9k commits by
+  one author between 2026-09 and 2026-12-17 (~2.5k a month, up to ~40 a day). 157 carry `Co-Authored-By: Claude …` trailers, and some
+  commit bodies say "Not verified: not compiled or run yet (code-only phase)". Ported code is credited in `docs/index.md`
+  ("License and credits") and `CONTRIBUTORS.md`, but as re-implementations, not cherry-picks (no `cherry picked from`).
+- Architecture: **moonlight-common-c is gone.** Streaming is a Rust engine (`protocol/client` = nightjar-core: pairing/HTTP,
+  RTSP/SDP, control stream, FEC, video/audio receive). It has been the default since 2026-10-23, and the patched C engine was removed. The Android app is the
+  upstream Java UI, heavily rewritten, with JNI calls into Rust (`nightjar-policy` holds decisions shared with the other clients). The desktop (Windows/Linux/macOS),
+  iOS/iPadOS/tvOS and webOS clients are written in Rust (SDL3/FFmpeg, VideoToolbox+Metal). None of it can be cherry-picked into our C/C++/Java/ObjC trees.
+  Anything we take is a `Port:` re-implementation. Both sides are GPL-3.0, so reading and porting its Java is fine licence-wise.
+- Host side: **Rubylight** (RamazanKara/Rubylight, 501★, GPL-3.0, Windows only, AMD/NVIDIA) is the author's own host.
+  According to its README it "began as a fork of Vibepollo", with a lot taken from Foundation Sunshine (AlkaidLab/qiin2333) and Sunshine. Its
+  extensions use its own namespace: `a=x-rl-control`, `x-rl-roaming`, `x-rl-direct-input`, `x-rl-audio`, `x-rl-max-packet-size`,
+  `x-rl-video.fecGf16`, control messages 0x5530–0x5542 and 0x554C, plus a native HTTPS API for library, permissions, files, USB and co-op.
+  Vibeshine implements none of these. They don't matter to us unless the owner moves to Rubylight.
+- What it borrows, as credited by Nightjar itself (every original is already in repos.tsv):
+  - Artemis: the Apollo extensions and the MediaTek/Tegra/Snapdragon decoder keys.
+  - derflacco/Artemide: decoder keys, CPU warm-up, and the Android TV CompositorHeartbeat `784b4eca`.
+  - Moonlight X: the Exynos/Tensor keys and the Vulkan renderer @`3e6665e`.
+  - Moonlight V+ and V+ PC: the soft keyboard for host text fields, Snapdragon/Amlogic decoder details, and on the desktop D3D11, AI enhancement, USB and crash dumps.
+  - Nonary qt/common-c: the DualSense waveform 0x5601 and speaker PCM 0x5602. VRR pacing was checked against Nonary's.
+  - joemossjr16 and Themaister: PyroWave.
+  - jlobue10: Steam Controller 2026.
+  - jvanderv42/nightjar: per-controller gyro mapping. This is a fork of Nightjar itself.
+  - Upstream moonlight-qt: the desktop keyboard, controller and FFmpeg setup.
+- Every Vibeshine protocol feature it uses is already on our vibe branches:
+  - PyroWave framing with the UDP burst probe and frame pace (`qt-pyrowave-udp-probe`, `and-pyrowave-calibration`).
+  - Capture timing (`cc-capture-timing`), haptics/speaker PCM, and the Steam Controller.
+  - Dolby `AudioQuality` (`cc-dolby-audio-quality`) and `<HostPlatform>` (`host-platform-serverinfo`).
+  - Remote Monitor / Input-only (`*-remote-session-ux`) and auto-reconnect (`and-reconnect`, `qt-reconnect-deeplinks`).
+  - Its PyroWave "early decode" (records decoded while the frame still arrives) and its FEC/loss reports
+  (`x-ml-video.fecPercentage`) need Rubylight. "Real VRR" is a variant of Nonary's host-timestamp pacing (our `qt-vrr-pacer`,
+  `qt-nonary-unified-pacing`).
+- The game library (Steam/Epic/GOG/Xbox shelves, collections, play time) is host-side data from Rubylight's native library API.
+  With Vibeshine, Nightjar shows only `/applist` + `/appasset`, like any other client.
+- Genuinely novel and useful with a Vibeshine host. Backlog rows added 2026-12-18:
+  - `controller-outer-trigger-deadzone`: stick outer dead zone and trigger dead zone.
+  - `and-decoder-hang-vendor-key-fallback`: restart the decoder without the vendor low-latency keys after an input hang.
+  - `and-tv-compositor-keepalive`: Android TV compositor keepalive with auto-detect. derflacco wrote the original; Nightjar refined it.
+  - `fractional-vsync`, `network-drop-grace`, `wol-extra-addresses`, `and-frontend-export`.
+  - Big, needing owner triage: `console-library-ui`, `steamgriddb-artwork`, `stream-doctor`.
+- Skipped:
+  - The Obsidian Ruby UI and branding.
+  - Rubylight-only features:
+    - Frame Warp 2, phase lock and latch reports, cursor shapes 0x5540–0x5542 and automatic mouse mode.
+    - Couch Party Audio, Host Hub Sync, QR pairing and pairing approval.
+    - Continue here, guests, invites and co-op; launch curtain, Quick Suspend and Instant Replay.
+    - Roaming, NAT punch, wake relay; files, shared folders and USB.
+    - Keyboard follows text field, link and Wi-Fi hints, packed 4:4:4, HDR10+/DV/HLG signalling, 7.1.4, mic, clipboard sync.
+    - Mid-stream bitrate/fps change (0x5532), RTX toggles and frame generation.
+  - The Rust desktop, iOS and webOS clients.
+  - Its store and release tooling.
+- **Port rating: LOW as a tracked source.** It moves too fast and is too AI-churned to triage commit by commit (≈900 commits in the first 17
+  days of December), the engine is Rust, and nearly everything that sets it apart needs the Rubylight host. **Not added to repos.tsv.**
+  The projects it borrows from are already tracked. Re-check only if the owner asks, and do it by reading `docs/features.md` and
+  `docs/PARITY-MATRIX.md` (its "Host support" column separates Rubylight-only features from any-host ones), not the commit log.
+
 ## Noted, not cloned
 
 - **Gilleece/moonlight-android-xr** (539 stars, 276 ahead): OpenXR/3D, niche.
 - **bcrtvkcs/moonlight-zenith-android** (64 ahead) and **ductai199x desktop-mode** (28 ahead): small UX forks.
 - **Taveszfito/Artemis-Extended…** (DualSense controller emulation).
 - **Starwire** (`com.starwire`, used in zeedif/vibepollo-tuner benchmarks): no public source repo found.
-- **papi-ux/nova** (Kotlin, Polaris host) and **RamazanKara/nightjar** (Rust protocol core): separate codebases, not practical to port from.
+- **papi-ux/nova** (Kotlin, Polaris host): separate codebase, not practical to port from. **RamazanKara/nightjar**: assessed in section 10, not tracked.
 - **Nonary/moonlight-android**: last pushed 2022. Nonary's active client work is in **Nonary/moonlight-qt** and **Nonary/moonlight-common-c** (covered by the qt and common-c surveys). This is the reference PyroWave/VRR client for Vibeshine.
 
 ## Recommended port order (for a Vibeshine user)
