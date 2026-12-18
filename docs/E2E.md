@@ -109,11 +109,21 @@ node". For the PyroWave tests a dedicated host is started with `VIBESHINE_E2E_AL
   kept every core busy at each frame. Interleaved runs at load 15-40: default threads gave a median
   largest gap within a frame of 2.1-3.0 ms and gaps over 3 ms in 18-50 % of frames; 4 workers gave
   1.06 ms (the pacing itself), over 3 ms in 0-4 % of frames, and more fps (27-29 instead of 12-23).
-- **Loss checks in `pyrowave-stream`:** no kernel drop (UDP receive / send buffer, UDP errors and
-  interface drops of the client's and host's namespaces, `e2e_netcounters`), no hole other than a late
-  tail (interior holes, missing blocks), every lost buffer is one of common-c's logged partial
-  deliveries (`e2e-stream` counts them: `partial_tail_*` / `partial_other_*`), and late tails on at
-  most 5 % of the frames. They can still occur on a loaded machine (the pacer has no priority).
+- **Loss checks in `pyrowave-stream`:** (1) no kernel drop (UDP receive / send buffer, UDP errors and
+  interface drops of the client's and host's namespaces, `e2e_netcounters`); (2) no lost packet inside
+  a frame: `e2e-stream` looks at each delivered frame's buffer list and counts LOST buffers in one run
+  at the very end as `lost_tail_*`, all others as `lost_interior_*`, which must be 0 (common-c's log
+  reason is not enough: it says "tail" whenever the last packet is missing, even with interior holes
+  too); (3) no hole common-c delivered at the next block / frame boundary (log, `partial_other_*`);
+  (4) every lost buffer is in a frame tail and in common-c's log; (5) late-tail frames at most
+  max(2, 5 % of the frames received).
+  **What this can't tell:** common-c discards late packets of a delivered frame without a trace, so a
+  tail lost in the network looks like a late one. The checks catch interior loss and gross tail-cut
+  rates (a systematic cut, e.g. every frame), not a regression that cuts a few % of tails. The limit
+  is a trade-off: with LP_NUM_THREADS=4 the late-tail frames were 0-3 of about 230 per run (at most
+  1.4 %, load 3-15, 35 runs), so 5 % leaves about 3.5x margin; at load 15-40 the share of frames with a
+  pacing gap over 3 ms (the precondition) was 0-4 %, so a run on a heavily loaded machine can still
+  fail it. The floor of 2 frames keeps short / slow runs from failing on one or two late tails.
 - **The test picture** must be on the screen before the stream: without it the host encodes the
   entrypoint's changing root colours, 5-9 kB frames ("smallest frame" failed 2 of 12 runs on an idle
   machine, 2026-12-18). e2e-xapp had exited at once with "cannot open display": Xvfb resets itself when
@@ -535,14 +545,18 @@ e2e_test() {
   skip it (`E2E_ANDROID=0`), because an APK from another build says nothing about them. Likewise
   `qt-windows` runs only in Qt merges whose native VM build (`tools/build-qt-winvm.sh`, same gate)
   succeeded, on that package; otherwise the gate sets `E2E_WINVM=0` and it SKIPs.
-- **One gate's e2e step at a time per machine** (2026-12-18): the step holds a machine-local lock
-  (`build/locks/e2e-gate`, `machine_lock` in `tools/lib/common.sh`). A second gate prints
+- **One gate's e2e step at a time per machine** (2026-12-18): the step holds a per-user,
+  machine-wide lock, whatever checkout or worktree the gate runs from
+  (`${XDG_RUNTIME_DIR:-/tmp}/moonlight-locks-<uid>/e2e-gate`, a symlink naming the holder; `machine_lock`
+  in `tools/lib/common.sh`; `WS_LOCK_DIR` overrides the dir). A second gate prints
   `>> waiting for another e2e-gate on this machine: pid N, merge gate <kind> (<branches>)` every minute
-  until it is free. A lock whose holder process is gone (killed gate) is taken over; after
-  `E2E_GATE_LOCK_WAIT` seconds (default 3600) the gate runs anyway and says so; `E2E_GATE_LOCK=0`
-  skips the lock. Manual `run.sh` runs don't take it. Why: within one run the scheduler keeps
-  `solo` tests alone and caps the `timing` group, but two gates' runs at once share the CPU and
-  undo that (see "Concurrent runs" below). Checked by `tools/tests/multi-devbox.sh`.
+  until it is free. A lock whose holder process is gone (killed gate) is taken over (atomically:
+  under a second lock, after re-reading the holder); Ctrl-C / SIGTERM of the gate releases it. After
+  `E2E_GATE_LOCK_WAIT` seconds (default 3600), or if the lock dir can't be written, the gate warns and
+  runs anyway: the lock makes e2e results steadier, it doesn't make a merge correct, so it never blocks
+  one. `E2E_GATE_LOCK=0` skips the lock. Manual `run.sh` runs don't take it. Why: within one run the
+  scheduler keeps `solo` tests alone and caps the `timing` group, but two gates' runs at once share
+  the CPU and undo that (see "Concurrent runs" above). Checked by `tools/tests/multi-devbox.sh`.
 - The catch-up workflow's review step runs it when a feature touches common-c or connection code.
 
 ## CI (`.github/workflows/e2e.yml`)

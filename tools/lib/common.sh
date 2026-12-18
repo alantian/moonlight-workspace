@@ -192,43 +192,64 @@ ws_unlock() {
 }
 
 # machine_lock <name> [<wait-s>] / machine_unlock <name>
-# Machine-local mutex between whole tool runs (e.g. tools/merge-feature.sh's e2e step: two gates'
-# e2e runs at once share the CPU, so per-run scheduling such as the "solo" / "timing" groups means
-# nothing). A dir under $WS_LOCK_DIR (default $WS_ROOT/build/locks) with the holder's pid, its start
-# time (against pid reuse) and what it is (MACHINE_LOCK_WHAT). Stale (holder gone) -> taken over.
-# Says who holds it while waiting. Returns 0 when held (also if this process already holds it);
-# 1 after <wait-s> (default 3600): the caller decides whether to go on without it.
+# Machine-wide, per-user mutex between whole tool runs, from any checkout or worktree (e.g.
+# tools/merge-feature.sh's e2e step: two gates' e2e runs at once share the CPU, so per-run scheduling
+# such as the "solo" / "timing" groups means nothing). The lock is a symlink in $WS_LOCK_DIR (default
+# ${XDG_RUNTIME_DIR:-/tmp}/moonlight-locks-<uid>) whose target names the holder ("<pid>|<start time>"),
+# so taking it (ln -s) is atomic with its content; MACHINE_LOCK_WHAT goes to <name>.what for the
+# waiting message. A holder that is gone (pid dead, or reused: other start time) is removed under a
+# second lock (<name>.takeover, same kind) after re-reading the link, so two waiters can't remove a
+# fresh lock. Says who holds it while waiting. Returns 0 when held (also if this process holds it);
+# 1 after <wait-s> (default 3600); 2 if the lock can't be created at all (unwritable / missing dir).
+_ml_dir() { echo "${WS_LOCK_DIR:-${XDG_RUNTIME_DIR:-/tmp}/moonlight-locks-$(id -u)}"; }
 _ml_start() { ps -o lstart= -p "$1" 2>/dev/null | tr -s ' '; }
+_ml_me() { echo "$$|$(_ml_start "$$")"; }
+_ml_stale() {  # LINK-TARGET: 0 if its holder is gone
+    local pid="${1%%|*}"
+    [ -n "$pid" ] || return 0
+    ! kill -0 "$pid" 2>/dev/null || [ "$(_ml_start "$pid")" != "${1#*|}" ]
+}
+_ml_take() { ln -s "$2" "$1" 2>/dev/null; }   # PATH TARGET: atomic create-if-absent
 machine_lock() {
-    local d="${WS_LOCK_DIR:-$WS_ROOT/build/locks}/$1" max="${2:-3600}" waited=0 pid st said=0
-    mkdir -p "${d%/*}" || return 1
-    until mkdir "$d" 2>/dev/null; do
-        pid="$(cat "$d/pid" 2>/dev/null || true)"; st="$(cat "$d/start" 2>/dev/null || true)"
-        [ "$pid" = "$$" ] && return 0
-        if [ -n "$pid" ] && { ! kill -0 "$pid" 2>/dev/null || [ "$(_ml_start "$pid")" != "$st" ]; }; then
-            echo ">> $1 lock: holder pid $pid is gone; taking it over" >&2
-            rm -rf "$d"; continue
+    local dir d max="${2:-3600}" waited=0 me cur g said=0
+    dir="$(_ml_dir)"; d="$dir/$1"; me="$(_ml_me)"
+    mkdir -p "$dir" 2>/dev/null
+    while :; do
+        if _ml_take "$d" "$me"; then
+            echo "${MACHINE_LOCK_WHAT:-$(basename "$0")} since $(date '+%H:%M:%S')" >"$d.what" 2>/dev/null || true
+            [ "$said" -eq 0 ] || echo ">> $1 lock taken after ${waited}s" >&2
+            return 0
         fi
-        if [ -z "$pid" ] && [ "$waited" -ge 10 ]; then   # holder died between mkdir and writing its pid
-            echo ">> $1 lock: no holder recorded after 10 s; taking it over" >&2
-            rm -rf "$d"; continue
+        cur="$(readlink "$d" 2>/dev/null)" || cur=""
+        if [ -z "$cur" ] && [ ! -L "$d" ]; then
+            echo "!! $1 lock: cannot create $d (directory missing or not writable)" >&2
+            return 2
         fi
-        if [ $((waited % 60)) -eq 0 ]; then
-            echo ">> waiting for another $1 on this machine: pid ${pid:-?}, $(cat "$d/what" 2>/dev/null || echo '?') (${waited}s so far, max ${max}s)" >&2
-            said=1
+        [ "$cur" = "$me" ] && return 0
+        if [ -n "$cur" ] && _ml_stale "$cur"; then
+            # remove it under the takeover lock, and only if it still names the same dead holder
+            g="$(readlink "$d.takeover" 2>/dev/null)" || g=""
+            if [ -n "$g" ] && _ml_stale "$g"; then rm -f "$d.takeover"; fi
+            if _ml_take "$d.takeover" "$me"; then
+                if [ "$(readlink "$d" 2>/dev/null)" = "$cur" ]; then
+                    echo ">> $1 lock: holder pid ${cur%%|*} is gone; taking it over" >&2
+                    rm -f "$d"
+                fi
+                rm -f "$d.takeover"
+            fi
+        else
+            if [ $((waited % 60)) -eq 0 ]; then
+                echo ">> waiting for another $1 on this machine: pid ${cur%%|*}, $(cat "$d.what" 2>/dev/null || echo '?') (${waited}s so far, max ${max}s)" >&2
+                said=1
+            fi
         fi
-        [ "$waited" -ge "$max" ] && { echo "!! $1 lock: still held by pid ${pid:-?} after ${max}s" >&2; return 1; }
+        [ "$waited" -ge "$max" ] && { echo "!! $1 lock: still held by pid ${cur%%|*} after ${max}s" >&2; return 1; }
         sleep 1; waited=$((waited + 1))
     done
-    _ml_start "$$" >"$d/start"
-    echo "${MACHINE_LOCK_WHAT:-$(basename "$0")} since $(date '+%H:%M:%S')" >"$d/what"
-    echo "$$" >"$d/pid"
-    [ "$said" -eq 0 ] || echo ">> $1 lock taken after ${waited}s" >&2
-    return 0
 }
 machine_unlock() {
-    local d="${WS_LOCK_DIR:-$WS_ROOT/build/locks}/$1"
-    [ "$(cat "$d/pid" 2>/dev/null)" = "$$" ] && rm -rf "$d"
+    local d; d="$(_ml_dir)/$1"
+    [ "$(readlink "$d" 2>/dev/null)" = "$(_ml_me)" ] && rm -f "$d" "$d.what"
     return 0
 }
 

@@ -33,7 +33,7 @@ printf '/build/\n/mine/\n/ref-repos/\n/worktrees/\n' > "$T/seed/.gitignore"
   for i in a b c d e g h; do echo "| item-$i | Qt | test | todo | | note $i |"; done
   echo '| item-m | CC+Qt | test | todo | | multi-repo |'
   for i in r s t; do echo "| item-$i | CC | test | review | | resume $i |"; done
-  for i in b1 b2 b3 x1 x2 x3 c1 c2 c3 p1 p2 k1 k2 q1 e1 e2 r1 r2 n1 n2 w1 w2 z1 z2 z3 f1 f2 f3 u1 i1 i2; do echo "| item-$i | CC | test | review | | batch $i |"; done
+  for i in b1 b2 b3 x1 x2 x3 c1 c2 c3 p1 p2 k1 k2 q1 e1 e2 r1 r2 n1 n2 w1 w2 z1 z2 z3 f1 f2 f3 u1 i1 i2 l1; do echo "| item-$i | CC | test | review | | batch $i |"; done
   echo '| item-f | Qt | test | done | feat/item-f | finished |'
 } > "$T/seed/docs/backlog.md"
 echo base > "$T/seed/docs/shared.md"
@@ -374,13 +374,33 @@ wait "$pidA"; rcA=$?
 eq "gate lock: both gates land" "$rcA $rcB" "0 0"
 eq "gate lock: e2e steps one after the other" "$(awk '{print $2}' "$E2ESPANS" | tr '\n' ' ')" "start end start end "
 chk "gate lock: the second gate says it waits" grep -q 'waiting for another e2e-gate on this machine: pid [0-9]*, merge gate common-c (feat/item-z1)' "$T/mfB"
-chk "gate lock: released" not test -e "$T/locks/e2e-gate"
+chk "gate lock: released" not test -L "$T/locks/e2e-gate"
 # a dead holder's lock is taken over (the pid of a process that has ended)
-mkdir -p "$T/locks/e2e-gate"; sh -c 'echo $$' > "$T/locks/e2e-gate/pid"
+ln -s "$(sh -c 'echo $$')|Thu Jan  1 00:00:00 2026" "$T/locks/e2e-gate"
 push_feat cc feat/item-f3 now
 inA env E2E=1 MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD='true' tools/merge-feature.sh common-c feat/item-f3 item-f3 > "$T/mf" 2>&1; rc=$?
 eq "gate lock: stale lock taken over, gate lands" "$rc" 0
 chk "gate lock: takeover announced" grep -q 'e2e-gate lock: holder pid [0-9]* is gone; taking it over' "$T/mf"
+# a live holder (another process) is waited for, then given up on; the same process re-enters
+sleep 30 & hp=$!
+ln -s "$hp|$(ps -o lstart= -p "$hp" | tr -s ' ')" "$T/locks/xlock"
+( . "$TOOLS/lib/common.sh"; machine_lock xlock 2 ) > "$T/ml" 2>&1; rc=$?
+eq "machine_lock: live holder -> gives up after max wait" "$rc" 1
+chk "machine_lock: live holder -> says who holds it" grep -q "waiting for another xlock on this machine: pid $hp" "$T/ml"
+kill "$hp" 2>/dev/null; wait "$hp" 2>/dev/null; rm -f "$T/locks/xlock"
+( . "$TOOLS/lib/common.sh"; machine_lock xlock 2 && machine_lock xlock 2 && machine_unlock xlock ) > "$T/ml" 2>&1; rc=$?
+eq "machine_lock: re-entrant for its holder, released" "$rc $(test -L "$T/locks/xlock" && echo held || echo free)" "0 free"
+# an unusable lock dir fails at once (no spinning, no endless takeover)
+mkdir -p "$T/rolocks"; chmod 555 "$T/rolocks"
+t0=$(date +%s); ( WS_LOCK_DIR="$T/rolocks"; . "$TOOLS/lib/common.sh"; machine_lock xlock 30 ) > "$T/ml" 2>&1; rc=$?
+eq "machine_lock: unwritable dir -> rc 2" "$rc" 2
+chk "machine_lock: unwritable dir fails fast" test $(( $(date +%s) - t0 )) -le 2
+chk "machine_lock: unwritable dir says so" grep -q 'cannot create' "$T/ml"
+push_feat cc feat/item-l1 now
+WS_LOCK_DIR="$T/rolocks" inA env E2E=1 MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD='true' tools/merge-feature.sh common-c feat/item-l1 item-l1 > "$T/mf" 2>&1; rc=$?
+eq "gate lock: unusable lock dir -> the gate still lands" "$rc" 0
+chk "gate lock: unusable lock dir -> warning" grep -q 'running without the gate lock (lock dir unusable' "$T/mf"
+chmod 755 "$T/rolocks"
 unset WS_LOCK_DIR
 # push rejected without origin/vibe moving (rc 2): no fallback, merges kept, re-run resumes
 printf '#!/bin/sh\n[ -e "%s" ] && { echo "denied by test hook" >&2; exit 1; }\nexit 0\n' "$T/deny" > "$T/cc.git/hooks/pre-receive"; chmod +x "$T/cc.git/hooks/pre-receive"

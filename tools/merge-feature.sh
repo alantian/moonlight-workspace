@@ -35,9 +35,10 @@
 # harness and host images are not run again; smoke-h264 always runs) and, for qt / android merges,
 # --client <kind> (the other client's tests are skipped). E2E_FULL=1 runs everything.
 # E2E_RUN_CMD='<shell cmd>' replaces tools/e2e/run.sh (its arguments in "$@"; tool tests).
-# The e2e step holds a machine-local lock (build/locks/e2e-gate, tools/lib/common.sh machine_lock): a
-# second gate on the same machine waits for it ("waiting for another e2e-gate"), a dead holder's lock
-# is taken over, after E2E_GATE_LOCK_WAIT seconds (default 3600) it runs anyway; E2E_GATE_LOCK=0 skips it.
+# The e2e step holds a per-user machine-wide lock (${XDG_RUNTIME_DIR:-/tmp}/moonlight-locks-<uid>/e2e-gate,
+# any checkout; tools/lib/common.sh machine_lock): a second gate waits for it ("waiting for another
+# e2e-gate"), a dead holder's lock is taken over, Ctrl-C/TERM releases it; after E2E_GATE_LOCK_WAIT
+# seconds (default 3600) or if the lock dir is unusable the gate warns and runs anyway; E2E_GATE_LOCK=0 skips it.
 # WIN (default ON for qt, owner 2026-12-01): after the green Linux build (before E2E), also build
 # Windows x64 with MSVC under Wine (tools/build-qt-windows.sh, persistent build dir
 # build/qt-win-moonlight-qt, so successive merges are incremental). FAILED blocks the push like a
@@ -201,16 +202,25 @@ e2e_gate() {  # KIND: the e2e step of the gate (also re-run on its own once by -
     *) echo ">> e2e: no end-to-end tests for $1; skipped"; return 0 ;;
   esac
   # one gate's e2e step at a time on this machine (E2E_GATE_LOCK=0: don't wait; docs/E2E.md "Concurrent runs")
-  local locked=0
+  # The lock only makes e2e runs fairer, it doesn't make a merge correct: if it can't be had (held too
+  # long, or the lock dir is unusable) the gate warns and runs anyway rather than blocking merges.
+  local locked=0 lrc=0
   if [[ "${E2E_GATE_LOCK:-1}" != 0 ]]; then
-    if MACHINE_LOCK_WHAT="merge gate $KIND (${GATE_BRANCHES:-${BR:-?}})" machine_lock e2e-gate "${E2E_GATE_LOCK_WAIT:-3600}"; then locked=1
-    else echo "!! e2e: running without the gate lock (another gate held it for ${E2E_GATE_LOCK_WAIT:-3600}s)"; fi
+    MACHINE_LOCK_WHAT="merge gate $KIND (${GATE_BRANCHES:-${BR:-?}})" machine_lock e2e-gate "${E2E_GATE_LOCK_WAIT:-3600}" || lrc=$?
+    case $lrc in
+      0) locked=1
+         # Ctrl-C / kill while holding it: release our own lock (machine_unlock checks the holder)
+         trap 'machine_unlock e2e-gate; exit 130' INT
+         trap 'machine_unlock e2e-gate; exit 143' TERM ;;
+      1) echo "!! e2e: running without the gate lock (another gate held it for ${E2E_GATE_LOCK_WAIT:-3600}s)" ;;
+      *) echo "!! e2e: running without the gate lock (lock dir unusable, see above)" ;;
+    esac
   fi
   echo ">> e2e: ${and_env[*]} tools/e2e/run.sh --commonc $cc ${e2e_args[*]}"
   local rc=0
   if [[ -n "${E2E_RUN_CMD:-}" ]]; then env "${and_env[@]}" bash -c "$E2E_RUN_CMD" e2e-run --commonc "$cc" "${e2e_args[@]}" >> "$LOG" 2>&1 || rc=$?
   else env "${and_env[@]}" "$WS_TOOLS/e2e/run.sh" --commonc "$cc" "${e2e_args[@]}" >> "$LOG" 2>&1 || rc=$?; fi
-  [[ $locked -eq 0 ]] || machine_unlock e2e-gate
+  if [[ $locked -eq 1 ]]; then machine_unlock e2e-gate; trap - INT TERM; fi
   local np; np="$(grep -c "already passed for common-c" "$LOG" || true)"
   [[ "$np" == 0 ]] || echo ">> e2e: $np protocol test(s) skipped as already proven for this common-c (E2E_FULL=1 runs them)"
   if [[ $rc -ne 0 ]]; then
