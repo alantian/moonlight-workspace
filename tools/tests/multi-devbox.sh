@@ -396,6 +396,19 @@ t0=$(date +%s); ( WS_LOCK_DIR="$T/rolocks"; . "$TOOLS/lib/common.sh"; machine_lo
 eq "machine_lock: unwritable dir -> rc 2" "$rc" 2
 chk "machine_lock: unwritable dir fails fast" test $(( $(date +%s) - t0 )) -le 2
 chk "machine_lock: unwritable dir says so" grep -q 'cannot create' "$T/ml"
+# the lock dir: created mode 700; refused if it is a symlink (or not ours); nothing written beside the link
+( WS_LOCK_DIR="$T/newlocks"; . "$TOOLS/lib/common.sh"; machine_lock xlock 2 && ls -A "$T/newlocks" > "$T/mlls" && machine_unlock xlock ) > "$T/ml" 2>&1; rc=$?
+eq "machine_lock: new dir -> held, only the link in it" "$rc $(cat "$T/mlls")" "0 xlock"
+eq "machine_lock: new dir is mode 700" "$(ls -ld "$T/newlocks" | cut -c1-10)" "drwx------"
+ln -s "$T/newlocks" "$T/linklocks"
+( WS_LOCK_DIR="$T/linklocks"; . "$TOOLS/lib/common.sh"; machine_lock xlock 2 ) > "$T/ml" 2>&1; rc=$?
+eq "machine_lock: symlinked lock dir -> rc 2" "$rc" 2
+chk "machine_lock: symlinked lock dir says so" grep -q 'not a directory owned by' "$T/ml"
+# a real directory at the lock path is not a lock anyone holds
+mkdir "$T/newlocks/xlock"
+( WS_LOCK_DIR="$T/newlocks"; . "$TOOLS/lib/common.sh"; machine_lock xlock 2 ) > "$T/ml" 2>&1; rc=$?
+eq "machine_lock: directory at the lock path -> rc 2" "$rc $(ls -A "$T/newlocks/xlock" | wc -l | tr -d ' ')" "2 0"
+chk "machine_lock: directory at the lock path says so" grep -q 'is not a lock symlink' "$T/ml"
 push_feat cc feat/item-l1 now
 WS_LOCK_DIR="$T/rolocks" inA env E2E=1 MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD='true' tools/merge-feature.sh common-c feat/item-l1 item-l1 > "$T/mf" 2>&1; rc=$?
 eq "gate lock: unusable lock dir -> the gate still lands" "$rc" 0

@@ -35,7 +35,7 @@
 # harness and host images are not run again; smoke-h264 always runs) and, for qt / android merges,
 # --client <kind> (the other client's tests are skipped). E2E_FULL=1 runs everything.
 # E2E_RUN_CMD='<shell cmd>' replaces tools/e2e/run.sh (its arguments in "$@"; tool tests).
-# The e2e step holds a per-user machine-wide lock (${XDG_RUNTIME_DIR:-/tmp}/moonlight-locks-<uid>/e2e-gate,
+# The e2e step holds a per-user machine-wide lock (${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/moonlight-locks-<uid>/e2e-gate,
 # any checkout; tools/lib/common.sh machine_lock): a second gate waits for it ("waiting for another
 # e2e-gate"), a dead holder's lock is taken over, Ctrl-C/TERM releases it; after E2E_GATE_LOCK_WAIT
 # seconds (default 3600) or if the lock dir is unusable the gate warns and runs anyway; E2E_GATE_LOCK=0 skips it.

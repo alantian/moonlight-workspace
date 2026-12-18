@@ -547,7 +547,8 @@ e2e_test() {
   succeeded, on that package; otherwise the gate sets `E2E_WINVM=0` and it SKIPs.
 - **One gate's e2e step at a time per machine** (2026-12-18): the step holds a per-user,
   machine-wide lock, whatever checkout or worktree the gate runs from
-  (`${XDG_RUNTIME_DIR:-/tmp}/moonlight-locks-<uid>/e2e-gate`, a symlink naming the holder; `machine_lock`
+  (`${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/moonlight-locks-<uid>/e2e-gate`, a symlink naming the holder and
+  what it is, in a mode-700 dir that must be ours and not a symlink; `machine_lock`
   in `tools/lib/common.sh`; `WS_LOCK_DIR` overrides the dir). A second gate prints
   `>> waiting for another e2e-gate on this machine: pid N, merge gate <kind> (<branches>)` every minute
   until it is free. A lock whose holder process is gone (killed gate) is taken over (atomically:
