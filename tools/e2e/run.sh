@@ -223,7 +223,8 @@ if [ "$SKIP_PROVEN" = 1 ] && [ -z "$PROVEN_KEY" ]; then say "--skip-proven: off 
 
 # --- client container + common-c build --------------------------------------------------------
 "$E2E_ENGINE" network create "$E2E_NET" >/dev/null
-"$E2E_ENGINE" run -d --name "$E2E_CLIENT" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
+# shellcheck disable=SC2086  # E2E_LOG_ARGS (lib/e2e.sh): a word list
+"$E2E_ENGINE" run -d --name "$E2E_CLIENT" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" $E2E_LOG_ARGS \
     -v "$COMMONC:/src/commonc:ro,z" -v "$E2E_RUN_DIR:/out:z" "$CLIENT_IMG" sleep infinity >/dev/null
 say "building moonlight-common-c + e2e-stream"
 # shellcheck disable=SC2016  # expanded inside the container

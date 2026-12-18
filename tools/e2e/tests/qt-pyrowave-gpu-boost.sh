@@ -28,7 +28,7 @@ qt_pair() {
     qt_pair_plain "$@"
     # shellcheck disable=SC2016
     qt_exec sh -c 'c="$1"; mkdir -p "$(dirname "$c")"; touch "$c"
-        if grep -q "^\[General\]" "$c"; then sed -i "/^\[General\]/a pyrowavegpuboost=true" "$c"
+        if grep -q "^\[General\]" "$c"; then sed "/^\[General\]/a pyrowavegpuboost=true" "$c" >"$c.new" && mv "$c.new" "$c"
         else printf "\n[General]\npyrowavegpuboost=true\n" >>"$c"; fi' sh "$QT_CONF"
     e2e_expect "setting: pyrowavegpuboost=true saved" qt_exec grep -q '^pyrowavegpuboost=true' "$QT_CONF"
 }

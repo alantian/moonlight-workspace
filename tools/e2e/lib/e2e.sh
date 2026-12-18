@@ -34,7 +34,9 @@
 #   e2e_host_exec NAME CMD...            run CMD inside a host container (DISPLAY set to the Xvfb screen)
 #   e2e_host_spawn NAME CMD...           same, detached (returns at once; the process keeps running)
 #   e2e_pattern_start NAME / _stop NAME  show / remove the known test picture (colour bars + moving
-#                                        marker, tools/e2e/host/e2e-xapp.c) on the host's screen
+#                                        marker, tools/e2e/host/e2e-xapp.c) on the host's screen; start
+#                                        returns once the picture is drawn (up to 3 tries, else non-zero)
+#   e2e_pattern_state NAME               one line: e2e-xapp's pid/state/age and its output (diagnostics)
 #   e2e_net_disconnect NAME              take a container off the run's network (packets are dropped both ways)
 #   e2e_net_connect NAME                 put it back with the same IP address (and refresh the client's ARP entry)
 #   e2e_now_ms                           wall clock in ms (same clock as the "ms=" of e2e-stream tick lines)
@@ -43,6 +45,11 @@
 #   e2e_video_check DUMP OUT [opts]      decode an `e2e-stream --dump-video` file with FFmpeg and check it
 #                                        shows that picture (client/e2e_video_check.py); writes
 #                                        $E2E_ART/OUT.json, PNGs to $E2E_ART/OUT-png/ on failure
+#   e2e_netcounters NAME                 one line of a container's packet-drop counters (its own network
+#                                        namespace): udp_in, udp_out, udp_noports, udp_rcvbuf_err, udp_in_err, udp_sndbuf_err, udp_mem_err,
+#                                        eth_rx_drop, eth_tx_drop, softnet_drop (machine-wide) (diff two of them with e2e_netcounters_diff)
+#   e2e_netcounters_diff BEFORE AFTER    "k=after-before ..." for the counters of two e2e_netcounters lines
+#   e2e_netcounters_drops DIFF...        sum of the drop / error counters (not softnet_drop) in such diffs
 #   e2e_host_bitrate LOGFILE             last "Streaming bitrate is N" (bps) in a saved host log
 #   e2e_web_pin HOSTNAME PIN [NAME] [WEBPORT]  enter a client's pairing PIN in the host's web UI API, like
 #                                        a person would (retries until the host has the pending pairing);
@@ -53,6 +60,17 @@
 #   e2e_done                             end of test: exit 1 if any e2e_expect failed, else 0
 
 E2E_FAILS=${E2E_FAILS:-0}
+
+# Container logs go to a file per container, not to journald (podman's default here). journald
+# rate-limits per systemd unit, and every rootless container of the user shares one, user@<uid>.service:
+# 10000 lines per 30 s (scaled up with free disk space: 22500 here on 2026-12-18) for ALL of them.
+# Two runs at once (two merge gates, verbose hosts, an emulator) went over it, and journald dropped whole stretches of host logs, so checks on `podman logs`
+# failed ("host saw 4 sessions" with 2-3 in the log, 2026-12-03). E2E_LOG_ARGS: word list for `run`.
+case "$(basename "${E2E_ENGINE:-podman}")" in
+    podman*) E2E_LOG_ARGS="--log-driver k8s-file" ;;
+    docker*) E2E_LOG_ARGS="--log-driver json-file" ;;
+    *) E2E_LOG_ARGS="" ;;
+esac
 
 e2e_log() { echo "    [$(date +%H:%M:%S)] $*" >&2; }
 
@@ -78,8 +96,8 @@ e2e_host_start() {
     bin="$(echo "$line" | cut -d'|' -f6)"
     img="$(cat "$E2E_RUN_DIR/image-$kind")" || return 2
     for kv in "$@"; do envs+=(-e "$kv"); done
-    # shellcheck disable=SC2086  # E2E_HOST_RUN_ARGS is a word list on purpose
-    "$E2E_ENGINE" run -d --name "$name" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
+    # shellcheck disable=SC2086  # E2E_HOST_RUN_ARGS and E2E_LOG_ARGS are word lists on purpose
+    "$E2E_ENGINE" run -d --name "$name" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" $E2E_LOG_ARGS \
         ${E2E_HOST_RUN_ARGS:-} -e HOST_BIN="$bin" ${envs[@]+"${envs[@]}"} "$img" >/dev/null || return 1
     # ready = serverinfo answers and the X screen it captures is up (the entrypoint waits only 5 s
     # for Xvfb; on a busy machine it can take longer, and a session started before it fails)
@@ -105,12 +123,30 @@ e2e_host_exec() { local n="$1"; shift; "$E2E_ENGINE" exec -e DISPLAY=:99 "$n" "$
 e2e_host_spawn() { local n="$1"; shift; "$E2E_ENGINE" exec -d -e DISPLAY=:99 "$n" "$@"; }
 
 e2e_pattern_start() {
-    e2e_host_spawn "$1" e2e-xapp || return 1
-    for _ in $(seq 1 30); do
-        e2e_host_exec "$1" pgrep -x e2e-xapp >/dev/null 2>&1 && { sleep 0.3; return 0; }
-        sleep 0.1
+    # Wait for the picture, not just for a process, and retry. e2e-xapp used to exit at once now and
+    # then ("cannot open display" while Xvfb reset itself: entrypoint.sh, now -noreset); the old start
+    # waited only for pgrep, and several tests ignored its result, so they streamed the entrypoint's
+    # xsetroot colours (5-9 kB PyroWave frames, bar colour checks failing). e2e-xapp prints "drawn"
+    # once its first full picture has reached the X server; the wait runs inside the container (one
+    # exec, not one per poll), its output is kept in /tmp/e2e-xapp.log (e2e_pattern_state).
+    local try
+    for try in 1 2 3; do
+        # (a retry first removes what the previous try left)
+        [ "$try" -eq 1 ] || e2e_host_exec "$1" pkill -x e2e-xapp >/dev/null 2>&1 || true
+        e2e_host_exec "$1" rm -f /tmp/e2e-xapp.log >/dev/null 2>&1 || true
+        if e2e_host_spawn "$1" sh -c 'e2e-xapp >/tmp/e2e-xapp.log 2>&1' >/dev/null \
+            && e2e_host_exec "$1" sh -c 'i=0; while [ $i -lt 100 ]; do
+                    grep -q "^e2e-xapp: drawn" /tmp/e2e-xapp.log 2>/dev/null && exit 0; i=$((i + 1)); sleep 0.1; done; exit 1' \
+                >/dev/null 2>&1; then
+            return 0
+        fi
+        e2e_log "test picture not drawn (try $try): $(e2e_pattern_state "$1")"
     done
     return 1
+}
+e2e_pattern_state() {
+    e2e_host_exec "$1" sh -c 'ps -o pid=,stat=,etime= -C e2e-xapp; echo "output: $(cat /tmp/e2e-xapp.log 2>&1)"' 2>&1 | tr '\n' ' '
+    echo
 }
 e2e_pattern_stop() { e2e_host_exec "$1" pkill -x e2e-xapp >/dev/null 2>&1 || true; }
 
@@ -219,6 +255,27 @@ e2e_web_pin() {
             sleep 0.5
         done
         exit 1'
+}
+
+e2e_netcounters() {
+    # softnet_stat is machine-wide (per CPU; column 2 = backlog drops, hex)
+    "$E2E_ENGINE" exec "$1" cat /proc/net/snmp /proc/net/dev /proc/net/softnet_stat 2>/dev/null | awk '
+        function hex(s,   i, v) { v = 0; for (i = 1; i <= length(s); i++) v = v * 16 + index("0123456789abcdef", substr(s, i, 1)) - 1; return v }
+        NF >= 9 && $1 ~ /^[0-9a-f]+$/ && length($1) == 8 { sd += hex($2); next }
+        $1 == "Udp:" && !h { for (i = 2; i <= NF; i++) k[i] = $i; h = 1; next }
+        $1 == "Udp:" && h  { for (i = 2; i <= NF; i++) u[k[i]] = $i }
+        $1 == "eth0:"      { rxd = $5; txd = $13 }
+        END { printf "udp_in=%d udp_out=%d udp_noports=%d udp_rcvbuf_err=%d udp_in_err=%d udp_sndbuf_err=%d udp_mem_err=%d eth_rx_drop=%d eth_tx_drop=%d softnet_drop=%d\n",
+                     u["InDatagrams"], u["OutDatagrams"], u["NoPorts"], u["RcvbufErrors"], u["InErrors"], u["SndbufErrors"], u["MemErrors"], rxd, txd, sd }'
+}
+e2e_netcounters_diff() {
+    awk -v a="$1" -v b="$2" 'BEGIN { n = split(a, x, " "); split(b, y, " ")
+        for (i = 1; i <= n; i++) { split(x[i], p, "="); split(y[i], q, "="); printf "%s%s=%d", (i > 1 ? " " : ""), p[1], q[2] - p[2] }
+        print "" }'
+}
+
+e2e_netcounters_drops() {
+    echo "$*" | tr ' ' '\n' | awk -F= '$1 ~ /^(udp_rcvbuf_err|udp_in_err|udp_sndbuf_err|udp_mem_err|eth_rx_drop|eth_tx_drop)$/ { n += $2 } END { print n + 0 }'
 }
 
 e2e_host_bitrate() { awk '/Streaming bitrate is/ {v=$NF} END {print v}' "$1"; }

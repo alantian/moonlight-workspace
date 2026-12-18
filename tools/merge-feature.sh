@@ -35,6 +35,9 @@
 # harness and host images are not run again; smoke-h264 always runs) and, for qt / android merges,
 # --client <kind> (the other client's tests are skipped). E2E_FULL=1 runs everything.
 # E2E_RUN_CMD='<shell cmd>' replaces tools/e2e/run.sh (its arguments in "$@"; tool tests).
+# The e2e step holds a machine-local lock (build/locks/e2e-gate, tools/lib/common.sh machine_lock): a
+# second gate on the same machine waits for it ("waiting for another e2e-gate"), a dead holder's lock
+# is taken over, after E2E_GATE_LOCK_WAIT seconds (default 3600) it runs anyway; E2E_GATE_LOCK=0 skips it.
 # WIN (default ON for qt, owner 2026-12-01): after the green Linux build (before E2E), also build
 # Windows x64 with MSVC under Wine (tools/build-qt-windows.sh, persistent build dir
 # build/qt-win-moonlight-qt, so successive merges are incremental). FAILED blocks the push like a
@@ -197,10 +200,17 @@ e2e_gate() {  # KIND: the e2e step of the gate (also re-run on its own once by -
              and_env=(E2E_ANDROID=1 "E2E_ANDROID_APK=$ROOT/$REPO/app/build/outputs/apk/nonRoot/debug/app-nonRoot-debug.apk" E2E_WINVM=0) ;;
     *) echo ">> e2e: no end-to-end tests for $1; skipped"; return 0 ;;
   esac
+  # one gate's e2e step at a time on this machine (E2E_GATE_LOCK=0: don't wait; docs/E2E.md "Concurrent runs")
+  local locked=0
+  if [[ "${E2E_GATE_LOCK:-1}" != 0 ]]; then
+    if MACHINE_LOCK_WHAT="merge gate $KIND (${GATE_BRANCHES:-${BR:-?}})" machine_lock e2e-gate "${E2E_GATE_LOCK_WAIT:-3600}"; then locked=1
+    else echo "!! e2e: running without the gate lock (another gate held it for ${E2E_GATE_LOCK_WAIT:-3600}s)"; fi
+  fi
   echo ">> e2e: ${and_env[*]} tools/e2e/run.sh --commonc $cc ${e2e_args[*]}"
   local rc=0
   if [[ -n "${E2E_RUN_CMD:-}" ]]; then env "${and_env[@]}" bash -c "$E2E_RUN_CMD" e2e-run --commonc "$cc" "${e2e_args[@]}" >> "$LOG" 2>&1 || rc=$?
   else env "${and_env[@]}" "$WS_TOOLS/e2e/run.sh" --commonc "$cc" "${e2e_args[@]}" >> "$LOG" 2>&1 || rc=$?; fi
+  [[ $locked -eq 0 ]] || machine_unlock e2e-gate
   local np; np="$(grep -c "already passed for common-c" "$LOG" || true)"
   [[ "$np" == 0 ]] || echo ">> e2e: $np protocol test(s) skipped as already proven for this common-c (E2E_FULL=1 runs them)"
   if [[ $rc -ne 0 ]]; then

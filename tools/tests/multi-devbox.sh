@@ -362,6 +362,26 @@ eq "e2e broken: exit 1" "$rc" 1
 chk "e2e broken: fallback names the step" grep -q "batch gates failed in step 'e2e'" "$T/mf"
 eq "e2e broken: nothing landed" "$(remote_field item-r2 5) $(remote_field item-n1 5)" "review review"
 eq "e2e broken: local vibe = origin/vibe" "$(git -C "$ACC" rev-parse vibe)" "$(rsha cc vibe)"
+# two gates on one machine (shared lock dir): their e2e steps never overlap, the second one waits
+push_feat cc feat/item-z1 now; push_feat qt feat/item-u1 now
+export WS_LOCK_DIR="$T/locks" E2ESPANS="$T/e2espans"; : > "$E2ESPANS"
+# shellcheck disable=SC2016
+SPAN='echo "$(date +%s) start" >> "$E2ESPANS"; sleep 3; echo "$(date +%s) end" >> "$E2ESPANS"'
+inA env E2E=1 MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD="$SPAN" tools/merge-feature.sh common-c feat/item-z1 item-z1 > "$T/mfA" 2>&1 &
+pidA=$!; sleep 1
+inB env E2E=1 MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD="$SPAN" tools/merge-feature.sh qt feat/item-u1 item-u1 > "$T/mfB" 2>&1; rcB=$?
+wait "$pidA"; rcA=$?
+eq "gate lock: both gates land" "$rcA $rcB" "0 0"
+eq "gate lock: e2e steps one after the other" "$(awk '{print $2}' "$E2ESPANS" | tr '\n' ' ')" "start end start end "
+chk "gate lock: the second gate says it waits" grep -q 'waiting for another e2e-gate on this machine: pid [0-9]*, merge gate common-c (feat/item-z1)' "$T/mfB"
+chk "gate lock: released" not test -e "$T/locks/e2e-gate"
+# a dead holder's lock is taken over (the pid of a process that has ended)
+mkdir -p "$T/locks/e2e-gate"; sh -c 'echo $$' > "$T/locks/e2e-gate/pid"
+push_feat cc feat/item-f3 now
+inA env E2E=1 MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD='true' tools/merge-feature.sh common-c feat/item-f3 item-f3 > "$T/mf" 2>&1; rc=$?
+eq "gate lock: stale lock taken over, gate lands" "$rc" 0
+chk "gate lock: takeover announced" grep -q 'e2e-gate lock: holder pid [0-9]* is gone; taking it over' "$T/mf"
+unset WS_LOCK_DIR
 # push rejected without origin/vibe moving (rc 2): no fallback, merges kept, re-run resumes
 printf '#!/bin/sh\n[ -e "%s" ] && { echo "denied by test hook" >&2; exit 1; }\nexit 0\n' "$T/deny" > "$T/cc.git/hooks/pre-receive"; chmod +x "$T/cc.git/hooks/pre-receive"
 touch "$T/deny"; : > "$GATES"
