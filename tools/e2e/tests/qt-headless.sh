@@ -10,7 +10,8 @@
 # SDL video on that container's Xvfb (SDL_VIDEODRIVER=x11) and SDL_AUDIODRIVER=dummy.
 # E2E_QT_SDL_VIDEODRIVER=dummy shows the failure output (no renderer works on SDL's dummy driver;
 # before backlog qt-plvk-novulkan-crash it was a SIGSEGV in PlVkRenderer::initialize).
-# Logs: $E2E_ART/qt-{version,pair,list,stream,quit}.log (+ qt-crash-backtrace.log after a crash).
+# Logs: $E2E_ART/qt-{version,pair,list,stream,quit}.log (+ qt-crash-backtrace.log after a crash,
+# qt-pair-diag.log when pairing saved no server certificate).
 # Regression checks for bugs this test found (docs/backlog.md): qt-debug-heartbeat-received
 # (heartbeat "received +0 ... no video from host"), qt-cli-quit-hang (`quit` never exited).
 
@@ -66,7 +67,8 @@ qt_container_start() {
     fi
     e2e_unlock qt-image
     QT_CTR="e2e-$E2E_RUN_ID-qt-$E2E_HOST-$(basename "$E2E_ART")"
-    "$E2E_ENGINE" run -d --name "$QT_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
+    # (SYS_PTRACE: gdb may attach to a hung moonlight, qt_pair_diag)
+    "$E2E_ENGINE" run -d --name "$QT_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" --cap-add SYS_PTRACE \
         -v "$bin:/opt/moonlight:ro,z" "$img" \
         sh -c 'mkdir -p /tmp/xdg /tmp/qt-home && chmod 700 /tmp/xdg && exec Xvfb :99 -screen 0 1280x720x24 -nolisten tcp' \
         >/dev/null || { e2e_expect "start Qt container" false; e2e_done; }
@@ -77,7 +79,7 @@ qt_container_start() {
 
 # qt_pair HOST: Qt's own pairing code, PIN entered through the host's web API (records checks)
 qt_pair() {
-    local log="$E2E_ART/qt-pair.log" pin pid n
+    local log="$E2E_ART/qt-pair.log" pin pid n rc=0
     pin="$(printf '%04d' $(( $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % 10000 )))"
     qt_exec /opt/moonlight --debug pair "$1" --pin "$pin" >"$log" 2>&1 &
     pid=$!
@@ -85,9 +87,33 @@ qt_pair() {
     # CliPair shows a "paired" dialog and waits for the user; the saved host entry is the result
     n=0; while ! qt_exec grep -q 'srvcert=@ByteArray(-----BEGIN' "$QT_CONF" 2>/dev/null && [ $n -lt 40 ]; do sleep 0.5; n=$((n + 1)); done
     e2e_expect "pair: Qt saved the host with its pinned server certificate" qt_exec grep -q 'srvcert=@ByteArray(-----BEGIN' "$QT_CONF"
+    qt_exec grep -q 'srvcert=@ByteArray(-----BEGIN' "$QT_CONF" 2>/dev/null || qt_pair_diag "$log"
     e2e_expect "pair: final HTTPS pairchallenge sent" grep -q 'phrase=pairchallenge' "$log"
     qt_term; qt_wait_exit $pid 15 || qt_exec pkill -KILL -x moonlight || true
-    wait $pid 2>/dev/null || true
+    wait $pid 2>/dev/null || rc=$?
+    [ "$rc" -eq 0 ] || e2e_log "pair: moonlight exited with status $rc"
+}
+
+# qt_pair_diag LOG: the pinned certificate never reached Moonlight.conf (rare flake, backlog
+# qt-pair-flake-diagnostics). While moonlight still runs, write $E2E_ART/qt-pair-diag.log: its
+# Moonlight.conf (without the client identity), per-thread state/wchan and a gdb backtrace of every
+# thread (needs the container's SYS_PTRACE capability), and print the pairing lines of LOG.
+qt_pair_diag() {
+    local diag="$E2E_ART/qt-pair-diag.log" mpid
+    mpid="$(qt_exec pgrep -x moonlight 2>/dev/null | head -1)"
+    {
+        echo "== moonlight pid: ${mpid:-not running}"
+        echo "== Moonlight.conf (client certificate/key/uniqueid omitted)"
+        qt_exec sh -c 'grep -vE "^(certificate|key|uniqueid)=" "$1" 2>&1' sh "$QT_CONF" | cut -c1-300
+        if [ -n "$mpid" ]; then
+            echo "== threads (tid comm state wchan)"
+            qt_exec sh -c 'for t in /proc/$1/task/*; do echo "$(basename "$t") $(cat "$t/comm") $(sed -n "s/^State:[[:space:]]*//p" "$t/status") $(cat "$t/wchan" 2>/dev/null)"; done' sh "$mpid"
+            echo "== gdb: thread apply all bt"
+            qt_exec timeout 90 gdb -q -batch -p "$mpid" -ex 'thread apply all bt' 2>&1
+        fi
+    } >"$diag" 2>&1
+    e2e_log "pair: no pinned certificate saved; diagnostics in $diag"
+    grep -E 'Pairing|pairing|host list|phrase=pairchallenge' "$1" | cut -c1-300 | sed 's/^/        | /' >&2
 }
 
 # qt_stream_checks LOG EXIT_APP: the assertions on the --debug log of
