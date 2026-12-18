@@ -174,6 +174,7 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | tvOS bitrate up to 500 Mbps, per-install client UID | n/a | n/a | 🚧 ios-small-prs (#715) | 🚧 ios-small-prs (#712) | |
 | Debug mode + redacted log export | ✅ `6bd65cf8`, `57d01efb`; MAC rule `d262e3bb` | ✅ `fe1e57e9` (share sheet) | ✅ `a058359` (share sheet) | ◐ debug logging only, export n/a (no share sheet; Xcode container download) | Setting `debuglogging`, same redaction rules in all three (verified identical on 5000 generated cases). Frame-flow heartbeat while streaming (`[debug] heartbeat t=…`, every 5 s): Qt ✅, Android on `feat/e2e-android-hooks` (e2e-android-hooks), iOS todo (ios-debug-heartbeat). |
 | Server-commands overlay | n/a | n/a | n/a | n/a | Rejected (qt-server-commands-overlay): Vibeshine has no support. |
+| Pairing: server certificate stored under the computer lock + pairing result logged | 🚧 `feat/qt-pair-flake-diagnostics` f9fa45765 (upstream-fix/pair-servercert-lock) | n/a (pairing code differs; no shared NvComputer lock/flush thread) | n/a (same) | n/a | Qt data race (pair thread vs polling + delayed host flush). No setting. |
 
 ## Build / distribution
 
