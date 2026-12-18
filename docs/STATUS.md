@@ -70,6 +70,17 @@ All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing
   tag is due).
 
 ## In flight / next
+- **2026-12-18 — bug fixes, Nightjar ideas, harness flakes — released.** Nightjar (RamazanKara) assessed and NOT
+  tracked (Rust engine, mostly needs its own Rubylight host, borrowed parts come from forks we already track; see
+  docs/forks-moonlight-android.md §10). Merged: 8 bug fixes (iOS controller arrival without battery info, common-c
+  audio FEC under reordering, Android false dropped-frame warnings / ABR probe noise / PyroWave bitrate migration,
+  blank deep-link host names, Qt Steam Controller menu-close mask, Qt pairing race), 7 Nightjar-inspired items
+  (Android decoder-hang fallback, TV compositor keepalive, frontend export; dead zones, network-drop grace,
+  fractional V-Sync, extra WoL addresses), harness fixes (pyrowave-stream flake: Xvfb resets + late tails; concurrent
+  gates: file logs + machine-wide gate lock), iOS camera/Bluetooth purpose strings (Apple ITMS-90683, bundled SDL3).
+  Tags: Qt `v6.2.0-vibe.15`, Android `v12.2-vibe.12`, iOS `v9.0.2-vibe.17` (TestFlight; vibe.16's upload was
+  likely rejected for the camera string), common-c `vibe.7`. Big items awaiting owner triage include
+  console-library-ui, steamgriddb-artwork, stream-doctor.
 - **Catch-up 2026-12-17 — merged and released.** Upstream merged into all forks (common-c 35, Qt 23, Android 16,
   iOS 48 commits incl. upstream's UIScene lifecycle + keychain pairing; iOS minimum now 17 per owner decision
   "follow upstream"). Plus 17 reviewed items via one batch per repo, among them: game-exit quiet end (pinned-HTTPS
