@@ -70,8 +70,8 @@ and_start_emulator() {
     # lands in the user's home, nothing to share or clean up between runs. No usage metrics, no
     # crash reports to Google, no netsim (WiFi packet streamer, web/CLI UI, UWB): the guest network
     # is the emulator's own user-mode NAT.
-    # shellcheck disable=SC2016  # expanded by the container shell
-    "$E2E_ENGINE" run -d --name "$AND_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" \
+    # shellcheck disable=SC2016,SC2086  # expanded by the container shell; E2E_LOG_ARGS (lib/e2e.sh) is a word list
+    "$E2E_ENGINE" run -d --name "$AND_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" $E2E_LOG_ARGS \
         --device /dev/kvm -v "$sdk:/sdk:ro" -v "$apk:/apk/app.apk:ro,z" -v "$E2E_DIR/android:/opt/e2e-android:ro,z" \
         -e ANDROID_SDK_ROOT=/sdk -e ANDROID_AVD_HOME=/avd -e ANDROID_EMULATOR_HOME=/root/.android -e SYSDIR="$sysdir" \
         -e GPU="$gpu" "$img" sh -c '

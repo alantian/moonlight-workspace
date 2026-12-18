@@ -68,7 +68,8 @@ qt_container_start() {
     e2e_unlock qt-image
     QT_CTR="e2e-$E2E_RUN_ID-qt-$E2E_HOST-$(basename "$E2E_ART")"
     # (SYS_PTRACE: gdb may attach to a hung moonlight, qt_pair_diag)
-    "$E2E_ENGINE" run -d --name "$QT_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" --cap-add SYS_PTRACE \
+    # shellcheck disable=SC2086  # E2E_LOG_ARGS (lib/e2e.sh) is a word list
+    "$E2E_ENGINE" run -d --name "$QT_CTR" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" --cap-add SYS_PTRACE $E2E_LOG_ARGS \
         -v "$bin:/opt/moonlight:ro,z" "$img" \
         sh -c 'mkdir -p /tmp/xdg /tmp/qt-home && chmod 700 /tmp/xdg && exec Xvfb :99 -screen 0 1280x720x24 -nolisten tcp' \
         >/dev/null || { e2e_expect "start Qt container" false; e2e_done; }

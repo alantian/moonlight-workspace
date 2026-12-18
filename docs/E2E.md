@@ -99,6 +99,43 @@ node". For the PyroWave tests a dedicated host is started with `VIBESHINE_E2E_AL
   encodes through. The probe takes about 2.7 s on lavapipe.
 - **Speed (32-core devbox):** the encoder takes about 19 ms per 720p frame (DWT 10 ms). It holds
   30 fps even with `LP_NUM_THREADS=2`; 60 fps gives about 41. So the tests use 720p30.
+- **`LP_NUM_THREADS=4`** (entrypoint, with the same variable; 2026-12-18). `pyrowave-stream` used to fail
+  "no lost packets" about 1 run in 10 even alone, and most runs on a busy machine. Every such loss was
+  common-c delivering a frame without its last packets after its 3 ms tail silence
+  (`PYROWAVE_TAIL_SILENCE_US`, logged "Delivering frame N ... without K of M data packets (tail
+  silence)"), always whole 10-packet pacing groups. No packet was dropped anywhere: the UDP and
+  interface drop counters of both containers stayed 0, and a packet capture in the client's network
+  namespace showed the "lost" packets arriving after gaps of 3-6 ms in the middle of frames. Those
+  gaps are Vibeshine's pacer (1 ms sleeps between 10-packet groups) waking late: it can't raise its
+  thread priority in the container (no CAP_SYS_NICE), and lavapipe's default one worker per CPU (32)
+  kept every core busy at each frame. Interleaved runs at load 15-40: default threads gave a median
+  largest gap within a frame of 2.1-3.0 ms and gaps over 3 ms in 18-50 % of frames; 4 workers gave
+  1.06 ms (the pacing itself), over 3 ms in 0-4 % of frames, and more fps (27-29 instead of 12-23).
+- **Loss checks in `pyrowave-stream`:** (1) no kernel drop (UDP receive / send buffer, UDP errors and
+  interface drops of the client's and host's namespaces, `e2e_netcounters`); (2) no lost packet inside
+  a frame: `e2e-stream` looks at each delivered frame's buffer list and counts LOST buffers in one run
+  at the very end as `lost_tail_*`, all others as `lost_interior_*`, which must be 0 (common-c's log
+  reason is not enough: it says "tail" whenever the last packet is missing, even with interior holes
+  too); (3) no hole common-c delivered at the next block / frame boundary (log, `partial_other_*`);
+  (4) every lost buffer is in a frame tail and in common-c's log; (5) late-tail frames at most
+  max(2, 5 % of the frames received).
+  **What this can't tell:** common-c discards late packets of a delivered frame without a trace, so a
+  tail lost in the network looks like a late one. The checks catch interior loss and gross tail-cut
+  rates (a systematic cut, e.g. every frame), not a regression that cuts a few % of tails. The limit
+  is a trade-off: with LP_NUM_THREADS=4 the late-tail frames were 0-3 of about 230 per run (at most
+  1.4 %, load 3-15, 35 runs), so 5 % leaves about 3.5x margin; at load 15-40 the share of frames with a
+  pacing gap over 3 ms (the precondition) was 0-4 %, so a run on a heavily loaded machine can still
+  fail it. The floor of 2 frames keeps short / slow runs from failing on one or two late tails.
+- **The test picture** must be on the screen before the stream: without it the host encodes the
+  entrypoint's changing root colours, 5-9 kB frames ("smallest frame" failed 2 of 12 runs on an idle
+  machine, 2026-12-18). e2e-xapp had exited at once with "cannot open display": Xvfb resets itself when
+  its last client disconnects, the entrypoint's xsetroot loop connects and disconnects every 50 ms, and a
+  connection during a reset fails (xdpyinfo in a loop beside it, 3 busy CPUs: 10 of 4900 failed; with
+  `-noreset` 0 of 3400; during the host's CPU-heavy PyroWave startup probe far more often). The same
+  race explains hosts that logged "Unable to initialize capture method" at startup (7 runs since
+  2026-12-02). Xvfb now runs with `-noreset`, and `e2e_pattern_start` waits for e2e-xapp's "drawn" line
+  (its first full picture), retries up to 3 times and logs what it saw; `pyrowave-stream` checks the
+  picture before and after the stream instead of ignoring a failed start.
 - **Not covered:** Vibeshine's real GPU path (KMS/DMA-BUF capture import, GPU colour conversion on
   the capture device, NVENC-class pacing): backlog `e2e-pyrowave-gpu` (a GPU render node passed
   into the container). The layer changes what the device reports, so device-selection bugs on real
@@ -342,6 +379,8 @@ gets the host's ingress. The kernel loads `sch_netem`, `ifb`, `act_mirred` and `
 - **Isolation:** each run has a run id (parallel tests within a run: "Speed" below). The network is `e2e-<id>` and the containers are labelled
   `e2e.run=<id>`; they are removed on exit, even after Ctrl-C. No host ports are published (the
   client container is on the same network), except by `qt-windows` for its own host.
+- **Container logs** go to a file per container (`--log-driver k8s-file`; docker: `json-file`), not
+  to journald, podman's default here: see "Concurrent runs".
 - **Caching:** image tags are `e2e-host-<kind>:<tag>-<cksum of Containerfile+entrypoint>` and
   `e2e-client:<cksum of client files>`. Use `--rebuild` to force a rebuild (it still uses the
   layer cache). Downloads are cached under `build/e2e/pkgs/`.
@@ -361,11 +400,12 @@ after another, output streamed. With `-j2` and more:
   software Vulkan: `pyrowave-stream`, `qt-pyrowave`, `android-pyrowave`). Group `timing` (tests with
   frame-rate, frame-gap or outage thresholds: `netem-*`, `reconnect*`, `real-use*`,
   `capture-content`) allows `E2E_TIMING_JOBS` (default 2) at once. Group `solo` runs alone, first,
-  before the fan-out: `pyrowave-stream`, whose "no lost packets" check (about 65 UDP packets per
-  90 kB frame, no FEC) is a known flake even alone (1 of 10 runs alone here; 3 of 44 sequential merge
-  gates on 2026-12-03) and lost 19-243 packets in 4 of 11 parallel runs before it was made solo
-  (1 of 6 after). Network churn (containers attached / detached, disconnect / connect on the same
-  network) did not cause it (0 of 6).
+  before the fan-out: `pyrowave-stream`, whose loss checks (about 65 UDP packets per 90 kB frame, no
+  FEC) are CPU-sensitive: its "lost packets" were late packets, not lost ones (cause and fix in
+  "PyroWave without a GPU" above).
+- **Xvfb 26** (Arch, December 2026) reports a 1280x1024 RandR output whatever the screen size unless
+  `-crtcs 1@WxH` is given; the hosts then capture outside the screen ("Could not get image reply",
+  3 frames in 8 s). The entrypoint passes `-crtcs` when the Xvfb has it (older ones refuse the option).
 - Hosts count as ready only when serverinfo answers **and** their X screen is up (`xdpyinfo`, up to
   60 s). The entrypoint waits only 5 s for Xvfb; on a busy machine a host started before its screen
   was up gave "Could not open X11 display" or an empty picture (PyroWave frames of 5 kB).
@@ -410,6 +450,24 @@ whatever Qt build happens to be on the machine; it never contained the Android m
 So a Qt merge whose common-c already passed (any earlier merge or run with the same submodule commit)
 runs `qt-headless`, `qt-pyrowave`, `qt-windows` and `smoke-h264` only; an Android merge
 `android-headless` and `smoke-h264`. A common-c change (new sha) runs everything.
+
+## Concurrent runs (2026-12-18, backlog e2e-concurrent-gates)
+Several runs may execute at once (other agents, two merge gates); names, networks, labels, run dirs
+and the client identity are per run. Two shared things bit:
+- **journald's rate limit** (fixed): with podman's default log driver every container's output goes
+  to journald, which rate-limits per systemd unit, and every rootless container of the user counts
+  against one unit, `user@<uid>.service`: `RateLimitBurst` (10000) lines per 30 s, scaled up with free
+  disk space (22500 kept of a 40000-line burst on 2026-12-18), for all of them together. On
+  2026-12-03 two gates ran at once (verbose hosts of `input-roundtrip`, about 3000 lines each per 30 s):
+  `journalctl --user` shows 11083 and 10094 lines in the 30 s before two silent gaps of 5-14 s, and
+  both gates' `real-use` @ sunshine failed "host saw 4 sessions" because their saved host log
+  (`podman logs`) had lost the first sessions (the journal itself has only 229 of the container's
+  lines). Reproduced 2026-12-18: one `real-use` @ sunshine run while another container wrote 40000
+  lines failed "host saw 4 sessions" 3 of 3 times with journald, passed 3 of 3 with the file log driver.
+  Containers now log to their own files (above), so no run can lose another run's logs.
+- **CPU** (lock): timing and loss checks assume the run's own scheduling (`solo`, `timing` groups).
+  Merge gates therefore take a machine-local lock for their e2e step (Workflow integration).
+  Manual runs beside a gate or a build can still be slower; look at the load before blaming a test.
 
 ## Writing a test
 Add one file, `tools/e2e/tests/<name>.sh`. Tests are discovered automatically, so there is no
@@ -489,6 +547,19 @@ e2e_test() {
   skip it (`E2E_ANDROID=0`), because an APK from another build says nothing about them. Likewise
   `qt-windows` runs only in Qt merges whose native VM build (`tools/build-qt-winvm.sh`, same gate)
   succeeded, on that package; otherwise the gate sets `E2E_WINVM=0` and it SKIPs.
+- **One gate's e2e step at a time per machine** (2026-12-18): the step holds a per-user,
+  machine-wide lock, whatever checkout or worktree the gate runs from
+  (`${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/moonlight-locks-<uid>/e2e-gate`, a symlink naming the holder and
+  what it is, in a mode-700 dir that must be ours and not a symlink; `machine_lock`
+  in `tools/lib/common.sh`; `WS_LOCK_DIR` overrides the dir). A second gate prints
+  `>> waiting for another e2e-gate on this machine: pid N, merge gate <kind> (<branches>)` every minute
+  until it is free. A lock whose holder process is gone (killed gate) is taken over (atomically:
+  under a second lock, after re-reading the holder); Ctrl-C / SIGTERM of the gate releases it. After
+  `E2E_GATE_LOCK_WAIT` seconds (default 3600), or if the lock dir can't be written, the gate warns and
+  runs anyway: the lock makes e2e results steadier, it doesn't make a merge correct, so it never blocks
+  one. `E2E_GATE_LOCK=0` skips the lock. Manual `run.sh` runs don't take it. Why: within one run the
+  scheduler keeps `solo` tests alone and caps the `timing` group, but two gates' runs at once share
+  the CPU and undo that (see "Concurrent runs" above). Checked by `tools/tests/multi-devbox.sh`.
 - The catch-up workflow's review step runs it when a feature touches common-c or connection code.
 
 ## CI (`.github/workflows/e2e.yml`)

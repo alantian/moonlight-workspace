@@ -9,6 +9,8 @@
  * tools/e2e/client/e2e_video_check.py knows this layout.
  *
  * usage: e2e-xapp [--seconds N]     (DISPLAY from the environment, default :99)
+ * Prints "e2e-xapp: drawn" once the first complete picture has reached the X server (XSync), so a
+ * test can wait for the picture itself rather than for the process (lib/e2e.sh e2e_pattern_start).
  * Runs until killed (or N seconds). Also serves as the "animated X program" test app in apps.json.
  */
 #include <X11/Xlib.h>
@@ -62,7 +64,7 @@ int main(int argc, char **argv) {
   fflush(stdout);
 
   double t0 = now_s();
-  int redraw = 1;
+  int redraw = 1, announced = 0;
   for (;;) {
     while (XPending(d)) {
       XEvent ev;
@@ -91,6 +93,12 @@ int main(int argc, char **argv) {
     XFillRectangle(d, strip, gc, x, 0, (unsigned) mark_w, (unsigned) strip_h);
     XCopyArea(d, strip, win, gc, 0, 0, (unsigned) w, (unsigned) strip_h, 0, bars_h);
     XFlush(d);
+    if (!announced) {
+      XSync(d, False);
+      printf("e2e-xapp: drawn\n");
+      fflush(stdout);
+      announced = 1;
+    }
     usleep(1000000 / 120);
   }
   XCloseDisplay(d);

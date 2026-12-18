@@ -191,6 +191,83 @@ ws_unlock() {
     return 0
 }
 
+# machine_lock <name> [<wait-s>] / machine_unlock <name>
+# Machine-wide, per-user mutex between whole tool runs, from any checkout or worktree (e.g.
+# tools/merge-feature.sh's e2e step: two gates' e2e runs at once share the CPU, so per-run scheduling
+# such as the "solo" / "timing" groups means nothing). The lock is a symlink in $WS_LOCK_DIR (default
+# ${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/moonlight-locks-<uid>, created mode 700; refused unless it is a
+# real directory owned by us) whose target is "<pid>|<start time>|<what>" (MACHINE_LOCK_WHAT), so
+# taking it (ln -s) is atomic with its content and nothing is ever written through a path. A holder
+# that is gone (pid dead, or reused: other start time) is removed under a second lock
+# (<name>.takeover, same kind) after re-reading the link, so two waiters can't remove a fresh lock.
+# Says who holds it while waiting. Returns 0 when held (also if this process holds it); 1 after
+# <wait-s> (default 3600); 2 if the lock can't be used (dir not ours / not writable, or the lock path
+# is something other than a symlink).
+_ml_dir() { echo "${WS_LOCK_DIR:-${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/moonlight-locks-$(id -u)}"; }
+_ml_start() { ps -o lstart= -p "$1" 2>/dev/null | tr -s ' '; }
+_ml_me() { echo "$$|$(_ml_start "$$")"; }          # holder id: "<pid>|<start>"
+_ml_id() { local a="${1#*|}"; echo "${1%%|*}|${a%%|*}"; }   # link target -> holder id
+_ml_stale() {  # HOLDER-ID: 0 if that holder is gone
+    local pid="${1%%|*}"
+    [ -n "$pid" ] || return 0
+    ! kill -0 "$pid" 2>/dev/null || [ "$(_ml_start "$pid")" != "${1#*|}" ]
+}
+_ml_take() { ln -s "$2" "$1" 2>/dev/null; }   # PATH TARGET: atomic create-if-absent
+machine_lock() {
+    local dir d max="${2:-3600}" waited=0 me what cur g said=0
+    dir="$(_ml_dir)"; d="$dir/$1"; me="$(_ml_me)"
+    [ -e "$dir" ] || [ -L "$dir" ] || mkdir -m 700 "$dir" 2>/dev/null   # (its parent exists: runtime / tmp dir)
+    if ! { [ -d "$dir" ] && [ ! -L "$dir" ] && [ -O "$dir" ]; }; then
+        echo "!! $1 lock: $dir is not a directory owned by $(id -un) (or is a symlink); not using it" >&2
+        return 2
+    fi
+    what="$(echo "${MACHINE_LOCK_WHAT:-$(basename "$0")} since $(date '+%H:%M:%S')" | tr '|' '/')"
+    while :; do
+        if [ -e "$d" ] && [ ! -L "$d" ]; then
+            echo "!! $1 lock: $d exists and is not a lock symlink; not using it" >&2
+            return 2
+        fi
+        if _ml_take "$d" "$me|$what"; then
+            [ "$said" -eq 0 ] || echo ">> $1 lock taken after ${waited}s" >&2
+            return 0
+        fi
+        cur="$(readlink "$d" 2>/dev/null)" || cur=""
+        if [ -z "$cur" ] && [ ! -L "$d" ]; then
+            if [ ! -w "$dir" ]; then
+                echo "!! $1 lock: cannot create $d (directory not writable)" >&2
+                return 2
+            fi
+            # else: released between our ln and readlink; try again after the wait below
+        fi
+        [ -n "$cur" ] && [ "$(_ml_id "$cur")" = "$me" ] && return 0
+        if [ -z "$cur" ]; then
+            :
+        elif _ml_stale "$(_ml_id "$cur")"; then
+            # remove it under the takeover lock, and only if it still names the same dead holder
+            g="$(readlink "$d.takeover" 2>/dev/null)" || g=""
+            if [ -n "$g" ] && _ml_stale "$(_ml_id "$g")"; then rm -f "$d.takeover"; fi
+            if _ml_take "$d.takeover" "$me|takeover"; then
+                if [ "$(readlink "$d" 2>/dev/null)" = "$cur" ]; then
+                    echo ">> $1 lock: holder pid ${cur%%|*} is gone; taking it over" >&2
+                    rm -f "$d"
+                fi
+                rm -f "$d.takeover"
+            fi
+        elif [ $((waited % 60)) -eq 0 ]; then
+            echo ">> waiting for another $1 on this machine: pid ${cur%%|*}, ${cur##*|} (${waited}s so far, max ${max}s)" >&2
+            said=1
+        fi
+        [ "$waited" -ge "$max" ] && { echo "!! $1 lock: still held by pid ${cur%%|*} after ${max}s" >&2; return 1; }
+        sleep 1; waited=$((waited + 1))
+    done
+}
+machine_unlock() {
+    local d cur; d="$(_ml_dir)/$1"
+    cur="$(readlink "$d" 2>/dev/null)" || return 0
+    [ "$(_ml_id "$cur")" = "$(_ml_me)" ] && rm -f "$d"
+    return 0
+}
+
 # ws_commit_push "<message>" <paths...>
 # Commit only <paths> in the workspace repo ($WS_REPO, default $WS_ROOT) on the current branch,
 # then `git pull --rebase --autostash` + push, retrying up to 5 times with backoff when someone

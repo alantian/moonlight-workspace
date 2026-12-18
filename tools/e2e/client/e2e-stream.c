@@ -37,6 +37,19 @@ static int g_verbose;
  */
 static atomic_int g_fec_recovered_frames, g_fec_recovered_shards, g_unrecoverable, g_idr_requests, g_rfi_requests,
     g_net_dropped_frames, g_idr_waits, g_status_poor;
+/*
+ * PyroWave frames that common-c delivered with zero-filled holes ("Delivering frame ... without N of M
+ * data packets (reason)", fork common-c): "tail" = the frame's last packets had not arrived after the
+ * tail silence / on-time deadline (the host paused sending mid-frame, or they were lost), "other" =
+ * interior holes or the next block / frame started first.
+ */
+static atomic_int g_pw_tail_frames, g_pw_tail_packets, g_pw_other_frames, g_pw_other_packets;
+/*
+ * Where the BUFFER_TYPE_LOST entries sit in each delivered frame (independent of common-c's log
+ * reason, which says "tail" whenever the last packet is missing, even with interior holes too):
+ * lost_tail = LOST entries in one run at the very end of the frame, lost_interior = all others.
+ */
+static atomic_int g_lost_tail_buffers, g_lost_tail_frames, g_lost_interior_buffers, g_lost_interior_frames;
 #define GAP_BUCKETS 1001 /* 1 ms buckets 0..999, last = 1000 ms and more */
 static int g_gap_hist[GAP_BUCKETS], g_gap_max_ms, g_gaps;
 static long long g_last_frame_ns;
@@ -75,15 +88,28 @@ static int dr_submit(PDECODE_UNIT du) {
   }
 #ifdef BUFFER_TYPE_LOST
   {
-    int lost = 0;
+    int lost = 0, run = 0;
     for (PLENTRY e = du->bufferList; e; e = e->next) {
-      if (e->bufferType == BUFFER_TYPE_LOST) lost++;
+      if (e->bufferType == BUFFER_TYPE_LOST) {
+        lost++;
+        run++;
+      } else {
+        run = 0; /* a LOST run followed by data is an interior hole */
+      }
   #ifdef BUFFER_TYPE_RECORD_START
       if (e->bufferType == BUFFER_TYPE_RECORD_START) atomic_fetch_add(&g_record_starts, 1);
   #endif
     }
     atomic_fetch_add(&g_lost_buffers, lost);
     if (lost) atomic_fetch_add(&g_lost_frames, 1);
+    if (run) {
+      atomic_fetch_add(&g_lost_tail_buffers, run);
+      atomic_fetch_add(&g_lost_tail_frames, 1);
+    }
+    if (lost - run) {
+      atomic_fetch_add(&g_lost_interior_buffers, lost - run);
+      atomic_fetch_add(&g_lost_interior_frames, 1);
+    }
   }
 #endif
 #ifdef HAVE_PYROWAVECRITICALPACKETS
@@ -150,6 +176,20 @@ static void count_log(const char *fmt, va_list ap) {
     atomic_fetch_add(&g_net_dropped_frames, va_arg(ap, int));
   } else if (LOGPFX("Waiting for IDR frame")) {
     atomic_fetch_add(&g_idr_waits, 1);
+  } else if (LOGPFX("Delivering frame %u (block %d of %d) without %u of %u data packets (%s)")) {
+    (void) va_arg(ap, unsigned int);
+    (void) va_arg(ap, int);
+    (void) va_arg(ap, int);
+    unsigned int lost = va_arg(ap, unsigned int);
+    (void) va_arg(ap, unsigned int);
+    const char *reason = va_arg(ap, const char *);
+    if (reason && strstr(reason, "tail")) {
+      atomic_fetch_add(&g_pw_tail_frames, 1);
+      atomic_fetch_add(&g_pw_tail_packets, (int) lost);
+    } else {
+      atomic_fetch_add(&g_pw_other_frames, 1);
+      atomic_fetch_add(&g_pw_other_packets, (int) lost);
+    }
   }
 }
 
@@ -458,11 +498,15 @@ int main(int argc, char **argv) {
   printf("E2E result=%s frames=%d idr=%d bytes=%ld audio=%d negotiated_format=0x%x setup_format=0x%x "
          "setup_size=%dx%d setup_fps=%d audio_config=0x%x terminated=%d term_code=%d connect_ms=%ld "
          "input_sent=%d input_errors=%d min_frame_bytes=%d max_frame_bytes=%d lost_buffers=%d lost_frames=%d "
-         "record_starts=%d critical_frames=%d\n",
+         "record_starts=%d critical_frames=%d partial_tail_frames=%d partial_tail_packets=%d "
+         "partial_other_frames=%d partial_other_packets=%d lost_tail_frames=%d lost_tail_buffers=%d "
+         "lost_interior_frames=%d lost_interior_buffers=%d\n",
          ok ? "ok" : "threshold_miss", frames, atomic_load(&g_idr), atomic_load(&g_bytes), audio, negotiated,
          g_setup_format, g_setup_w, g_setup_h, g_setup_fps, g_audio_cfg, terminated, atomic_load(&g_term_code),
          connect_ms, g_input_sent, g_input_errors, atomic_load(&g_min_frame), atomic_load(&g_max_frame),
          atomic_load(&g_lost_buffers), atomic_load(&g_lost_frames), atomic_load(&g_record_starts),
-         atomic_load(&g_crit_frames));
+         atomic_load(&g_crit_frames), atomic_load(&g_pw_tail_frames), atomic_load(&g_pw_tail_packets),
+         atomic_load(&g_pw_other_frames), atomic_load(&g_pw_other_packets), atomic_load(&g_lost_tail_frames),
+         atomic_load(&g_lost_tail_buffers), atomic_load(&g_lost_interior_frames), atomic_load(&g_lost_interior_buffers));
   return ok ? 0 : 3;
 }

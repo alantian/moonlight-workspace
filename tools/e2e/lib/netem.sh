@@ -49,7 +49,8 @@ netem_run() {
     local host="$1" script="$2" img
     img="$(netem_image)" || return 1
     # shellcheck disable=SC2016  # $IF is expanded by the helper's shell
-    "$E2E_ENGINE" run --rm --network "container:$host" --cap-add NET_ADMIN --label "e2e.run=$E2E_RUN_ID" "$img" \
+    # shellcheck disable=SC2086  # E2E_LOG_ARGS (lib/e2e.sh): a word list
+    "$E2E_ENGINE" run --rm --network "container:$host" --cap-add NET_ADMIN --label "e2e.run=$E2E_RUN_ID" $E2E_LOG_ARGS "$img" \
         sh -ec 'IF=$(ip -o -4 route show default | awk "{print \$5; exit}"); [ -n "$IF" ] || IF=eth0; '"$script"
 }
 
