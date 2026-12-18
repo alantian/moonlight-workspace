@@ -111,7 +111,7 @@ Sunshine `738edb64` for what hosts send. Rule ids (PW-1, ...) are referenced fro
 
 | | |
 |---|---|
-| Rule | No serverinfo key. One `GET /api/abr/capabilities` per stream (not GFE, pinned cert). Supported only if status 200 and the JSON `features` array contains `"runtime_bitrate"`. |
+| Rule | No serverinfo key. One `GET /api/abr/capabilities` per stream (not GFE, pinned cert). Supported only if status 200 and the JSON `features` array contains `"runtime_bitrate"`. A non-JSON body (stock Sunshine: HTTP 200 + XML `<root status_code="404"/>`) is unsupported, without an error log. |
 | Endpoint | `GET /bitrate?bitrate=<kbps>`; the reply's `<bitrate>` is what the host applied. |
 | Constants | Min 500 kbps. Cap 500000 kbps, raised to `min(max_bitrate_kbps, 2000000)` if the capabilities advertise more, or to 2000000 after the host applied a request above 500000 unclamped. Step ≈10 %, at least 1 Mbps, rounded to whole Mbps above 5 Mbps. Request timeout 5 s. |
 | Stock behaviour | 404 → "This host does not support changing the bitrate while streaming"; no `/bitrate` request is ever sent. |
@@ -184,7 +184,7 @@ opt-in (Android).
 |---|---|---|
 | `GET /serverinfo` | — | HTTPS when paired (fork keys only there). |
 | `GET /launch`, `/resume` + fork params | VD-1, RS-1, LW-1 | |
-| `GET /api/abr/capabilities` | RB-1 (no key) | 404 on stock. |
+| `GET /api/abr/capabilities` | RB-1 (no key) | 404 on stock (HTTP 200 + XML `status_code="404"` body on Sunshine). |
 | `GET /bitrate?bitrate=` | RB-1 capabilities | |
 | `GET /api/hardware-metrics` | HM-1 | |
 | `GET /power-actions/v1`, `POST /power-actions/v1/sleep?token=` | SL-1 | |
