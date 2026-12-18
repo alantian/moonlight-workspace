@@ -30,7 +30,7 @@ qt_pair() {
     qt_pair_plain "$@"
     # shellcheck disable=SC2016
     qt_exec sh -c 'c="$1"; v="$2"; mkdir -p "$(dirname "$c")"; touch "$c"
-        if grep -q "^\[General\]" "$c"; then sed -i "/^\[General\]/a networkdropgrace=$v" "$c"
+        if grep -q "^\[General\]" "$c"; then awk -v v="$v" "{print} /^\\[General\\]/{print \"networkdropgrace=\" v}" "$c" >"$c.tmp" && mv "$c.tmp" "$c"
         else printf "\n[General]\nnetworkdropgrace=%s\n" "$v" >>"$c"; fi' sh "$QT_CONF" "$QT_GRACE_S"
     e2e_expect "setting: networkdropgrace=$QT_GRACE_S saved" qt_exec grep -q "^networkdropgrace=$QT_GRACE_S\$" "$QT_CONF"
 }
