@@ -38,7 +38,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `tools/sync-refs.sh` | clone-missing + fetch all + report what's new (stdout + `build/sync-report.md`, stateless) | yes |
 | `tools/merge-feature.sh` | merge reviewed `feat/*` into `vibe` (one, or `--batch` several with one gate run), build, push only if green (retries if someone else pushed) | yes |
 | `tools/claim.sh`, `tools/ws-commit.sh` | claim/release a backlog item (creates/deletes `feat/<id>` on origin) / commit+push workspace paths safely | yes |
-| `.claude/workflows/` | saved multi-agent workflows (`moonlight-catchup`) | yes |
+| `.claude/workflows/` | saved multi-agent workflows: `moonlight-catchup` (full catch-up round), `moonlight-implement-review` (claim + implement + review chosen backlog ids, no merge) | yes |
 | `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
 | `tools/build-qt-windows.sh` | local Windows x64 Qt build: real MSVC under Wine in a podman image (`tools/winbuild/`; implies accepting Microsoft's Build Tools licence); part of the qt merge gate | yes |
 | `tools/build-qt-winvm.sh`, `tools/lib/winvm.sh` | native Windows x64 Qt build with CI's own steps on a Windows VM over ssh (target only in machine-local `WINVM_SSH` / `.env.local`, never committed; VM lock + job dirs under `C:\ci`); its package is run by e2e `qt-windows`; both part of the qt merge gate | yes |
@@ -113,7 +113,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   Android features are ported from Moonlight X / Artemis / Delos or re-implemented from Qt.
 
 ## Key docs
-- `docs/WORKFLOW.md` — the repeatable catch-up / feature-port loop (read this before working).
+- `docs/WORKFLOW.md` — the repeatable catch-up / feature-port loop (read this before working); its "Coordinator playbook" is the step-by-step for a whole round (catch-up → implement-review → shared repos → per-client batch prep + batch merge → tags → handoff) and for outside events (Apple emails, security-review findings).
 - `docs/vibeshine-client-features.md` — what Vibeshine adds over Sunshine for clients.
 - `docs/forks-moonlight-{qt,android,common-c}.md` — fork surveys + port ratings.
 - `docs/STATUS.md` — current state summary + things needing the owner.
