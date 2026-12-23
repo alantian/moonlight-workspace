@@ -94,7 +94,8 @@ prints a version. In the app: pair the host; for PyroWave choose Settings → Vi
 
 ## Linux — dev setup
 
-1. **Packages** — **[HUMAN]** for `sudo`. Install with your package manager:
+1. **Packages** — **[HUMAN]** for `sudo`; on the owner's devboxes this comes from the owner's host-setup
+   tooling (agents don't install system packages themselves). Otherwise install with your package manager:
    `git gh cmake python3 make curl` + `podman` (or docker) + a JDK ≥ 17.
    e.g. Arch: `sudo pacman -S git github-cli cmake python make curl podman jdk17-openjdk`;
    Debian/Ubuntu: `sudo apt install git gh cmake python3 make curl podman openjdk-17-jdk`.
@@ -108,6 +109,24 @@ prints a version. In the app: pair the host; for PyroWave choose Settings → Vi
    shows the SDK `[ok]`, then `tools/build-android.sh` → `RESULT : OK`.
 6. **Build:** `tools/build-qt.sh` (container build; first run builds the image) → `RESULT : OK`.
 7. **Start working:** `claude` in the clone.
+
+## Machine-local pieces (never committed)
+
+What makes one devbox different from another lives outside git; a new box either provides it or
+knowingly runs without it (the tools then SKIP with a message naming what is missing):
+
+| Piece | Where | Without it |
+|---|---|---|
+| `gh` logged in as the owner, ssh key for github.com | `gh auth login` (steps above) | nothing can be pushed / claimed |
+| `.env.local` in the workspace root (git-ignored via `.env*`) with `WINVM_SSH=<ssh target or ~/.ssh/config alias>` and, optionally, `WINVM_BUSY_FILE=<path on this box>` (the file the owner's host-setup tooling holds while it changes the VM) | written by the owner / the owner's host-setup tooling — never commit the values (host names, users, paths) | the Windows VM steps of the Qt merge gate (`tools/build-qt-winvm.sh`, e2e `qt-windows`) print SKIP; the Wine build still runs. Details: docs/building.md "Windows x64 natively on a Windows VM" |
+| podman (rootless), Android SDK + emulator system image, KVM access | the owner's separate host-setup tooling (AGENTS.md "Host setup is not this repo's job"); agents never install these ad hoc | `tools/doctor.sh` names what is missing; container builds / e2e / Android emulator tests SKIP or fail with that name — ask the owner |
+| Xcode (Mac only) | App Store, step 9 above | iOS merges on Linux use `tools/check-ios-ci.sh` (the fork's GitHub CI) instead of a local build |
+| `build/` (incl. `build/e2e/proven/` proven-skip records), `worktrees/`, `tools/qt/`, `tools/jdk/`, Claude memory | created by the tools | rebuilt on demand; the first e2e run on a new box runs every test (nothing is proven there yet) |
+
+Apple signing secrets are not machine-local: they exist only as GitHub Actions secrets of
+`alantian/moonlight-qt` and `alantian/moonlight-ios` (names in docs/macos-signing.md and docs/building.md
+"iOS signed TestFlight builds"); only the owner sets or rotates them. Check `tools/doctor.sh` on a new
+box: its "Windows VM" section says "not configured" (fine, the steps SKIP) or whether the VM answers.
 
 ## Building
 
