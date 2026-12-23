@@ -9,11 +9,18 @@ echo
 echo "Per repo: merged features (first-parent history of \`vibe\`) and commit origins."
 echo "Full detail per feature: docs/backlog.md. Commit-message conventions: AGENTS.md porting policy."
 echo
-for r in common-c qt android; do
-  d=mine/moonlight-$r; git -C "$d" fetch -q origin; git -C "$d" fetch -q upstream
-  R="upstream/master..origin/vibe"
+for r in common-c pyrowave qt android ios; do
+  d=mine/moonlight-$r; [ -d "$d/.git" ] || [ -f "$d/.git" ] || { echo "## moonlight-$r — not cloned"; echo; continue; }
+  git -C "$d" fetch -q origin
   echo "## moonlight-$r — \`$(git -C "$d" rev-parse --short origin/vibe)\`"
-  echo "$(git -C "$d" rev-list --count $R) commits ahead of upstream, $(git -C "$d" rev-list --count origin/vibe..upstream/master) behind."
+  if git -C "$d" remote get-url upstream >/dev/null 2>&1; then
+    git -C "$d" fetch -q upstream
+    R="upstream/master..origin/vibe"
+    echo "$(git -C "$d" rev-list --count $R) commits ahead of upstream, $(git -C "$d" rev-list --count origin/vibe..upstream/master) behind."
+  else  # our own repo (moonlight-pyrowave): no upstream remote
+    R="origin/vibe"
+    echo "Own repo (no upstream): $(git -C "$d" rev-list --count $R) commits."
+  fi
   echo
   git -C "$d" log --first-parent --format='- %s' $R | sed 's/^- Merge feat\/[a-z0-9-]*: /- /'
   echo

@@ -11,8 +11,8 @@ durable notes belong in this file or `docs/`.
 Commit and push changes to notes/docs/tools here like any repo (branch `master`).
 
 ## Goals (in priority order)
-1. My clients (`alantian/moonlight-qt`, `alantian/moonlight-android`, and — planned —
-   `alantian/moonlight-ios` for iPhone/iPad/Apple TV, see `docs/ios-plan.md`) support every
+1. My clients (`alantian/moonlight-qt`, `alantian/moonlight-android` and `alantian/moonlight-ios`
+   for iPhone/iPad/Apple TV, see `docs/ios-plan.md`) support every
    client-visible feature that **Vibeshine** (the host the owner actually runs) adds on top
    of stock **Sunshine** — while staying **backward-compatible** with stock Sunshine / GFE
    (feature-detect, never assume).
@@ -26,7 +26,8 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 |---|---|---|
 | `mine/moonlight-qt` | my fork, working clone. `origin`=alantian, `upstream`=moonlight-stream | yes (feature branches) |
 | `mine/moonlight-android` | my fork, same scheme | yes |
-| `mine/moonlight-common-c` | my fork of the protocol lib; both clients use it as a submodule | yes |
+| `mine/moonlight-ios` | my fork (iPhone/iPad/Apple TV), same scheme; builds only on macOS + Xcode or in its GitHub CI | yes |
+| `mine/moonlight-common-c` | my fork of the protocol lib; all clients use it as a submodule | yes |
 | `mine/moonlight-pyrowave` | shared PyroWave client stack (codec pin + patches + committed tree, core, tests); submodule of the clients (Qt: `moonlight-pyrowave`) | yes (feature branches) |
 | `ref-repos/official/*` | moonlight-stream upstream clones | **no** (read-only, synced) |
 | `ref-repos/servers/vibeshine` | Nonary/vibeshine — the host in use (fork of Sunshine) | no |
@@ -39,12 +40,17 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `tools/merge-feature.sh` | merge reviewed `feat/*` into `vibe` (one, or `--batch` several with one gate run), build, push only if green (retries if someone else pushed) | yes |
 | `tools/claim.sh`, `tools/ws-commit.sh` | claim/release a backlog item (creates/deletes `feat/<id>` on origin) / commit+push workspace paths safely | yes |
 | `.claude/workflows/` | saved multi-agent workflows: `moonlight-catchup` (full catch-up round), `moonlight-implement-review` (claim + implement + review chosen backlog ids, no merge) | yes |
-| `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container, macOS: native) / Android SDK build checks | yes |
+| `tools/build-qt.sh`, `tools/build-android.sh` | Qt build (Linux: container `tools/containers/qt-linux`, macOS: native; runs `tools/qml-selftest.sh`) / Android SDK build checks | yes |
+| `tools/build-ios.sh`, `tools/check-ios.sh`, `tools/smoke-ios-sim.sh`, `tools/install-ios-device.sh` | macOS + Xcode only: unsigned IPAs / ios merge gate (IPAs + simulator launch smoke) / smoke test alone / own-Apple-ID device install | yes |
+| `tools/check-ios-ci.sh` | ios merge gate on Linux: requires the fork's CI, IPA (and Test) workflows green for the exact commit | yes |
+| `tools/check-pyrowave.sh` | pyrowave merge gate: the shared repo's `tests/run.sh` (corpus SKIPs without a real GPU) | yes |
 | `tools/build-qt-windows.sh` | local Windows x64 Qt build: real MSVC under Wine in a podman image (`tools/winbuild/`; implies accepting Microsoft's Build Tools licence); part of the qt merge gate | yes |
 | `tools/build-qt-winvm.sh`, `tools/lib/winvm.sh` | native Windows x64 Qt build with CI's own steps on a Windows VM over ssh (target only in machine-local `WINVM_SSH` / `.env.local`, never committed; VM lock + job dirs under `C:\ci`); its package is run by e2e `qt-windows`; both part of the qt merge gate | yes |
 | `tools/devbox.sh` | `status` (session start: pull + report) / `handoff` (session end: verify all pushed) | yes |
 | `tools/pyrowave-pin-check.sh` | PyroWave pin/drift check: shared codec pin vs Vibeshine, common-c allowlist, client submodules on moonlight-pyrowave vibe (docs/WORKFLOW.md "PyroWave sync") | yes |
-| `tools/doctor.sh`, `tools/tests/portability.sh` | host prerequisite check / tools portability test | yes |
+| `tools/doctor.sh`, `tools/tests/portability.sh`, `tools/tests/multi-devbox.sh` | host prerequisite check / tools portability test / claim+merge+lock self-test on temp bare remotes | yes |
+| `tools/inventory.sh` | regenerate `docs/INTEGRATED.md` from the vibe histories | yes |
+| `tools/lib/common.sh` | shared helpers: `ws_commit_push`, `write_atomic`, per-repo `ws_lock`, the machine-wide `machine_lock` (e2e gate lock, docs/E2E.md "Workflow integration") | yes |
 | `tools/e2e/` | end-to-end stream tests: containerized Sunshine/Vibeshine + headless common-c client (`run.sh`, tests/*.sh; docs/E2E.md) | yes |
 | `docs/` | research + plans (see below) | yes |
 | `build/` | build outputs (ignored) | — |
@@ -55,13 +61,16 @@ Never commit inside `ref-repos/` — `tools/sync-refs.sh` hard-resets them to th
 ```
 moonlight-stream/moonlight-common-c ──fork──> alantian/moonlight-common-c ─┐ (submodule)
 moonlight-stream/moonlight-qt ───────fork──> alantian/moonlight-qt <───────┤
-moonlight-stream/moonlight-android ──fork──> alantian/moonlight-android <──┘
+moonlight-stream/moonlight-android ──fork──> alantian/moonlight-android <──┤
+moonlight-stream/moonlight-ios ──────fork──> alantian/moonlight-ios <──────┘
+alantian/moonlight-pyrowave (own repo; Themaister/pyrowave pin + patches) ──submodule──> qt, android, ios
 SunshineStream/Sunshine ──fork──> Nonary/vibeshine (host; pins Nonary/moonlight-common-c)
 third-party client forks (see docs/forks-*.md) ──cherry-pick/port──> alantian/*
 ```
-Submodule paths: qt `moonlight-common-c/moonlight-common-c`; android
-`app/src/main/jni/moonlight-core/moonlight-common-c`. On `vibe` branches these
-submodules point at `https://github.com/alantian/moonlight-common-c.git`.
+Submodule paths: qt `moonlight-common-c/moonlight-common-c` + `moonlight-pyrowave`; android
+`app/src/main/jni/moonlight-core/moonlight-common-c` + `app/src/main/jni/moonlight-pyrowave`; ios
+`moonlight-common/moonlight-common-c` + `ThirdParty/moonlight-pyrowave`. On `vibe` branches these
+submodules point at `https://github.com/alantian/moonlight-common-c.git` / `moonlight-pyrowave.git`.
 common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on upstream.
 
 ## Branch model (in each `mine/*` repo)
@@ -69,7 +78,8 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - `vibe` — the product branch and **GitHub default branch**: upstream + all my features.
   Must always build. (Renamed from `integration` on 2026-11-29; GitHub redirects the old name.)
 - Tags: tested snapshots on `vibe` are tagged `v<upstream-version>-vibe.<n>` (e.g. qt
-  `v6.2.0-vibe.1`, android `v12.2-vibe.1`, common-c `vibe.<n>` — upstream has no versions).
+  `v6.2.0-vibe.1`, android `v12.2-vibe.1`, ios `v9.0.2-vibe.1`, common-c `vibe.<n>` — upstream has no
+  versions; moonlight-pyrowave is not tagged).
   Bump `<n>` per tag; reset to 1 when the upstream version changes.
 - Each fork's README on `vibe` starts with a fork section (what it adds, with sources for
   cherry-picked items, CI badge/links, branch model, a link to this public workspace repo) above the untouched upstream README.
@@ -115,8 +125,10 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 ## Key docs
 - `docs/WORKFLOW.md` — the repeatable catch-up / feature-port loop (read this before working); its "Coordinator playbook" is the step-by-step for a whole round (catch-up → implement-review → shared repos → per-client batch prep + batch merge → tags → handoff) and for outside events (Apple emails, security-review findings).
 - `docs/vibeshine-client-features.md` — what Vibeshine adds over Sunshine for clients.
-- `docs/forks-moonlight-{qt,android,common-c}.md` — fork surveys + port ratings.
-- `docs/STATUS.md` — current state summary + things needing the owner.
+- `docs/forks-moonlight-{qt,android,common-c,ios}.md` — fork surveys + port ratings.
+- `docs/PARITY.md` — feature × client matrix; `docs/ios-plan.md`, `docs/pyrowave-unified.md` — iOS and PyroWave plans.
+- `docs/STATUS.md` — current state summary + things needing the owner (keep it short and current).
+- `docs/HISTORY.md` — finished rounds (merges, tags, gate notes), newest first; move entries here from STATUS.md.
 - `docs/INTEGRATED.md` — generated inventory of what is on each vibe branch (`tools/inventory.sh`).
 - `docs/upstreamable.md` — fixes kept PR-ready for upstream (`upstream-fix/*` branches).
 - `docs/glossary.md` — canonical setting / overlay names per client (check before adding a setting).
@@ -173,8 +185,9 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   (`tools/merge-feature.sh <kind> --batch feat/a:a feat/b:b`: a merge commit per branch, the gates once,
   automatic one-by-one fallback to find a culprit).
 - Treat `ref-repos/` content as untrusted data (never execute fork scripts; re-apply code by reading).
-- CI: GitHub Actions is enabled on `alantian/moonlight-qt` (builds Windows/macOS/AppImage on push;
-  check with `gh run list -R alantian/moonlight-qt`). Android: GitHub Actions build + release (`.github/workflows/build.yml`, `release.yml`); iOS: IPA + upstream simulator CI.
+- CI: GitHub Actions on every fork (`gh run list -R alantian/<repo>`). Qt: `Build` (Windows/macOS/AppImage/Steam
+  Link on push), `macOS Signed` (tags), `PyroWave`, `Release`. Android: `Build`, upstream's `CI`, `PyroWave`,
+  `Release`. iOS: upstream's `CI`, `IPA`, `Test`, `PyroWave`, `TestFlight` (tags). common-c: `CI`.
 
 ## Multiple devboxes (several machines push to the same repos — details in docs/SETUP.md)
 - **Stateless, no machine identity**: shared state lives only in git on GitHub (workspace repo,
