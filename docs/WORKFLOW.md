@@ -132,6 +132,62 @@ patches + generated `codec/src`, shared core, test vectors), a submodule of Qt, 
   dequant for subgroups < 16), so CI doesn't run it. It stays the shared repo's pin-bump gate,
   run on a real GPU.
 
+## Coordinator playbook (how a session runs a full round)
+
+This is the loop the coordinator session has used since 2026-12; a fresh session (after a reboot, on another
+devbox, or another agent) can follow it from here. The coordinator only plans, merges and tags; implementation,
+research, reviews and long waits run in background subagents (AGENTS.md "Keep the coordinator free", models per
+"Subagent model").
+
+1. **Start:** `tools/devbox.sh status`, then read `docs/STATUS.md` ("In flight / next", "Needs the owner") and the
+   `in-progress` rows of `docs/backlog.md`. An unmerged `feat/*` claim with a tip < 72 h old may be live elsewhere.
+2. **Catch-up:** run the saved workflow `moonlight-catchup` (args `request`, `implement`, `pushVibe`, `root`). It syncs
+   refs, merges upstream into each `vibe`, triages into the backlog and implements/reviews/merges at most `maxItems`
+   (default 4). Big items become "needs owner triage" rows — never implement those without the owner's pick.
+3. **The rest of the list:** run the saved workflow `moonlight-implement-review` with `{ids: [...]}` (rows must name
+   repos — workspace-only rows can't be claimed by `tools/claim.sh`; give those to a single agent working on a
+   workspace branch that the coordinator lands on master). It claims, implements and independently reviews each
+   item on `feat/<id>`; it does NOT merge.
+4. **Merge order: shared repos first, then one batch per client.**
+   - common-c and moonlight-pyrowave items: `tools/merge-feature.sh common-c|pyrowave --batch feat/a:a@<sha> ...`.
+     A branch the batch reports as conflicting is left out: have an agent merge the new `origin/vibe` into it, resolve,
+     re-test, then merge it alone.
+   - Per client (qt, android, ios) spawn one **batch-prep agent** (Opus) with: the ordered list of reviewed branches;
+     "create `feat/bump-<topic>` from origin/vibe (create-only push) moving common-c / moonlight-pyrowave to their new
+     vibe heads"; "merge the branches in order in a scratch worktree, resolve every conflict ON the later feat branch
+     by merging the earlier one into it (plain push), redo until zero conflicts"; semantic-clash hints for that round;
+     "build the combined tree" (qt: build-qt.sh + build-qt-windows.sh; android: build-android.sh build + android-headless
+     e2e; ios: push the combined tree as a temporary `ci/*` branch and wait for CI/IPA/Test/PyroWave, then delete it);
+     "report the final tip of every branch". Then merge with
+     `tools/merge-feature.sh <client> --batch feat/x:<id>@<tip> ...` (pin every tip with `@sha`; pass `:<id>` only for
+     rows owned by this repo alone — multi-repo rows are set `done` by hand after the last repo lands).
+   - Run **one gate at a time** on a box (the e2e step takes a machine-wide lock anyway; docs/E2E.md "Concurrent runs").
+5. **Tag** (pre-approved, AGENTS.md): after the batches, wait for green CI on each new `vibe` head, then tag
+   `v<upstream>-vibe.<n+1>` (common-c `vibe.<n+1>`) with a one-paragraph "Adds over …" message and push the tag. Tags
+   trigger the releases: Qt (Windows/macOS/AppImage/Steam Link + the signed, notarized `Moonlight-Vibe-<tag>.dmg`),
+   Android APKs, iOS (unsigned AltStore IPAs + a signed TestFlight upload). Check the release assets afterwards.
+6. **Bookkeeping + handoff:** update `docs/STATUS.md` "In flight / next" after every merge or tag; delete worktrees
+   whose commits are in `vibe`; `tools/devbox.sh handoff` must print OK before ending a turn.
+
+**Things that come back from outside, and what to do:**
+- *Apple emails after a TestFlight upload* (ITMS-xxxxx): read which build they refer to (App Store Connect build
+  number = `<run_number>.<run_attempt>` of `testflight.yml`). Warnings with a deadline → a backlog row with the date
+  (e.g. `ios-xcode27-sdk`); required fixes (e.g. ITMS-90683 purpose strings) → fix upstream-first, merge, tag the next
+  iOS version. TestFlight state can be read with the App Store Connect API (key = the `ASC_*` secrets; there is no
+  copy of the `.p8` on disk — ask the owner, or add a read-only `workflow_dispatch` step) — iOS signing details in
+  docs/building.md, macOS in docs/macos-signing.md.
+- *Automated security-review findings on pushed commits:* verify against the code; if real, fix before the next tag
+  (upstream-first when upstream has it); record a backlog row if it can't be fixed right away. Say so to the owner.
+- *Owner device reports:* a bug row (`todo`, prio by impact) and a fix in the next round; don't wait for device tests
+  before merging (AGENTS.md).
+
+**Machine-local pieces a new devbox needs** (never committed; see docs/SETUP.md): `.env.local` with `WINVM_SSH`
+(ssh target of the Windows VM) and optionally `WINVM_BUSY_FILE` (the owner's host-setup lock file) — without them the
+Windows VM steps SKIP; `gh` logged in as the owner; the Android SDK/emulator and podman from the owner's host setup.
+Signing secrets live only in GitHub Actions secrets of `alantian/moonlight-ios` and `alantian/moonlight-qt`
+(`MATCH_GIT_PRIVATE_KEY`, `MATCH_PASSWORD`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`); only the
+owner sets or rotates them.
+
 ## Adding a new reference repo
 Append a line to `repos.tsv` (`path<TAB>url<TAB>role<TAB>notes`, role ∈
 mine/official/server/fork/lib) and run `tools/sync-refs.sh` — it clones missing ones.
