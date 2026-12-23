@@ -17,7 +17,12 @@ storage, same secret names and encodings) is `ios-signed-testflight` in `mine/mo
 creates the release, the other uploads into it; runs for one tag are serialized). Both DMGs are kept.
 `scripts/install-macos.sh` keeps installing the unsigned `Moonlight.app` (it skips `Moonlight-Vibe-*`).
 
+Live since 2026-12-15 (first signed release `v6.2.0-vibe.13`; every vibe tag since carries the signed DMG).
+
 ## How the signed job works (mine/moonlight-qt)
+
+Runner: GitHub's `macos-26` image with its default Xcode (the iOS fork pins Xcode 27.2 on `xcode-27`
+instead; the Qt build doesn't need the newest SDK).
 
 1. Checks that all six secrets are set (fails with the names of the missing ones).
 2. Installs create-dmg (`npm ci` from `.github/macos-signed/package-lock.json`: `8.1.0` and every
@@ -61,6 +66,11 @@ Without the env overrides `generate-dmg.sh` behaves like upstream's (local signi
 | `ASC_KEY_ID` | API key id | with the key |
 | `ASC_ISSUER_ID` | issuer id of the team's API keys | stable |
 | `APPLE_TEAM_ID` | `654S6DYXS8` (public anyway, also in `fastlane/Appfile`) | — |
+
+**Who rotates:** only the owner (Apple team access); agents never touch them. The App Store Connect API key
+(`ASC_KEY_ID` / `ASC_ISSUER_ID` / `ASC_KEY_P8`) and the match secrets belong to the one Apple team and match storage used by
+`alantian/moonlight-qt` and `alantian/moonlight-ios`: a rotation must update both repos. Owner decision
+(2026-12): the current API key is kept for now (no rotation planned).
 
 Agents never set or read secret values (`gh secret list -R alantian/moonlight-qt` shows names only).
 Developer ID Application certificates are valid for 5 years; renewal happens in the match storage
