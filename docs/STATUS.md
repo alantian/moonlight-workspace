@@ -5,7 +5,7 @@ reviewed by an independent agent and builds (`tools/build-qt.sh`, `tools/build-a
 common-c ctest). Owner-verified on real hardware so far: Qt macOS PyroWave and the Vulkan deadlock
 fix. **Most other features have not been run against a live host or on a device yet.**
 
-## On `vibe`
+## Earlier feature snapshots (see Latest release below for current tips)
 ### moonlight-common-c (`285ee2b1`)
 - Nonary/moonlight-common-c merged: PyroWave (local format bits off MPEG-2/H.263+, negotiated only
   with the host's DESCRIBE markers), DualSense haptics/speaker PCM, Steam Controller, capture timing.
