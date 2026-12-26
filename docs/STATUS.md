@@ -1,4 +1,4 @@
-# Status (updated 2026-12-17)
+# Status (updated 2026-12-26)
 
 All `alantian/*` forks have a pushed `vibe` branch (GitHub default). Every merged feature was
 reviewed by an independent agent and builds (`tools/build-qt.sh`, `tools/build-android.sh`, iOS CI,
@@ -57,19 +57,20 @@ fix. **Most other features have not been run against a live host or on a device 
   (upstream-fix). See docs/ios-plan.md.
 
 ## Latest release
-All three clients were tagged on 2026-11-30 at their current `vibe` tip (nothing merged since):
-- moonlight-qt **`v6.2.0-vibe.6`** (`f98d5a52`): macOS DualSense haptics + speaker, hardened deep links,
-  PyroWave stock-codec fallback, in-stream Resolution…/Frame Rate…, MAC redaction in log export,
-  aligned labels, capability self-test.
-- moonlight-android **`v12.2-vibe.4`** (`e11ee201`): aligned in-stream menu + Resolution…/Frame Rate…,
-  separate PyroWave bitrate, stock-codec fallback, DualSense speaker (USB), GPU boost + decoder-stall
-  recovery, debug log export, shared host-capability rules, aligned labels.
-- moonlight-ios **`v9.0.2-vibe.5`** (`7dbd01c4`): debug log export, no secrets in logs, stock-codec
-  fallback, aligned labels, Resolution…/Frame Rate… hidden on host-control sessions.
-- moonlight-common-c `vibe.1` (5 merges since, all shipped inside the client tags above; a `vibe.2`
-  tag is due).
+
+December 18. Qt `v6.2.0-vibe.15` (51085f858), Android `v12.2-vibe.12` (d330e6bff),
+iOS `v9.0.2-vibe.17` (dc19be4), common-c `vibe.7` (eb221a2). Shared PyroWave is at b2a3f85.
 
 ## In flight / next
+- **2026-12-26 — upstreams fetched and triaged.** No claims or product merges. Start with
+  `cc-upstream-1226`, then the three client `*-upstream-1226` rows in docs/backlog.md.
+  All clients pin upstream common-c b9260364. Point them at our merged common-c before testing.
+  Dry merges against these releases conflicted in 1 common-c, 31 Qt, 10 Android and 4 iOS paths.
+  Test existing pairs, same-key renewal, changed keys, CA verification, custom HTTPS ports,
+  concurrent removal and retained per-host settings before optional UI work.
+  Qt and Android share the new H.264 patcher. iOS needs a new dependency checksum even though
+  setup-deps.py merges cleanly. No host protocol or PyroWave pin change. The bobbe3636 Qt fork
+  returned 404, so its review checkpoint stays put.
 - **2026-12-18 — bug fixes, Nightjar ideas, harness flakes — released.** Nightjar (RamazanKara) assessed and NOT
   tracked (Rust engine, mostly needs its own Rubylight host, borrowed parts come from forks we already track; see
   docs/forks-moonlight-android.md §10). Merged: 8 bug fixes (iOS controller arrival without battery info, common-c

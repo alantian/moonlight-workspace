@@ -237,7 +237,7 @@ Nothing was cloned for this survey (read-only `gh api`); only `ref-repos/forks/a
 8. **andygrundman Metal renderer + pacing + 4:4:4**, then spatial audio / float32 Opus.
 9. **Auto-reconnect / in-stream quality change** (kiyor `f6bf0330`, `c0b845be`); stream menu from Penumbra `d767f3d5`.
 
-## Last-reviewed shas (survey 2026-11-29, catch-up triage 2026-12-17)
+## Last-reviewed shas (survey 2026-11-29, catch-up triage 2026-12-26)
 
 Next triage starts from these.
 
@@ -258,7 +258,7 @@ Next triage starts from these.
 | craigmdennis/moonlight-tvos | master | `618ff366` |
 | ottogiron | otto | `14280664` |
 | jonahnm | master | `90143f91` |
-| DELOS-STREAM/DELOS-apple | main | `0916d273` |
+| DELOS-STREAM/DELOS-apple | main | `dcc32365` |
 | lajoerkk/moonlight-120hz | tvos-120hz-public | `9397c4cb` |
 | upstream open PRs | — | newest seen #739 (2026-11-19) |
 
@@ -267,3 +267,8 @@ Next triage starts from these.
 - 2026-12-03 triage: unchanged except three. **benjweaver** `ad87a621`→`929043ba` (8 commits): on-screen game controls overhaul (`6aab7ae`, +2.2k lines), controls decoupled from the touch mode, host-key bars (Windows/Linux keys per `<HostPlatform>`), customizer sheet — their modern-ui redesign, skip (the touch/Pencil series we ported is unchanged). **DELOS-STREAM/DELOS-apple** `136967f5`→`956db8f4` (14 commits): per-choice help texts, aspect-ratio filter, Siri Remote hints, tutorial, PlayStation Remote Play, Mac language choice — own shell, nothing to port. New, added to repos.tsv: **lajoerkk/moonlight-120hz** (tvOS, 5 commits on upstream, 2★): `1f45b877` switches the Apple TV's HDMI output to a 1080p/1440p **120 Hz** mode for the stream (SDR or HDR10) through the private `CADisplay` class (`displays` → `TVOut` → `availableModes` → `setCurrentMode:`, restored on exit), lifts the `maximumFramesPerSecond` clamp only when such a mode exists, adds a presentation counter and a minimal tvOS SceneDelegate (we have ios-uiscene) → `ios-tvos-120hz` (opt-in; private API, so sideload builds only). Other tracked tips re-checked through the GitHub API on 2026-12-03 (zpaulsgrove, cole-titze, codms-ai, chkkv, craigmdennis, ottogiron, jonahnm, andygrundman side branches): unchanged.
 - GitHub re-scan 2026-12-03 (forks of moonlight-stream/moonlight-ios pushed after 2026-11-30): `aeone` (8 ahead = upstream PR #730 merged into its master; see the PR table), `jmmorgado/starlight-ios` (146 ahead, for the Rubylight host), `daniel-zn/artemis-ios` (88 ahead, Apollo client on the App Store), `JmJ0809/moonlight-mytune` (Korean IME keys), `simulaxx/moonlight-ios-fh` (Foghub rental), `NicolasGuilloux/moonshine-iOS` (controller-first library UI); `sffinx`, `Starttoaster`, `TimTh3Enchant3r`, `IsThisMeta1`: nothing ahead or not comparable. None added besides lajoerkk.
 - 2026-12-17 triage: **benjweaver** `929043ba`→`1a87fad9` (5 commits, `901ff43` +3.7k lines): remote-desktop UX suite of their modern-ui redesign (keyboard bar, rotation lock, viewport shift, AutoStreamSize) — skip. **lajoerkk** `206d97cb`→`9397c4cb`: README only. **craigmdennis/moonlight-tvos** `e25b30d1`→`618ff366` (20 commits, "Selene" rebrand): `8344700a` sleep through Vibepollo's `/power-actions/v1` (we have it as ios-host-actions); the host refuses sleep while an app is retained for Resume, so their tile item became "Quit and Sleep" (quit the running app first, stop if the quit fails) → `host-sleep-quit-first` (Qt+And+iOS; ours tells the user to end the game first). `9046ae96` one tile per PC with records under two host IDs (host reinstall), `7646bb18` host box art / host failure sentence, tvOS deprecation fixes: not needed. **andygrundman** `andyg.ios-metal-squash` `b2092541`→`0aba4d87`: upstream merge + README warnings. **DELOS-STREAM/DELOS-apple** `956db8f4`→`0916d273` (296 commits): Delos shell ports (Pearl/Tide upscaler and frame generation, stats notch, Kishi rumble, PlayStation, Auto surround `d7046614` — tracked for Android as `and-surround-auto`; iOS counterpart can follow it). Others unchanged (zpaulsgrove, codms-ai, chkkv, ottogiron, jonahnm checked through the GitHub API; cole-titze/moonlight-ios is gone, 404).
+
+- 2026-12-26. All eight tracked branches and the three additional andygrundman branches were unchanged.
+  DELOS-apple `0916d273..dcc32365` adds Swift shell and device-specific Kishi work. Our native sizing already rounds to even dimensions.
+  Carry open upstream PRs #748 (literal keyboard input), #752 (gamepad acceleration) and #754 (zoomed stream scroll behavior)
+  if still outstanding after the official merge. #753 overlaps our stats fix.

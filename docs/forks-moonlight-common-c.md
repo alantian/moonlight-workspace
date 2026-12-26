@@ -187,9 +187,9 @@ dropped or rewritten upstream in Nonary. All other regression checks and all 7 c
 > **Update (882dea7):** the 3 obsolete `input_motion` checks were replaced by wrap-around checks
 > (mod 4 for GFE, mod 16 for Sunshine-family hosts); `run-regressions.sh` is now fully green.
 
-## Last-reviewed shas (catch-up triage 2026-12-17)
+## Last-reviewed shas (catch-up triage 2026-12-26)
 
-Tips reviewed in this pass (compare against `origin/<branch>`; several local clones have a different checked-out HEAD). Previous pass: 2026-12-03.
+Tips reviewed in this pass (compare against `origin/<branch>`; several local clones have a different checked-out HEAD). Previous pass: 2026-12-17.
 
 | Fork | Branch | Last-reviewed | New since previous pass |
 |---|---|---|---|
@@ -197,9 +197,9 @@ Tips reviewed in this pass (compare against `origin/<branch>`; several local clo
 | ClassicOldSong | master | `c9994368` | none |
 | jlobue10 | pyrowave | `1035adbb` | 2026-12-17: upstream sync (`1035adb`: upstream through 10f876b, incl. the PyroWave reserved values 7a4d01a, received byte counts, MPEG-2/H.263+ negotiation) + the same Nonary DualSense commit (`3d08bd3`) + `4ce1474` re-indent and a test of the PyroWave capability-bit move. Nothing to port (we merge upstream ourselves; wire values tracked as pyrowave-upstream-wire-values). |
 | karsyboy | master | `cc80b4f1` | 2026-12-17: upstream PyroWave reservation adopted (`cc80b4f`, `13755e1`), nanors bump. Nothing to port (pyrowave-upstream-wire-values). |
-| qiin2333 | mic | `39e442e1` | 2026-12-17: `39e442e` `LI_CCAP_DUALSENSE_IDENTITY` for controller arrival (Foundation Sunshine / V+ contract). Nothing to port. |
+| qiin2333 | mic | `e789d27a` | 2026-12-26 from `39e442e1`. Skip Foundation requestSdr10. Neither target host confirms X-SS-Video-Bit-Depth. |
 | MoonCastDev | mooncast-android | `f71557ec` | none |
-| andygrundman | andyg.xbox-oct-2026 | `c68523c8` | 2026-12-17: `c68523c` SPTP (Simple Precision Time Protocol, Meta's library) so the client can use timestamps on the host's clock. Host side only on Vibeshine branch `andyg.sptp-clock-sync`, not master; watch, no row (our cc-capture-clock-bound covers clock mapping today). |
+| andygrundman | andyg.xbox-oct-2026 | `e927e1d2` | 2026-12-26 from `c68523c8`. Skip SPTP frame timing (f1e29cc8, e927e1d2). Neither target host provides x-ml-video.enableFrameTiming / 0x0319. |
 
 Other source (not a tracked fork): anyosag/LuzLunar (Qt fork, see docs/forks-moonlight-qt.md) carries common-c patches as files; its patch 0006 (input send latency) → `cc-input-send-latency`.
 

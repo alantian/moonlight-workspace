@@ -1,7 +1,6 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
-Last reviewed: master 9a05afeb9, canary 2878011d2 (reviewed 2026-12-17: master moved
-95254e272 -> 9a05afeb9 (CI only); canary moved 63f1fcbd2 -> 2878011d2, see §25.10)
+Last reviewed: master 9a05afeb9, canary 944013b8c (2026-12-26, see §25.11)
 
 Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
 client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)
@@ -909,3 +908,11 @@ via `30d52846c`). One changes the Dolby audio negotiation (§16); the rest need 
 
 **Bottom line:** nothing in canary breaks current alantian clients; Dolby users get the
 lower bitrate until `dolby-audio-quality` lands.
+
+### 25.11 Host review, 2026-12-26
+
+Master is unchanged. Canary `2878011d2..944013b8c` fixes missing AMD GPU usage on Windows
+(`968726e72`). Keep treating absent metrics as unknown. WGC frame selection, helper retries and nightly
+packaging add no client fields. Sunshine `acde255e3..1e72aee6b` changes host input device lifetime,
+CUDA luma range, Flatpak command environment and administration. No client negotiation changes.
+PyroWave pin check passed at `a32b05e0` with unchanged canary encoder sources.
