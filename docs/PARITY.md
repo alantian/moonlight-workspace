@@ -37,6 +37,24 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 
 ---
 
+## December 27 integration
+
+The rows below supersede earlier snapshots for these changes. Shared library updates are consumed
+by each client through its common-c submodule. All platforms retain stock host support.
+
+| Change | Qt | Android | iOS | tvOS | Notes |
+|---|---|---|---|---|---|
+| Stable host identity, renewal and HTTP changes | Pending | Pending | Pending | Pending | Carry existing paired hosts through migration. Keep verified CA identities separate from pinned certificates. |
+| Touch ordering and video FEC cache | Pending | Pending | Pending | Pending | common-c `0995116`. Controller touch ends batching for that controller only. Recovery caches match both shard counts. |
+| H.264 mini-sps-patcher | Pending | Pending | n/a | n/a | Apple clients use a separate VideoToolbox path. |
+| Open last PC on startup | Pending | Pending | Pending | Pending | Off by default. Only opens an online paired library. No wake or launch. |
+| Steam Controller touch and focus handling | Pending | Pending | n/a | n/a | Steam driver support on Qt and Android. BLE subscription lifecycle and rumble limits are Android driver changes. |
+| Gamepad mouse smoothing and packet size presets | Pending | n/a | n/a | n/a | Qt exposes its existing packet size override and SDL mouse emulation. Automatic packet size and original movement remain defaults. |
+| Capture, display modes, Wi-Fi 7, XRing and joystick dispatch | n/a | Pending | n/a | n/a | Android platform APIs. Zero inner deadzone is an Android preference extension. Existing 7% default retained. |
+| Adaptive PCM catch-up | Follow-up | Pending | Follow-up | Follow-up | Only with Adaptive audio buffer enabled. See `pcm-catchup-parity`. |
+| Audio focus mute synchronization | Pending | n/a | n/a | n/a | Qt audio callback and focus events shared a flag. |
+| Controller acceleration, literal keyboard input, zoom scroll handling | n/a | n/a | Pending | Pending | Apple GameController and UIKit fixes from upstream. |
+
 ## Vibeshine host features (by VS§ in docs/vibeshine-client-features.md)
 
 | Feature | Qt | Android | iOS | tvOS | Notes |

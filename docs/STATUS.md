@@ -62,11 +62,12 @@ December 18. Qt `v6.2.0-vibe.15` (51085f858), Android `v12.2-vibe.12` (d330e6bff
 iOS `v9.0.2-vibe.17` (dc19be4), common-c `vibe.7` (eb221a2). Shared PyroWave is at b2a3f85.
 
 ## In flight / next
-- **Dec 27 integration underway.** Claimed the upstream merges and follow-up fixes and options.
-  Shared branches pushed and reviewed, combined tree at `6f6e85f`. CTest 13/13 in Docker.
-  Local streaming checks in progress. Qt v27 dependency tooling landed. Android and iOS use
-  CI on this Linux devbox (no Android SDK or JDK). Client feature branches are stacked in
-  dependency order. See the in-progress rows and remote branch heads for resumption.
+- **Dec 27 integration.** Landed on `vibe` after independent review and gates.
+  - common-c `0995116`
+- Remaining merges are qt, android, ios. Inspect the remote heads of the in-progress branches,
+  which are stacked through `feat/open-last-pc` on each client. Check exact iOS workflow results.
+- Local CMake and Android builds use disposable Docker containers on this box. Run timing-sensitive
+  stream tests serially here (`E2E_JOBS=1`). See [client parity](PARITY.md#december-27-integration).
 - **2026-12-27 — revised catch-up plan.** Baseline before implementation.
   262 official commits outstanding. Dry merge conflicts count paths including submodules.
   Keep the Dec 26 backlog IDs. The [backlog](backlog.md) records sources and acceptance checks.
