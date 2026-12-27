@@ -231,7 +231,7 @@ e2e_gate() {  # KIND: the e2e step of the gate (also re-run on its own once by -
   if [[ -n "${E2E_RUN_CMD:-}" ]]; then env "${and_env[@]}" bash -c "$E2E_RUN_CMD" e2e-run --commonc "$cc" "${e2e_args[@]}" >> "$LOG" 2>&1 || rc=$?
   else env "${and_env[@]}" "$WS_TOOLS/e2e/run.sh" --commonc "$cc" "${e2e_args[@]}" >> "$LOG" 2>&1 || rc=$?; fi
   if [[ $locked -eq 1 ]]; then machine_unlock e2e-gate; trap - INT TERM; fi
-  local np; np="$(grep -c "already passed for common-c" "$LOG" || true)"
+  local np; np="$(grep -c "^SKIP .*already passed for common-c" "$LOG" || true)"
   [[ "$np" == 0 ]] || echo ">> e2e: $np protocol test(s) skipped as already proven for this common-c (E2E_FULL=1 runs them)"
   if [[ $rc -ne 0 ]]; then
     tail -8 "$LOG"; echo "!! end-to-end tests failed"; return 1

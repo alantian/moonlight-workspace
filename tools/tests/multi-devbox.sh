@@ -354,8 +354,9 @@ if inA tools/merge-feature.sh common-c --batch feat/nope > "$T/mf" 2>&1; then fa
 # the e2e step of the gate: --skip-proven always, --client for client merges, E2E=0 still skips
 push_feat qt feat/e2e-args now
 # shellcheck disable=SC2016
-inA env E2E=1 E2EARGS="$T/e2eargs" MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD='echo "$*" > "$E2EARGS"' tools/merge-feature.sh qt --batch feat/e2e-args > "$T/mf" 2>&1; rc=$?
+inA env E2E=1 E2EARGS="$T/e2eargs" MERGE_BUILD_CMD='echo "RESULT : OK"' E2E_RUN_CMD='echo "$*" > "$E2EARGS"; echo "== skip reconnect @ sunshine: already passed for common-c abc"; echo "SKIP  sunshine  reconnect  (0s) already passed for common-c abc"' tools/merge-feature.sh qt --batch feat/e2e-args > "$T/mf" 2>&1; rc=$?
 eq "e2e step: qt batch merges" "$rc" 0
+chk "e2e step: count each cached result once" grep -Fq '>> e2e: 1 protocol test(s) skipped' "$T/mf"
 chk "e2e step: --skip-proven --client qt" grep -q -- '--skip-proven --client qt' "$T/e2eargs"
 chk "e2e step: merge-feature prints the gate's step" grep -q '>> e2e: E2E_ANDROID=0 E2E_WINVM=0 tools/e2e/run.sh' "$T/mf"
 # E2E=0 in a batch: the e2e step is not run
