@@ -179,9 +179,21 @@ Origins: 358 cherry-picks (-x, original authors kept), 65 Adapt, 24 Port, 68 Vib
 
 Top authors: Yingtao Tian (388), Chase Payne (205), Chase (105), bobbe3636 (3), qiin2333 (2), MoreOrLessSoftware (2)
 
-## moonlight-android — `d330e6bff`
-442 commits ahead of upstream, 43 behind.
+## moonlight-android — `e67cb9955`
+492 commits ahead of upstream, 0 behind.
 
+- Merge feat/open-last-pc
+- Merge feat/and-xring-low-latency
+- Merge feat/and-stick-zero
+- Merge feat/and-pcm-catchup
+- Merge feat/and-joystick-dispatch
+- Merge feat/and-wifi7-lock
+- Merge feat/and-steam-ble-rumble
+- Merge feat/steam-pad-sample-order
+- Merge feat/and-stop-recovery
+- Merge feat/and-mode-fit
+- Merge feat/and-capture-lifecycle
+- Merge feat/and-upstream-1226
 - Merge feat/and-frontend-export
 - Merge feat/wol-extra-addresses
 - Merge feat/controller-outer-trigger-deadzone
@@ -280,9 +292,9 @@ Top authors: Yingtao Tian (388), Chase Payne (205), Chase (105), bobbe3636 (3), 
 - Vibeshine launch params (virtual display, scaleFactor, clientName, VRR request, clientWarning, psmap, ArtVersion)
 - Use alantian/moonlight-common-c (integration @ e8068da: Nonary base + PyroWave wire fix)
 
-Origins: 108 cherry-picks (-x, original authors kept), 40 Adapt, 38 Port, 64 Vibeshine/Feat, 30 Fix.
+Origins: 116 cherry-picks (-x, original authors kept), 47 Adapt, 40 Port, 64 Vibeshine/Feat, 30 Fix.
 
-Top authors: Yingtao Tian (335), Jonathan LoBue (54), MoreOrLessSoftware (22), jlobue10 (20), Yukino Song (4), Claude (2)
+Top authors: Yingtao Tian (377), Jonathan LoBue (58), MoreOrLessSoftware (26), jlobue10 (20), Yukino Song (4), Claude (2)
 
 ## moonlight-ios — `c5ea748`
 294 commits ahead of upstream, 0 behind.

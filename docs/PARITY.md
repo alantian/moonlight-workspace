@@ -44,14 +44,14 @@ by each client through its common-c submodule. All platforms retain stock host s
 
 | Change | Qt | Android | iOS | tvOS | Notes |
 |---|---|---|---|---|---|
-| Stable host identity, renewal and HTTP changes | ✅ `4ef3cb21d` | Pending | ✅ `c5ea748` | ✅ `c5ea748` | Carry existing paired hosts through migration. Keep verified CA identities separate from pinned certificates. |
-| Touch ordering and video FEC cache | ✅ `4ef3cb21d` | Pending | ✅ `c5ea748` | ✅ `c5ea748` | common-c `0995116`. Controller touch ends batching for that controller only. Recovery caches match both shard counts. |
-| H.264 mini-sps-patcher | ✅ `4ef3cb21d` | Pending | n/a | n/a | Apple clients use a separate VideoToolbox path. |
-| Open last PC on startup | ✅ `4ef3cb21d` | Pending | ✅ `c5ea748` | ✅ `c5ea748` | Off by default. Only opens an online paired library. No wake or launch. |
-| Steam Controller touch and focus handling | ✅ `4ef3cb21d` | Pending | n/a | n/a | Steam driver support on Qt and Android. BLE subscription lifecycle and rumble limits are Android driver changes. |
+| Stable host identity, renewal and HTTP changes | ✅ `4ef3cb21d` | ✅ `e67cb9955` | ✅ `c5ea748` | ✅ `c5ea748` | Carry existing paired hosts through migration. Keep verified CA identities separate from pinned certificates. |
+| Touch ordering and video FEC cache | ✅ `4ef3cb21d` | ✅ `e67cb9955` | ✅ `c5ea748` | ✅ `c5ea748` | common-c `0995116`. Controller touch ends batching for that controller only. Recovery caches match both shard counts. |
+| H.264 mini-sps-patcher | ✅ `4ef3cb21d` | ✅ `e67cb9955` | n/a | n/a | Apple clients use a separate VideoToolbox path. |
+| Open last PC on startup | ✅ `4ef3cb21d` | ✅ `e67cb9955` | ✅ `c5ea748` | ✅ `c5ea748` | Off by default. Only opens an online paired library. No wake or launch. |
+| Steam Controller touch and focus handling | ✅ `4ef3cb21d` | ✅ `e67cb9955` | n/a | n/a | Steam driver support on Qt and Android. BLE subscription lifecycle and rumble limits are Android driver changes. |
 | Gamepad mouse smoothing and packet size presets | ✅ `4ef3cb21d` | n/a | n/a | n/a | Qt exposes its existing packet size override and SDL mouse emulation. Automatic packet size and original movement remain defaults. |
-| Capture, display modes, Wi-Fi 7, XRing and joystick dispatch | n/a | Pending | n/a | n/a | Android platform APIs. Zero inner deadzone is an Android preference extension. Existing 7% default retained. |
-| Adaptive PCM catch-up | Follow-up | Pending | Follow-up | Follow-up | Only with Adaptive audio buffer enabled. See `pcm-catchup-parity`. |
+| Capture, display modes, Wi-Fi 7, XRing and joystick dispatch | n/a | ✅ `e67cb9955` | n/a | n/a | Android platform APIs. Zero inner deadzone is an Android preference extension. Existing 7% default retained. |
+| Adaptive PCM catch-up | Follow-up | ✅ `e67cb9955` | Follow-up | Follow-up | Only with Adaptive audio buffer enabled. See `pcm-catchup-parity`. |
 | Audio focus mute synchronization | ✅ `4ef3cb21d` | n/a | n/a | n/a | Qt audio callback and focus events shared a flag. |
 | Controller acceleration, literal keyboard input, zoom scroll handling | n/a | n/a | ✅ `c5ea748` | ✅ `c5ea748` | Apple GameController and UIKit fixes from upstream. |
 

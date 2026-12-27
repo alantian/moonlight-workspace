@@ -65,9 +65,9 @@ iOS `v9.0.2-vibe.17` (dc19be4), common-c `vibe.7` (eb221a2). Shared PyroWave is 
 - **Dec 27 integration.** Landed on `vibe` after independent review and gates.
   - common-c `0995116` (vibe.8)
   - qt `4ef3cb21d`
+  - android `e67cb9955`
   - ios `c5ea748`
-- Remaining merges are android. Inspect the remote heads of the in-progress branches,
-  which are stacked through `feat/open-last-pc` on each client. Check exact iOS workflow results.
+- The four batches have landed. Check CI and release tags against these heads.
 - Local CMake and Android builds use disposable Docker containers on this box. Run timing-sensitive
   stream tests serially here (`E2E_JOBS=1`). See [client parity](PARITY.md#december-27-integration).
 - **2026-12-27 — revised catch-up plan.** Baseline before implementation.
