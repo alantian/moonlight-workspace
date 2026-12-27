@@ -150,11 +150,23 @@ e2e_pattern_state() {
 }
 e2e_pattern_stop() { e2e_host_exec "$1" pkill -x e2e-xapp >/dev/null 2>&1 || true; }
 
+# Docker releases a detached endpoint's IP immediately. Another parallel test
+# can take it before reconnect, breaking both streams. Toggle the dedicated
+# host's interface inside its namespace so its address and MAC remain reserved.
+e2e_docker_link() {
+    local img
+    img="$("$E2E_ENGINE" inspect -f '{{.Config.Image}}' "$E2E_CLIENT")" || return 1
+    "$E2E_ENGINE" run --rm --network "container:$1" --cap-add NET_ADMIN \
+        --label "e2e.run=$E2E_RUN_ID" "$img" ip link set dev eth0 "$2"
+}
+
 e2e_net_disconnect() {
+    case "$(basename "$E2E_ENGINE")" in docker*) e2e_docker_link "$1" down; return $? ;; esac
     "$E2E_ENGINE" inspect -f "{{(index .NetworkSettings.Networks \"$E2E_NET\").IPAddress}}" "$1" >"$E2E_RUN_DIR/ip-$1" || return 1
     "$E2E_ENGINE" network disconnect "$E2E_NET" "$1"
 }
 e2e_net_connect() {
+    case "$(basename "$E2E_ENGINE")" in docker*) e2e_docker_link "$1" up; return $? ;; esac
     local ip; ip="$(cat "$E2E_RUN_DIR/ip-$1" 2>/dev/null)"
     # docker refuses --ip on a network without a user-configured subnet: then let it pick (usually the same one)
     { [ -n "$ip" ] && "$E2E_ENGINE" network connect --ip "$ip" "$E2E_NET" "$1" 2>/dev/null; } \

@@ -27,7 +27,9 @@ e2e_test() {
     # explicit bitrate: Qt's PyroWave default for 720p30 is far above what the host's budget uses anyway
     set -- /opt/moonlight --debug stream "$h" Desktop --720 --fps "$fps" --bitrate 100000 \
         --video-codec PyroWave --display-mode windowed --no-vsync --no-quit-after
-    "$E2E_ENGINE" exec -e PLVK_ALLOW_SOFTWARE=1 -e HOME="$QT_HOME" -e XDG_RUNTIME_DIR=/tmp/xdg -e DISPLAY=:99 \
+    # Use the X screen dimensions. Xvfb can expose a 1280x1024 RandR mode on a
+    # 1280x720 screen, placing the centred SDL window partly below the grab.
+    "$E2E_ENGINE" exec -e SDL_VIDEO_X11_XRANDR=0 -e PLVK_ALLOW_SOFTWARE=1 -e HOME="$QT_HOME" -e XDG_RUNTIME_DIR=/tmp/xdg -e DISPLAY=:99 \
         -e QT_QPA_PLATFORM=offscreen -e SDL_VIDEODRIVER=x11 -e SDL_AUDIODRIVER=dummy "$QT_CTR" "$@" >"$log" 2>&1 &
     pid=$!
     # Once the first heartbeat is in, record 4 s of the Qt window (what Qt decoded and rendered).
