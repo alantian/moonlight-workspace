@@ -187,15 +187,15 @@ dropped or rewritten upstream in Nonary. All other regression checks and all 7 c
 > **Update (882dea7):** the 3 obsolete `input_motion` checks were replaced by wrap-around checks
 > (mod 4 for GFE, mod 16 for Sunshine-family hosts); `run-regressions.sh` is now fully green.
 
-## Last-reviewed shas (catch-up triage 2026-12-26)
+## Last-reviewed shas (catch-up triage 2026-12-27)
 
-Tips reviewed in this pass (compare against `origin/<branch>`; several local clones have a different checked-out HEAD). Previous pass: 2026-12-17.
+Tips reviewed in this pass (compare against `origin/<branch>`; several local clones have a different checked-out HEAD). Previous pass: 2026-12-26.
 
 | Fork | Branch | Last-reviewed | New since previous pass |
 |---|---|---|---|
 | Nonary | master | `3904f225` | 2026-12-17: **`3904f22`** DualSense extended output controls (host→client 0x5506: player LEDs, LED brightness, mic LED, speaker/headphone volume; opt-in through `x-ml-general.featureFlags` 0x10 when the client registers `LiSetDualSenseOutputCallback`), client→host 3.5 mm jack / mic-mute status (input magic 0x5500000A) and controller mic audio (0x5603, `LiSetControllerMicEnabled`). Labelled a Vibepollo extension; Vibeshine master (pin 4ea115e8, last commit 2026-12-04) has no host side yet, so nothing usable today and no row. Revisit (merge Nonary/master into our common-c, then client wiring) once Vibeshine handles 0x5506 / 0x5603 — check `docs/vibeshine-client-features.md`. |
 | ClassicOldSong | master | `c9994368` | none |
-| jlobue10 | pyrowave | `1035adbb` | 2026-12-17: upstream sync (`1035adb`: upstream through 10f876b, incl. the PyroWave reserved values 7a4d01a, received byte counts, MPEG-2/H.263+ negotiation) + the same Nonary DualSense commit (`3d08bd3`) + `4ce1474` re-indent and a test of the PyroWave capability-bit move. Nothing to port (we merge upstream ourselves; wire values tracked as pyrowave-upstream-wire-values). |
+| jlobue10 | pyrowave | `a943c9e2` | 2026-12-27 from `1035adbb`. Take 362c6f54 via cc-controller-touch-order before the client changes. Test both touchpads. |
 | karsyboy | master | `cc80b4f1` | 2026-12-17: upstream PyroWave reservation adopted (`cc80b4f`, `13755e1`), nanors bump. Nothing to port (pyrowave-upstream-wire-values). |
 | qiin2333 | mic | `e789d27a` | 2026-12-26 from `39e442e1`. Skip Foundation requestSdr10. Neither target host confirms X-SS-Video-Bit-Depth. |
 | MoonCastDev | mooncast-android | `f71557ec` | none |

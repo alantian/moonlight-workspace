@@ -1,4 +1,4 @@
-# Status (updated 2026-12-26)
+# Status (updated 2026-12-27)
 
 All `alantian/*` forks have a pushed `vibe` branch (GitHub default). Every merged feature was
 reviewed by an independent agent and builds (`tools/build-qt.sh`, `tools/build-android.sh`, iOS CI,
@@ -62,15 +62,22 @@ December 18. Qt `v6.2.0-vibe.15` (51085f858), Android `v12.2-vibe.12` (d330e6bff
 iOS `v9.0.2-vibe.17` (dc19be4), common-c `vibe.7` (eb221a2). Shared PyroWave is at b2a3f85.
 
 ## In flight / next
-- **2026-12-26 — upstreams fetched and triaged.** No claims or product merges. Start with
-  `cc-upstream-1226`, then the three client `*-upstream-1226` rows in docs/backlog.md.
-  All clients pin upstream common-c b9260364. Point them at our merged common-c before testing.
-  Dry merges against these releases conflicted in 1 common-c, 31 Qt, 10 Android and 4 iOS paths.
-  Test existing pairs, same-key renewal, changed keys, CA verification, custom HTTPS ports,
-  concurrent removal and retained per-host settings before optional UI work.
-  Qt and Android share the new H.264 patcher. iOS needs a new dependency checksum even though
-  setup-deps.py merges cleanly. No host protocol or PyroWave pin change. The bobbe3636 Qt fork
-  returned 404, so its review checkpoint stays put.
+- **2026-12-27 — revised catch-up plan.** Fetched and reviewed, no product changes or claims.
+  262 official commits outstanding. Dry merge conflicts count paths including submodules.
+  Keep the Dec 26 backlog IDs. The [backlog](backlog.md) records sources and acceptance checks.
+  1. Merge common-c `b9260364` (12 commits, 1 conflict) first. Review controller touch ordering
+     separately before the dependent Steam Controller ports. Prepare `qt-deps-format` in parallel.
+  2. Integrate Android `ac389578` (43 commits, 11 conflicts) and Qt `15b25fa0` (157, 31) first
+     for the shared H.264 patcher. Run gates serially, taking the ready client first. Check Android
+     NDK availability and Qt v27 Windows pins and macOS cache invalidation before builds.
+  3. Integrate iOS `adb8372c` (50, 13). Upstream now carries all four reviewed PRs and the v4
+     checksum. Retain safe extraction, log privacy and the zero-frame guard. Exercise teardown
+     during pairing, launch and decoding. Verify iOS and tvOS CI on the exact merged revision.
+  4. For each client use our merged common-c. Verify existing pairs, same-key renewal, changed
+     keys, CA trust, custom ports, per-host settings and HTTP restrictions on fork features.
+     Test launch and resume against both hosts, including cancellation during display wake.
+     Follow with input fixes before optional settings. No protocol extension or codec bump.
+     GitHub still returns 404 for bobbe3636. Its Qt review checkpoint remains unchanged.
 - **2026-12-18 — bug fixes, Nightjar ideas, harness flakes — released.** Nightjar (RamazanKara) assessed and NOT
   tracked (Rust engine, mostly needs its own Rubylight host, borrowed parts come from forks we already track; see
   docs/forks-moonlight-android.md §10). Merged: 8 bug fixes (iOS controller arrival without battery info, common-c
@@ -221,8 +228,7 @@ iOS `v9.0.2-vibe.17` (dc19be4), common-c `vibe.7` (eb221a2). Shared PyroWave is 
    on canary hosts.
 3. **Upstream-fix branches ready to submit** (docs/upstreamable.md; agents never open PRs; all now
    merged into `vibe`): qt `upstream-fix/plvk-colorspace-hint-deadlock` (owner-verified), qt
-   `upstream-fix/vt-metal-displaylink`, ios `upstream-fix/stats-drop-percent`, ios
-   `upstream-fix/ios-log-secrets`, android `upstream-fix/true-uid`, android
+   `upstream-fix/vt-metal-displaylink`, android `upstream-fix/true-uid`, android
    `upstream-fix/shortcut-trampoline-browsable`, android `upstream-fix/joycon-combined-rumble`,
    qt bandwidth-average (see docs/upstreamable.md), pyrowave patches 0002/0003 + Metal 0012 (all but the
    plvk one after your own verification). Not to submit: ios `upstream-fix/uiscene` (already upstream

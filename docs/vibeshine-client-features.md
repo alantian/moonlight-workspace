@@ -1,6 +1,6 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
-Last reviewed: master 9a05afeb9, canary 944013b8c (2026-12-26, see §25.11)
+Last reviewed: master 9a05afeb9, canary cc6c2ca05 (2026-12-27, see §25.12)
 
 Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
 client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)
@@ -916,3 +916,13 @@ Master is unchanged. Canary `2878011d2..944013b8c` fixes missing AMD GPU usage o
 packaging add no client fields. Sunshine `acde255e3..1e72aee6b` changes host input device lifetime,
 CUDA luma range, Flatpak command environment and administration. No client negotiation changes.
 PyroWave pin check passed at `a32b05e0` with unchanged canary encoder sources.
+
+### 25.12 Host review, 2026-12-27
+
+Vibeshine master stayed at `9a05afeb9`. Canary `944013b8c..cc6c2ca05` changes Linux packaging,
+KWin integration and CI. No new wire fields. The PyroWave pin and encoder-source checks still pass.
+Sunshine `1e72aee6b..c3b0557a2` exposes client certificate fingerprints in the administration API
+(`9e9e4e976`), separate from the server identity used for pairing. No client lookup needed.
+Allow for its 10-second display wake retry budget in launch tests. Qt allows 120 seconds,
+iOS 60 seconds and Android uses its no-read-timeout launch path. Retain cancellation and avoid
+sending a second launch during the wait. RTSP accept retries are host-side.

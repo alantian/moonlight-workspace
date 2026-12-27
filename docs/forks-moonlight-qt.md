@@ -320,15 +320,15 @@ How each fork's common-c `Limelight.h` compares:
 8. **andygrundman — Metal pacer, CoreAudio and EDR** only if macOS is a target. Choose either it or Nonary's Metal PyroWave, not both.
 9. For ideas only: StreamLight (mid-stream settings, Vibeshine Remote Input/Monitor UI), LuzLunar (per-app profiles, Apollo clipboard client), Pyrolight (CLI/IPC settings).
 
-## Last-reviewed shas (catch-up triage 2026-12-26)
+## Last-reviewed shas (catch-up triage 2026-12-27)
 
-Next triage starts from these. Previous pass: 2026-12-17.
+Next triage starts from these. Previous pass: 2026-12-26.
 
 | Fork | Branch | Last-reviewed | New since previous pass |
 |---|---|---|---|
 | Nonary | master | `064249bf` | 2026-12-26 from `d3c96b9f`. Use official mini-sps-patcher instead of the parallel 064249bf backport. Keep 8eca4da1 with qt-nonary-unified-pacing pending owner triage. |
-| qiin2333 | master | `5e602f6e` | 2026-12-26 from `bea71e76`. Take window bounds and shortcuts (ab0eb24d, e0aaee41), packet size UI (4e3d8b62). Fix mute synchronization separately from f7e56b97. Spatial audio already tracked. Skip EasyTier and CI. |
-| FoggyBytes/StreamLight | main | `e545cfce` | 2026-12-26 from `2dee89a5`. Take fractional gamepad mouse movement (3eaefd55) without changing bindings. Skip StreamTweak, desktop shell and ROG remap. |
+| qiin2333 | master | `57b79789` | 2026-12-27 from `5e602f6e`. Configurable performance bar and editor. See qt-performance-bar for owner triage. |
+| FoggyBytes/StreamLight | main | `2a5cc25f` | 2026-12-27 from `e545cfce`. Four badge edits only. |
 | andygrundman | andyg.macos-metal-frame-pacing-pyrowave2 | `0d5e3b54` | none |
 | MoreOrLessSoftware | mlsoft-custom2 | `dc8ada02` | 2026-12-26 from `8cff99fb`. Optional last PC (1c32e781) also in Android X. Explain resolution changes (dc8ada02). Skip Windows first-paint cosmetics. |
 | karsyboy/Pyrolight | master | `90383311` | 2026-12-26 from `77ef09df`. Archive notice pointing to Nightjar, assessed in the Android survey. |
@@ -337,7 +337,7 @@ Next triage starts from these. Previous pass: 2026-12-17.
 | vibesoftwarecoder/MoonlightVibe | master | `e0ce7f35` | 2026-12-17: upstream merge only (`5ec6ff27`). |
 | anyosag/LuzLunar | master | `26abef72` | 2026-12-17: 47 commits after `10bd8078` (most are upstream). Take: **`94618de6`** (+ `8c0a2db9`) the axis-batching loop in `handleControllerAxisEvent()` peeks the next `SDL_CONTROLLERAXISMOTION` by type, reaching past a queued button event, so a later report's stick values go out before the button (upstream bug; with SDL3/sdl2-compat the fold must also look past raw joystick events) → `qt-gamepad-axis-fold-order`; **`94658dd0`** (+ `8c0a2db9`, their common-c patch 0006) input-send latency in common-c: skip the 1 ms mouse/pen batching sleep when a controller packet waits behind it, wake the control receive thread every 1 ms for 50 ms after an input send so a lost input packet's resend is not up to 10 ms late, user-interactive QoS for the input send / control receive threads on Apple → `cc-input-send-latency`. `dc2befb7` / `29f16146` (+ `8c0a2db9` idle interval) gamepads read on a 250 µs thread (opt-in) → `qt-gamepad-poll-thread` (re-implemented, broader locking). Not taken: the macOS NSActivityLatencyCritical stream activity (unmeasured), the gamepad-health logging and `LiGetForkInputStats()` (patch 0005), `2e4bb371` SDL built with libusb (build), `9bf92598` / `cb09e20e` audio reserve (we have qt-audio-jitter-buffer), mic engine. |
 | linckosz | master | `4b80e6df` | 2026-12-17: upstream only. |
-| bobbe3636 | master | `29a5a494` | 2026-12-26 fetch failed (GitHub 404). Keep previous checkpoint. |
+| bobbe3636 | master | `29a5a494` | 2026-12-27 fetch again failed (GitHub 404). Keep previous checkpoint. |
 
 GitHub re-scan 2026-12-17 (forks of moonlight-stream/moonlight-qt pushed after 2026-12-03, compared against upstream master): nothing new worth cloning. Seen: `nyteghost/vibelight` (Nonary-based "VibeLight" rebrand, 201 ahead of Nonary: floating Shortcuts button, custom shortcuts, global mouse grab toggle, Vibepollo palette), `clayne11` (3 ahead: opt-in mic forwarding — mic-passthrough stays rejected), `yuejiancc/moonlight-qt-plus` (V+-style status bar, Precision Touchpad gestures), `danalec` (10 ahead: wheel scaling to Windows settings, Apollo clipboard), `Aitherium/awbeam` (rebrand, own mesh), `airos-works` (Haiku port), `th3d3ck3r/moonlight-native-glass` (LG webOS), `simplysanatori/moonlight-xr-steam-frame` (46★, separate history: XR), `Daviex` (merges only); 0 ahead: `meinzeug/beagle-stream-client`, `Beam2026/beam-view`, `ballfn/moonlight-qt-scale`, `hnt510-great` (its upstream PR c096ffef is merged), `REMvisual`. None added to repos.tsv.
 

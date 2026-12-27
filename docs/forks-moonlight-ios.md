@@ -237,7 +237,7 @@ Nothing was cloned for this survey (read-only `gh api`); only `ref-repos/forks/a
 8. **andygrundman Metal renderer + pacing + 4:4:4**, then spatial audio / float32 Opus.
 9. **Auto-reconnect / in-stream quality change** (kiyor `f6bf0330`, `c0b845be`); stream menu from Penumbra `d767f3d5`.
 
-## Last-reviewed shas (survey 2026-11-29, catch-up triage 2026-12-26)
+## Last-reviewed shas (survey 2026-11-29, catch-up triage 2026-12-27)
 
 Next triage starts from these.
 
@@ -258,7 +258,7 @@ Next triage starts from these.
 | craigmdennis/moonlight-tvos | master | `618ff366` |
 | ottogiron | otto | `14280664` |
 | jonahnm | master | `90143f91` |
-| DELOS-STREAM/DELOS-apple | main | `dcc32365` |
+| DELOS-STREAM/DELOS-apple | main | `711cd190` |
 | lajoerkk/moonlight-120hz | tvos-120hz-public | `9397c4cb` |
 | upstream open PRs | — | newest seen #739 (2026-11-19) |
 
@@ -272,3 +272,7 @@ Next triage starts from these.
   DELOS-apple `0916d273..dcc32365` adds Swift shell and device-specific Kishi work. Our native sizing already rounds to even dimensions.
   Carry open upstream PRs #748 (literal keyboard input), #752 (gamepad acceleration) and #754 (zoomed stream scroll behavior)
   if still outstanding after the official merge. #753 overlaps our stats fix.
+- 2026-12-27. All eight tracked branches unchanged. DELOS-apple `dcc32365..711cd190` continues
+  its own Swift UI, Mac, pacing and audio work. Game Mode already configured here.
+  Upstream now includes #748 (`08b87996`), #752 (`e03ec228`), #754 (`db5f81a0`) and #753
+  (`686bc138`). Use the official merge for all four. Keep our zero-frame guard.

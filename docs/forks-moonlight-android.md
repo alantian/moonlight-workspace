@@ -217,22 +217,22 @@ Licence: every fork below is GPL-3.0, the same as upstream. PyroWave itself is M
 5. **Artemis and Artemide: vendor low-latency decoder flags** (`c5f203b6`, `431ffebf`, `bb54ded9`, `56d5de76`) and the AAudio renderer (`cfea5985`).
 6. **Moonlight V+: HDR10+/Dolby Vision routing** (`1e4149c5`, `202c7338`) and the perf HUD. The mic and clipboard are worth porting only if Vibeshine's protocol matches Foundation Sunshine's (unverified).
 
-## Last-reviewed shas (catch-up triage 2026-12-26)
+## Last-reviewed shas (catch-up triage 2026-12-27)
 
-Tips reviewed in this pass (next triage starts here). Previous pass: 2026-12-17.
+Tips reviewed in this pass (next triage starts here). Previous pass: 2026-12-26.
 
 | Fork | Branch | Last-reviewed | New since previous pass (what matters) |
 |---|---|---|---|
 | MoreOrLessSoftware (Moonlight X) | mlsoft-x | `20345e87` | 2026-12-26 from `d0a9cd38`. Take orientation-aware mode selection (276bce6a), true zero stick dead zone (df9a22ba, 20345e87) and optional last PC (751ce7f0). Keep our Auto trigger policy. |
-| DELOS-STREAM (Delos) | main | `d5a6fee8` | 2026-12-26 from `8f4056bf`. Check odd launch dimensions (cd43be426). Skip shell, companion, Kishi Sensa and profile-specific changes. |
-| qiin2333 (V+) | master | `0fea06ee` | 2026-12-26 from `b0b68158`. Check stop during decoder recovery (476a6a37), XRing hints (81810745) and running-app focus (9f0584d8). Skip Foundation-only SDR10, Crown and custom sync. |
+| DELOS-STREAM (Delos) | main | `4dce81a2` | 2026-12-27 from `d5a6fee8`. Review Wi-Fi 7 lock, joystick dispatch and sustained PCM backlog. d8578efe overlaps stream-even-dimensions. Skip blanket decoder hints and Remote Input watchdog bypass. Vibeshine sends black frames. |
+| qiin2333 (V+) | master | `ea5c87ef` | 2026-12-27 from `0fea06ee`. Skip V+ floating gear styling. |
 | derflacco (Artemide) | Artemide_Experimental_Async | `bfdadbb8` | none |
 | ClassicOldSong (Artemis) | moonlight-noir | `c5cf27f4` | none |
 | joemossjr16 | pyrowave | `387d3a5c` | none |
 | Koloses (Aurora) | master | `4c8d1aff` | none |
 | MoonCastDev | release/1.0-beta6 | `5e41a3a1` | none |
 | Axixi2233 | master | `c3ebf8f5` | 2026-12-26 from `f0c5967c`. Take gamepad first touch and release cleanup (95b95277, bdfca2c8) and bounded pointer capture retry (c3ebf8f5). |
-| jlobue10 | moonlight-noir | `c09e3f0d` | 2026-12-17: upstream merge (pairing APIs, RSA-4096, GitHub Actions; we merge upstream ourselves) + version bump to common-c pyrowave `3d08bd3`. Nothing to port. |
+| jlobue10 | moonlight-noir | `f81f9b0c` | 2026-12-27 from `c09e3f0d`. Take Steam Controller sample ordering after the common-c fix, focus cleanup, BLE teardown and rumble behavior. Skip XR-only 38b2cebd. |
 
 GitHub re-scan 2026-12-17 (forks of moonlight-stream/moonlight-android pushed after 2026-12-03, compared against upstream master): nothing new worth cloning. Seen: `Gilleece/moonlight-android-xr` (552★, 282 ahead: Android XR headsets, stereo layers — own platform), `bcrtvkcs/moonlight-zenith-android` (71 ahead: Windows media keys in Picture-in-Picture, rebrand), `waw1w1/moonbeam-android` (38 ahead: partial lossless updates and mic for its own host), `Eckobrew` (97 ahead: Material You UI, WoL on tap), `jsphgei-dot/moonlight-htpc` (QR pairing and phone motion for its own HTPC suite), `luoanb/moonlight-quest` (Quest pointer), `brrrassica/omascreencast-tv-client` (screencast product), `amarinne` (USB tethering), `nlevi-dev/MoonlightAndroidLegacy` (TLS 1.2 on old Android), `super-vegeto`; 0 ahead: `ebowwa`, `TheRealKasumi`, `HYB08d8`, `hamzajazib`, `Howard20181`. None added to repos.tsv.
 
