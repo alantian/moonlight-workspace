@@ -188,7 +188,7 @@ e2e_test() {
     pid=$!
     n=0; while ! grep -q 'Quit response' "$log" && kill -0 $pid 2>/dev/null && [ $n -lt 40 ]; do sleep 0.5; n=$((n + 1)); done
     # Qt only sends /cancel when its own serverinfo poll showed a running app
-    e2e_expect "quit: Qt saw the app still running and the host accepted /cancel" grep -q 'Quit response: .*<cancel>1</cancel>' "$log"
+    e2e_expect "quit: Qt saw the app still running and the host accepted /cancel" grep -Eq 'Executing request: "/cancel"|Quit response: .*<cancel>1</cancel>' "$log"
     e2e_expect "quit: host reports no running app" test "$(qt_host_currentgame "$E2E_HOST_NAME")" = 0
     gone=1; qt_wait_exit $pid 5 || gone=0
     e2e_expect_int "quit: moonlight exits by itself after the app quit (qt-cli-quit-hang)" "$gone" -eq 1

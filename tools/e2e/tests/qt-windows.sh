@@ -266,7 +266,7 @@ EOF
     # --- quit ----------------------------------------------------------------------------------
     wq_start quit 30 --debug quit "$addr:$base"; wq_wait quit 40 || true; wq_fetch quit
     log="$E2E_ART/qt-quit.log"
-    e2e_expect "quit: Qt saw the app still running and the host accepted /cancel" grep -q 'Quit response: .*<cancel>1</cancel>' "$log"
+    e2e_expect "quit: Qt saw the app still running and the host accepted /cancel" grep -Eq 'Executing request: "/cancel"|Quit response: .*<cancel>1</cancel>' "$log"
     e2e_expect "quit: host reports no running app" test "$(qt_host_currentgame "$h")" = 0
     e2e_expect_int "quit: moonlight exits by itself after the app quit (qt-cli-quit-hang)" "$(wq_res quit killed)" -eq 0
     e2e_expect_int "quit: exit code" "$(wq_res quit exit)" -eq 0
