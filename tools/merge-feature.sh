@@ -7,7 +7,7 @@
 # build, and if the push is rejected because origin/vibe moved (someone else merged), merges
 # origin/vibe into the local vibe (no rebase), rebuilds and retries (max 3 tries). Never
 # force-pushes. Aborts (leaving the merge in progress for manual resolution) on conflicts.
-# Pushes vibe only if the build prints "RESULT : OK". The backlog row is set to done and shared
+# Pushes vibe only if the build exits 0 and prints "RESULT : OK". The backlog row is set to done and shared
 # via ws_commit_push. Safe to re-run: after success it is a no-op ("already merged", only redoes
 # the idempotent backlog bookkeeping); after a failed build/push or an interruption it resumes
 # from the existing local merge commit (if vibe is ahead only by that) — fix, then re-run.
@@ -24,7 +24,7 @@
 # changes in the clone (the fallback resets local vibe); the fallback merges the tips recorded at the start.
 # Each landed item gets its backlog row set to done.
 # MERGE_BUILD_CMD='<shell cmd>' replaces the build (repo path in $1; must
-# print "RESULT : OK") — for tests / custom checks.
+# exit 0 and print "RESULT : OK") — for tests / custom checks.
 # E2E (default ON for common-c / qt / android, owner 2026-11-30): after a green build, also run the
 # local end-to-end stream tests (tools/e2e/run.sh, docs/E2E.md) against the merged common-c (Qt
 # merges also exercise the just-built client via qt-headless, Android merges the just-built debug
@@ -145,10 +145,14 @@ winvm_gate() {  # native Windows build on the VM; 1 only on a real failure. Sets
 }
 
 build() {  # -> 0 if green; log path in $LOG; GATE_STEP = the step that failed (build|windows|winvm|e2e)
-  local b blog brc
+  local b blog brc build_rc
   GATE_STEP=build
-  g submodule update -q --init --recursive
-  LOG=$(mktemp "${TMPDIR:-/tmp}/merge-feature.XXXXXX")
+  LOG=$(mktemp "${TMPDIR:-/tmp}/merge-feature.XXXXXX") || return 1
+  if ! g submodule update -q --init --recursive > "$LOG" 2>&1; then
+    tail -10 "$LOG"
+    echo "!! submodule update failed, refusing to build"
+    return 1
+  fi
   if [[ -n "${MERGE_BUILD_CMD:-}" ]]; then
     bash -c "$MERGE_BUILD_CMD" merge-build "$REPO" > "$LOG" 2>&1
   elif [[ $IOS_CI -eq 1 ]]; then
@@ -170,7 +174,13 @@ build() {  # -> 0 if green; log path in $LOG; GATE_STEP = the step that failed (
     local B; B=$(mktempdir merge-cc)
     { cmake -S "$REPO" -B "$B" -DBUILD_ABI_REGRESSION_TESTS=ON && cmake --build "$B" -j"$(ncpu)" && (cd "$B" && ctest) && echo "RESULT : OK"; } > "$LOG" 2>&1
   fi
+  build_rc=$?
   tail -3 "$LOG"
+  # A nested build can print OK before a later packaging or copy step fails.
+  if [[ $build_rc -ne 0 ]]; then
+    echo "!! build exited $build_rc"
+    return 1
+  fi
   # only the last verdict counts (a gate may run several steps, each printing RESULT)
   [[ "$(grep "RESULT :" "$LOG" | tail -1)" == *"RESULT : OK"* ]] || return 1
   WINVM_BUILT=0

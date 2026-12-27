@@ -206,6 +206,24 @@ inA env MERGE_BUILD_CMD='echo "RESULT : FAILED"; exit 1' tools/merge-feature.sh 
 eq "resume: failing build exits 1" "$rc" 1
 eq "resume: failing build pushed nothing" "$(rsha cc vibe)" "$v0"
 eq "resume: local vibe holds the merge" "$(git -C "$ACC" rev-parse vibe^2)" "$tip_r"
+inA env MERGE_BUILD_CMD='echo "RESULT : OK"; exit 7' tools/merge-feature.sh common-c feat/item-r item-r > "$T/mf" 2>&1; rc=$?
+eq "resume: non-zero exit after OK blocks the push" "$rc" 1
+chk "resume: build exit code reported" grep -q 'build exited 7' "$T/mf"
+eq "resume: failed packaging pushed nothing" "$(rsha cc vibe)" "$v0"
+# Inject a checkout failure without changing the merge that the next run resumes.
+mkdir "$T/no-submodules"
+cat > "$T/no-submodules/git" <<'EOF'
+#!/bin/sh
+case " $* " in *" submodule update "*) exit 8 ;; esac
+exec "$REAL_GIT" "$@"
+EOF
+chmod +x "$T/no-submodules/git"
+inA env REAL_GIT="$(command -v git)" PATH="$T/no-submodules:$PATH" BUILT="$T/built" \
+  MERGE_BUILD_CMD='touch "$BUILT"; echo "RESULT : OK"' tools/merge-feature.sh common-c feat/item-r item-r > "$T/mf" 2>&1; rc=$?
+eq "resume: submodule checkout failure blocks the push" "$rc" 1
+chk "resume: checkout failure reported" grep -q 'submodule update failed' "$T/mf"
+chk "resume: build never ran with stale submodules" not test -e "$T/built"
+eq "resume: missing submodule pushed nothing" "$(rsha cc vibe)" "$v0"
 inA env MERGE_BUILD_CMD='echo "RESULT : OK"' tools/merge-feature.sh common-c feat/item-r item-r > "$T/mf" 2>&1; rc=$?
 eq "resume: re-run after fixing the build exits 0" "$rc" 0
 chk "resume: skipped the merge" grep -q 'resuming: local vibe already has the merge' "$T/mf" || cat "$T/mf"
