@@ -66,7 +66,7 @@ iOS `v9.0.2-vibe.17` (dc19be4), common-c `vibe.7` (eb221a2). Shared PyroWave is 
   - common-c `0995116` (vibe.8)
   - qt `4ef3cb21d` (v6.2.0-vibe.16)
   - android `e67cb9955`
-  - ios `c5ea748`
+  - ios `c5ea748` (v9.0.2-vibe.18)
 - The four batches have landed. Check CI and release tags against these heads.
 - Local CMake and Android builds use disposable Docker containers on this box. Run timing-sensitive
   stream tests serially here (`E2E_JOBS=1`). See [client parity](PARITY.md#december-27-integration).
