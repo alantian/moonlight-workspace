@@ -72,7 +72,7 @@ ARG DEPS_TAG
 ARG DEPS_SHA256
 RUN test -n "$DEPS_TAG" && test -n "$DEPS_SHA256" && \
     curl -sSLf -o /tmp/deps.zip \
-        "https://github.com/moonlight-stream/moonlight-qt-deps/releases/download/$DEPS_TAG/windows-x64.zip" && \
+        "https://github.com/moonlight-stream/moonlight-qt-deps/releases/download/$DEPS_TAG/Windows-x64.zip" && \
     echo "$DEPS_SHA256  /tmp/deps.zip" | sha256sum -c - && \
     mkdir -p /opt/moonlight-deps/windows && unzip -q /tmp/deps.zip -d /opt/moonlight-deps/windows && \
     rm /tmp/deps.zip

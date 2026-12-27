@@ -44,8 +44,9 @@ BUILD_DIR="${BUILD_DIR:-$ROOT/build/qt-win-$(basename "$SRC")}"
 pin() { sed -nE "s/^$1=(.*)$/\1/p" "$WB/versions.env" | head -1; }
 ci_qt="$(awk '/os: windows/ {m=1; next} m && /qt_version:/ {print $2; exit}' \
     "$SRC/.github/workflows/build-win-mac.yml" 2>/dev/null | tr -d "\"'")"
-# shellcheck disable=SC2016  # literal $Tag in the PowerShell source
-deps_tag="$(sed -nE 's/^\$Tag[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$SRC/setup-deps.ps1" | head -1)"
+. "$WS_TOOLS/lib/qt-deps.sh"
+deps="$(qt_windows_deps "$SRC/setup-deps.ps1")" || die "cannot determine Windows x64 dependency pin in setup-deps.ps1"
+read -r deps_tag deps_digest <<< "$deps"
 if [[ -n "$ci_qt" && "$ci_qt" != "$(pin QT_VERSION)" ]]; then
     echo "!! the checkout's Windows CI uses Qt $ci_qt but the image pins $(pin QT_VERSION): update QT_VERSION in tools/winbuild/versions.env"
     echo "RESULT : SKIP (pins mismatch: Qt $ci_qt vs $(pin QT_VERSION); update tools/winbuild/versions.env)"; exit 0
@@ -55,9 +56,9 @@ ci_aqt="$(sed -nE "s/^[[:space:]]*aqtsource:[[:space:]]*['\"]?([^'\"]+)['\"]?.*/
 if [[ -n "$ci_aqt" && "$ci_aqt" != "$(pin AQT_SOURCE)" ]]; then
     echo ">> note: the checkout's CI installs aqtinstall from $ci_aqt; the image uses $(pin AQT_SOURCE)"
 fi
-if [[ -n "$deps_tag" && "$deps_tag" != "$(pin DEPS_TAG)" ]]; then
-    echo "!! setup-deps.ps1 uses deps $deps_tag but the image pins $(pin DEPS_TAG): update DEPS_TAG and DEPS_SHA256 in tools/winbuild/versions.env (sha256 of moonlight-stream/moonlight-qt-deps/releases/download/$deps_tag/windows-x64.zip)"
-    echo "RESULT : SKIP (pins mismatch: deps $deps_tag vs $(pin DEPS_TAG); update tools/winbuild/versions.env)"; exit 0
+if [[ "$deps_tag" != "$(pin DEPS_TAG)" || ( -n "$deps_digest" && "$deps_digest" != "$(pin DEPS_SHA256)" ) ]]; then
+    echo "!! setup-deps.ps1 uses deps $deps_tag but the image pins $(pin DEPS_TAG): update DEPS_TAG and DEPS_SHA256 in tools/winbuild/versions.env (sha256 of moonlight-stream/moonlight-qt-deps/releases/download/$deps_tag/Windows-x64.zip)"
+    echo "RESULT : SKIP (dependency tag or SHA-256 mismatch: $deps_tag vs $(pin DEPS_TAG); update tools/winbuild/versions.env)"; exit 0
 fi
 
 # --- image: build once per set of inputs, otherwise reuse ---------------------------------

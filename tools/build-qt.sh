@@ -163,10 +163,10 @@ find_qt_macos() {
     echo "$prefix"
 }
 
-# Prebuilt FFmpeg/SDL/openssl/MoltenVK/... for macOS (setup-deps.py, re-run when its TAG changes).
+# Prebuilt FFmpeg/SDL/openssl/MoltenVK/... for macOS (setup-deps.py, re-run when the setup script changes).
 ensure_mac_deps() {
     local tag stamp="$SRC/libs/mac/.workspace-deps-tag"
-    tag="$(sed -nE 's/^TAG[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$SRC/setup-deps.py" | head -1)"
+    tag="$(git -C "$SRC" hash-object setup-deps.py)" || return 1
     if [[ -d "$SRC/libs/mac" && -f "$stamp" && "$(cat "$stamp")" == "$tag" ]]; then return; fi
     echo ">> fetching prebuilt macOS dependencies ($tag) into $SRC/libs/mac"
     rm -f "$stamp"   # written back only on success, so an interrupted fetch is redone

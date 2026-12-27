@@ -62,7 +62,12 @@ December 18. Qt `v6.2.0-vibe.15` (51085f858), Android `v12.2-vibe.12` (d330e6bff
 iOS `v9.0.2-vibe.17` (dc19be4), common-c `vibe.7` (eb221a2). Shared PyroWave is at b2a3f85.
 
 ## In flight / next
-- **2026-12-27 — revised catch-up plan.** Fetched and reviewed, no product changes or claims.
+- **Dec 27 integration underway.** Claimed the upstream merges and follow-up fixes and options.
+  Shared branches pushed and reviewed, combined tree at `6f6e85f`. CTest 13/13 in Docker.
+  Local streaming checks in progress. Qt v27 dependency tooling landed. Android and iOS use
+  CI on this Linux devbox (no Android SDK or JDK). Client feature branches are stacked in
+  dependency order. See the in-progress rows and remote branch heads for resumption.
+- **2026-12-27 — revised catch-up plan.** Baseline before implementation.
   262 official commits outstanding. Dry merge conflicts count paths including submodules.
   Keep the Dec 26 backlog IDs. The [backlog](backlog.md) records sources and acceptance checks.
   1. Merge common-c `b9260364` (12 commits, 1 conflict) first. Review controller touch ordering

@@ -63,6 +63,19 @@ if have git; then
     git -C "$D/empty" rev-parse HEAD > "$D/empty/.git/MERGE_HEAD"; eq "git_inprogress merge" "$(git_inprogress "$D/empty")" merge
     touch "$D/empty/.git/index.lock"; eq "git_stale_locks" "$(git_stale_locks "$D/empty")" "$(cd "$D/empty/.git" && pwd -P)/index.lock"
 fi
+# Windows dependency scripts used a single tag before the hashed asset map.
+. "$TOOLS/lib/qt-deps.sh"
+printf '%s\n' '$Tag = "v23"' > "$D/deps.ps1"
+eq "legacy Qt dependency" "$(qt_windows_deps "$D/deps.ps1")" "v23 "
+url=https://github.com/moonlight-stream/moonlight-qt-deps/releases/download/v27
+digest=7ddf7857275f602fe342854a5ef458d0bddbca7a6dc409d266475149dff2ef59
+printf '"%s/Windows-ARM64.zip" = "ignored"\n"%s/Windows-x64.zip" = "%s"\n' "$url" "$url" "$digest" > "$D/deps.ps1"
+eq "hashed Qt x64 dependency" "$(qt_windows_deps "$D/deps.ps1")" "v27 $digest"
+printf '"%s/Windows-x64.zip" = "bad"\n' "$url" > "$D/deps.ps1"
+if qt_windows_deps "$D/deps.ps1" >/dev/null; then fail "invalid dependency hash"; fi
+: > "$D/deps.ps1"
+if qt_windows_deps "$D/deps.ps1" >/dev/null; then fail "missing dependency pin"; fi
+
 rm -rf "$D"
 
 echo
