@@ -38,9 +38,11 @@ e2e_test() {
     n=0; while [ "$(grep -c '\[debug\] heartbeat t=' "$log")" -lt 1 ] && kill -0 $pid 2>/dev/null && [ $n -lt 60 ]; do sleep 0.5; n=$((n + 1)); done
     win="$(sed -n 's/.*PyroWave render formats: .* output [a-z0-9]* \([0-9]*x[0-9]*\) .*/\1/p' "$log" | tail -1)"
     if [ -n "$win" ]; then
+        # Raw H.264 has no capture timestamps. Pin the output rate to the
+        # checker’s sampling rate instead of letting FFmpeg estimate it.
         qt_exec ffmpeg -nostdin -loglevel error -y -f x11grab -framerate "$fps" -video_size "$win" \
             -i ":99+$(( (1280 - ${win%x*}) / 2 )),$(( (720 - ${win#*x}) / 2 ))" -t 4 \
-            -c:v libx264 -preset ultrafast -qp 0 -pix_fmt yuv444p -f h264 /tmp/screen.h264 >"$E2E_ART/qt-grab.log" 2>&1 || true
+            -r "$fps" -fps_mode cfr -c:v libx264 -preset ultrafast -qp 0 -pix_fmt yuv444p -f h264 /tmp/screen.h264 >"$E2E_ART/qt-grab.log" 2>&1 || true
         "$E2E_ENGINE" cp "$QT_CTR:/tmp/screen.h264" "$E2E_ART/qt-screen.h264" >/dev/null 2>&1 || true
     fi
     n=0; while [ "$(grep -c '\[debug\] heartbeat t=' "$log")" -lt 2 ] && kill -0 $pid 2>/dev/null && [ $n -lt 90 ]; do sleep 0.5; n=$((n + 1)); done
