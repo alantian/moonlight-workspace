@@ -284,9 +284,11 @@ Origins: 108 cherry-picks (-x, original authors kept), 40 Adapt, 38 Port, 64 Vib
 
 Top authors: Yingtao Tian (335), Jonathan LoBue (54), MoreOrLessSoftware (22), jlobue10 (20), Yukino Song (4), Claude (2)
 
-## moonlight-ios — `dc19be4`
-282 commits ahead of upstream, 50 behind.
+## moonlight-ios — `c5ea748`
+294 commits ahead of upstream, 0 behind.
 
+- Merge feat/open-last-pc
+- Merge feat/ios-upstream-1226
 - Merge feat/ios-purpose-strings
 - Merge feat/wol-extra-addresses
 - Merge feat/controller-outer-trigger-deadzone
@@ -357,7 +359,7 @@ Top authors: Yingtao Tian (335), Jonathan LoBue (54), MoreOrLessSoftware (22), j
 - build against alantian/moonlight-common-c (vibe)
 - Feat: unsigned IPA builds in CI + fork README section
 
-Origins: 18 cherry-picks (-x, original authors kept), 28 Adapt, 27 Port, 56 Vibeshine/Feat, 21 Fix.
+Origins: 18 cherry-picks (-x, original authors kept), 29 Adapt, 28 Port, 56 Vibeshine/Feat, 21 Fix.
 
-Top authors: Yingtao Tian (263), Ben Weaver (5), Yanghua Jin (3), Cole Titze (3), antoinealbaut23 (2), 藤﨑　裕也 (1)
+Top authors: Yingtao Tian (275), Ben Weaver (5), Yanghua Jin (3), Cole Titze (3), antoinealbaut23 (2), 藤﨑　裕也 (1)
 
