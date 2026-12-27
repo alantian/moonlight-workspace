@@ -112,9 +112,9 @@ registry (the toolchain isn't redistributable).
   aqtinstall itself from `github.com/miurahr/aqtinstall` at the commit the fork's CI pins,
   because PyPI's latest (3.3.0) can't install Qt 6.12; its dependencies from PyPI with
   `--require-hashes`; jom from download.qt.io (SHA-256 pinned); the
-  `moonlight-stream/moonlight-qt-deps` `windows-x64.zip` at `setup-deps.ps1`'s tag (SHA-256
-  pinned). The tool refuses to run if the checkout's CI Qt version or deps tag differs from the
-  pins (bump `versions.env`).
+  `moonlight-stream/moonlight-qt-deps` `Windows-x64.zip` from the asset map in `setup-deps.ps1`. The tool also
+  accepts older checkouts with a single `$Tag`. It checks the Qt version, release tag and, when
+  supplied, the x64 digest against `versions.env`. A mismatch skips the Wine build.
 - **Built once, reused**: the tag is a hash of the Containerfile + `versions.env` +
   `aqt-requirements.txt`; an existing tag is used as-is (no `podman build`), superseded tags are
   removed after a rebuild. Layers go Wine → MSVC/SDK → Qt → jom → deps → fixups, so a Qt/deps

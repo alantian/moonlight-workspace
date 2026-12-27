@@ -12,6 +12,12 @@ the branches rebased, minimal and PR-ready; they never open PRs or issues upstre
 
 | repo | topic | branch | upstream base | merged into vibe | status | notes |
 |---|---|---|---|---|---|---|
+| moonlight-qt | Avoid logging request secrets and generated client IDs | `upstream-fix/qt-http-logs` (f516983b8) | 15b25fa0 | pending | review before submission | Dec 27 integration |
+| moonlight-android | Register controller on first touch and clean up on capture loss | `upstream-fix/controller-touch-capture` (c94c84b36) | ac389578 | pending | review before submission | Dec 27 integration |
+| moonlight-android | Compare screen modes independent of orientation | `upstream-fix/display-mode-fit` (7abdaae4e) | ac389578 | pending | review before submission | Dec 27 integration |
+| moonlight-android | Keep late codec recovery requests from stranding waiters after stop | `upstream-fix/codec-stop-recovery` (b3260596a) | ac389578 | pending | review before submission | Dec 27 integration |
+| moonlight-android | Avoid low latency lock on affected Wi-Fi 7 links | `upstream-fix/wifi7-lock` (4e57e80ca) | ac389578 | pending | review before submission | Dec 27 integration |
+| moonlight-android | Request joystick dispatch after view attachment | `upstream-fix/joystick-dispatch` (fd4e69393) | ac389578 | pending | review before submission | Dec 27 integration |
 | moonlight-common-c | Controller state coalesced across a queued touch | `upstream-fix/controller-touch-order` (8c38fb1) | b9260364 | pending | review before submission | jlobue10 362c6f54 plus serialized queue admission. |
 | moonlight-qt | Synchronize audio mute access on focus change | `upstream-fix/qt-mute-sync` (4a8b4ed23) | 15b25fa0 | pending | review before submission | Audio callback and session event loop share the flag. |
 | moonlight-qt | `moonlight quit <host>` never exits after quitting a running app: quitAppCompleted is only emitted on a later serverinfo poll, but ComputerSeeker already stopped polling | `upstream-fix/cli-quit-hang` (e12fb9560) | master 460d52dde | no (via feat/qt-cli-quit-hang, not merged yet) | ready, not submitted | found by the e2e test qt-headless (3/3 runs hung on Sunshine + Vibeshine). PendingQuitTask now sets currentGameId = 0 once NvHTTP::quitApp() confirmed it via serverinfo and runs handleComputerStateChanged (same pattern as PendingAddTask), which emits quitAppCompleted for the pending quit; also completes when no app was running. Built on plain upstream. |
