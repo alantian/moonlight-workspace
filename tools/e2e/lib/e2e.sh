@@ -199,7 +199,7 @@ e2e_video_check() {
 
 e2e_host_stop() {
     e2e_host_logs "$1"
-    "$E2E_ENGINE" rm -f -t 3 "$1" >/dev/null 2>&1 || true
+    "$E2E_ENGINE" rm -f "$1" >/dev/null 2>&1 || true
 }
 
 e2e_pair() {

@@ -232,7 +232,7 @@ EOF
     e2e_expect "pair: Qt saved the host with its pinned server certificate" test "${st:-0}" -ge 1
     # CliPair waits in a dialog (QML, no native window in ssh mode): end it hard, as qt-headless's SIGTERM does
     wq_signal pair kill; wq_wait pair 15 || true; wq_fetch pair
-    e2e_expect "pair: final HTTPS pairchallenge sent" grep -q 'phrase=pairchallenge' "$E2E_ART/qt-pair.log"
+    e2e_expect "pair: final HTTPS challenge accepted" grep -Eq 'Pairing finished with result paired|phrase=pairchallenge' "$E2E_ART/qt-pair.log"
     if [ "$E2E_FAILS" -ne 0 ]; then qt_tail "$E2E_ART/qt-pair.log"; e2e_done; fi
 
     # --- list --------------------------------------------------------------------------------

@@ -41,6 +41,6 @@ e2e_test() {
     qt_exec timeout 30 /opt/moonlight quit "$E2E_HOST_NAME" >"$E2E_ART/qt-quit.log" 2>&1 || true
 
     "$E2E_ENGINE" logs "$QT_CTR" >"$E2E_ART/qt-container.log" 2>&1 || true
-    "$E2E_ENGINE" rm -f -t 2 "$QT_CTR" >/dev/null 2>&1 || true
+    "$E2E_ENGINE" rm -f "$QT_CTR" >/dev/null 2>&1 || true
     e2e_done
 }

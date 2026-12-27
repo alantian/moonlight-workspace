@@ -108,7 +108,7 @@ cleanup() {
     if [ -n "$ids" ]; then
         for id in $ids; do "$E2E_ENGINE" logs "$id" >"$E2E_RUN_DIR/container-$id.log" 2>&1 || true; done
         # shellcheck disable=SC2086
-        "$E2E_ENGINE" rm -f -t 3 $ids >/dev/null 2>&1 || true
+        "$E2E_ENGINE" rm -f $ids >/dev/null 2>&1 || true
     fi
     "$E2E_ENGINE" network rm "$E2E_NET" >/dev/null 2>&1 || true
 }
@@ -317,7 +317,7 @@ else
         run_test "$kind" "$name" "$hname" >>"$log" 2>&1
         if [ -n "$hname" ]; then
             "$E2E_ENGINE" logs "$hname" >"$art/host.log" 2>&1 || true
-            [ $KEEP -eq 1 ] || "$E2E_ENGINE" rm -f -t 3 "$hname" >/dev/null 2>&1 || true
+            [ $KEEP -eq 1 ] || "$E2E_ENGINE" rm -f "$hname" >/dev/null 2>&1 || true
         fi
     }
     groups_of() { hdr "$(tfile "$1")" groups; }

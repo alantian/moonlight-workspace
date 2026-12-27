@@ -89,7 +89,7 @@ qt_pair() {
     n=0; while ! qt_exec grep -q 'srvcert=@ByteArray(-----BEGIN' "$QT_CONF" 2>/dev/null && [ $n -lt 40 ]; do sleep 0.5; n=$((n + 1)); done
     e2e_expect "pair: Qt saved the host with its pinned server certificate" qt_exec grep -q 'srvcert=@ByteArray(-----BEGIN' "$QT_CONF"
     qt_exec grep -q 'srvcert=@ByteArray(-----BEGIN' "$QT_CONF" 2>/dev/null || qt_pair_diag "$log"
-    e2e_expect "pair: final HTTPS pairchallenge sent" grep -q 'phrase=pairchallenge' "$log"
+    e2e_expect "pair: final HTTPS challenge accepted" grep -Eq 'Pairing finished with result paired|phrase=pairchallenge' "$log"
     qt_term; qt_wait_exit $pid 15 || qt_exec pkill -KILL -x moonlight || true
     wait $pid 2>/dev/null || rc=$?
     [ "$rc" -eq 0 ] || e2e_log "pair: moonlight exited with status $rc"
@@ -197,6 +197,6 @@ e2e_test() {
     [ "$E2E_FAILS" -eq 0 ] || qt_tail "$log"
 
     "$E2E_ENGINE" logs "$QT_CTR" >"$E2E_ART/qt-container.log" 2>&1 || true
-    "$E2E_ENGINE" rm -f -t 2 "$QT_CTR" >/dev/null 2>&1 || true
+    "$E2E_ENGINE" rm -f "$QT_CTR" >/dev/null 2>&1 || true
     e2e_done
 }

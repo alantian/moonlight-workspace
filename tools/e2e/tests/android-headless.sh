@@ -65,7 +65,7 @@ and_start_emulator() {
         e2e_log "reusing the run's emulator ($AND_CTR)"
         return 0
     fi
-    "$E2E_ENGINE" rm -f -t 2 "$AND_CTR" >/dev/null 2>&1 || true
+    "$E2E_ENGINE" rm -f "$AND_CTR" >/dev/null 2>&1 || true
     # The AVD and the emulator's home (consent/metrics files) live only in the container: nothing
     # lands in the user's home, nothing to share or clean up between runs. No usage metrics, no
     # crash reports to Google, no netsim (WiFi packet streamer, web/CLI UI, UWB): the guest network

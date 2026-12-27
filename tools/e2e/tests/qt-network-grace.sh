@@ -91,7 +91,7 @@ control_peer_timeout = 40000")" || { e2e_expect "dedicated host started" false; 
     [ "$E2E_FAILS" -eq 0 ] || qt_tail "$log" 30
 
     "$E2E_ENGINE" logs "$QT_CTR" >"$E2E_ART/qt-container.log" 2>&1 || true
-    "$E2E_ENGINE" rm -f -t 2 "$QT_CTR" >/dev/null 2>&1 || true
+    "$E2E_ENGINE" rm -f "$QT_CTR" >/dev/null 2>&1 || true
     NETEM_HOST=""
     e2e_host_stop "$h"
     e2e_expect "host saw a single session (1 x CLIENT CONNECTED)" test "$(grep -c 'CLIENT CONNECTED' "$E2E_ART/$h.log")" = 1

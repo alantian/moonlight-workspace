@@ -73,6 +73,6 @@ e2e_test() {
     [ "$E2E_FAILS" -eq 0 ] || qt_tail "$log" 30
 
     "$E2E_ENGINE" logs "$QT_CTR" >"$E2E_ART/qt-container.log" 2>&1 || true
-    "$E2E_ENGINE" rm -f -t 2 "$QT_CTR" >/dev/null 2>&1 || true
+    "$E2E_ENGINE" rm -f "$QT_CTR" >/dev/null 2>&1 || true
     netem_done
 }
