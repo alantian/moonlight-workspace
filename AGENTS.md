@@ -163,6 +163,10 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   (Android emulator/system images, packages, KVM/udev/groups) is managed by the owner's separate host-setup
   tooling, not here (this repo is public). Agents must not install such things ad hoc; ask the owner/coordinator.
   Workspace tools only detect a missing prerequisite and SKIP/fail with a clear message naming it.
+- **Test infrastructure** — always request VM creation through the DevOps agent via Agent Hub.
+  Keep machine-specific configuration and inventory out of Git, including placement, guest IDs,
+  SSH targets and account details. Before working on infrastructure, read the ignored
+  `.env.local.md` if present. Use the ignored `.env.local` for local configuration.
 - **e2e means local** (owner, 2026-11-30): `tools/e2e/run.sh` on the devbox is the real test; the nightly
   GitHub run is only a safety net. Don't add cross-repo CI triggers/tokens for it.
 - **Subagent model** (owner, 2026-12-07, cost): every subagent and every workflow `agent()` runs on **Opus**
