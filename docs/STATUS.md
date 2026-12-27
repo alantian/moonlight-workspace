@@ -15,7 +15,8 @@ All four forks include the 262 upstream commits reviewed on December 27. The 20 
 
 ## In flight / next
 
-- Tags pushed after green CI. Verify release assets, macOS signing and TestFlight uploads.
+- All tag workflows passed. Verified 11 published assets, including the signed and notarized
+  macOS DMG. Both TestFlight upload jobs succeeded. All 19 rebased standalone fixes passed CI.
 - No active feature claims. Follow up on `pcm-catchup-parity` for Qt and Apple. Larger features
   such as `qt-performance-bar` remain subject to owner triage.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
