@@ -49,6 +49,22 @@ def centre(node):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+def close_bluetooth_error(nodes):
+    # API 35 sometimes leaves this system dialog above Moonlight after boot.
+    # Never dismiss a crash in the app under test.
+    if not any(n.get("resource-id") == "android:id/alertTitle" and
+               n.get("text") in ("Bluetooth keeps stopping", "Bluetooth has stopped")
+               for n in nodes):
+        return False
+    for n in nodes:
+        if n.get("resource-id") == "android:id/aerr_close":
+            print("Closing emulator Bluetooth error dialog", file=sys.stderr)
+            x, y = centre(n)
+            subprocess.run([ADB, "shell", "input", "tap", str(x), str(y)], check=True)
+            return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["find", "tap", "texts"])
@@ -64,7 +80,10 @@ def main():
         return 0
     deadline = time.time() + a.timeout
     while True:
-        for n in dump():
+        nodes = dump()
+        if a.cmd == "tap" and a.id == "manuallyAddPc" and close_bluetooth_error(nodes):
+            nodes = []
+        for n in nodes:
             if matches(n, a.id, a.text):
                 x, y = centre(n)
                 if a.cmd == "tap":

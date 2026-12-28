@@ -90,6 +90,11 @@ and_start_emulator() {
         [ "$("$E2E_ENGINE" inspect -f '{{.State.Running}}' "$AND_CTR" 2>/dev/null)" = true ] || return 1
         sleep 2
     done
+    # API 35 can leave a "Bluetooth keeps stopping" dialog over the fresh
+    # emulator. These streams do not use a Bluetooth controller. Turn it off
+    # only in this disposable AVD. ui.py handles a dialog already on screen.
+    and_sh cmd bluetooth_manager disable >/dev/null 2>&1 || true
+    and_sh cmd bluetooth_manager wait-for-state:STATE_OFF >/dev/null 2>&1 || true
     # A quiet device: no animations, no "Viewing full screen" hint over the stream, screen on
     and_sh 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0;
         settings put global animator_duration_scale 0; settings put secure immersive_mode_confirmations confirmed;
