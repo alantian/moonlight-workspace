@@ -114,6 +114,24 @@ e2e_host_start() {
     return 1
 }
 
+# Publish only streaming ports on the devbox interface facing the guest. The
+# web API stays inside the container. Sets E2E_HOST_PORT and E2E_PUBLISHED_HOST.
+e2e_publish_host() {
+    local addr="$1" base h E2E_HOST_RUN_ARGS
+    E2E_PUBLISHED_HOST=""
+    case "$addr" in ''|*[!0-9.]*|0.0.0.0) return 1 ;; esac
+    for _ in 1 2 3; do
+        base=$(( 40000 + ( $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % 280 ) * 20 + 5 ))
+        E2E_HOST_PORT=$base
+        E2E_HOST_RUN_ARGS="-p $addr:$((base - 5)):$((base - 5))/tcp -p $addr:$base:$base/tcp -p $addr:$((base + 21)):$((base + 21))/tcp -p $addr:$((base + 9))-$((base + 13)):$((base + 9))-$((base + 13))/udp"
+        export E2E_HOST_PORT E2E_HOST_RUN_ARGS
+        h="$(e2e_host_start "$E2E_HOST" "" "EXTRA_CONF=port = $base")" && break
+        h=""
+    done
+    E2E_PUBLISHED_HOST="$h"
+    [ -n "$h" ]
+}
+
 e2e_host_logs() {
     mkdir -p "$E2E_ART"
     "$E2E_ENGINE" logs "$1" >"$E2E_ART/$1.log" 2>&1 || true

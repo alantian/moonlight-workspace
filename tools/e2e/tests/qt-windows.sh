@@ -165,15 +165,9 @@ e2e_test() {
     # --- host with published ports (only on $addr; the web UI on base+1 is not published: the PIN
     # goes in through `exec` in the container) -------------------------------------------------------
     trap 'wq_cleanup' EXIT
-    for _ in 1 2 3; do
-        base=$(( 40000 + ( $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % 280 ) * 20 + 5 ))
-        E2E_HOST_PORT=$base
-        E2E_HOST_RUN_ARGS="-p $addr:$((base - 5)):$((base - 5))/tcp -p $addr:$base:$base/tcp -p $addr:$((base + 21)):$((base + 21))/tcp -p $addr:$((base + 9))-$((base + 13)):$((base + 9))-$((base + 13))/udp"
-        export E2E_HOST_PORT E2E_HOST_RUN_ARGS
-        h="$(e2e_host_start "$E2E_HOST" "" "EXTRA_CONF=port = $base")" && break
-        h=""
-    done
-    unset E2E_HOST_RUN_ARGS
+    e2e_publish_host "$addr"
+    h="$E2E_PUBLISHED_HOST"
+    base="$E2E_HOST_PORT"
     [ -n "$h" ] || { e2e_expect "host with published ports starts" false; e2e_done; }
     WQ_HOST="$h"
     e2e_pair "$h" >/dev/null 2>&1 || true   # (the harness identity, for the currentgame check)

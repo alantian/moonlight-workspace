@@ -42,6 +42,8 @@ e2e_test() {
     if grep -q 'FATAL.*Failed to unbox' "$E2E_ART/emulator.log"; then
         e2e_skip "emulator gfxstream aborted in the app's PyroWave Vulkan path ($(grep -o 'Failed to unbox [A-Za-z]* [0-9a-fx]*' "$E2E_ART/emulator.log" | head -1); backlog e2e-android-pyrowave)"
     fi
+    e2e_expect "stream: PyroWave decoder running at 1280x720" grep -F 'Decoding 1280x720 ' "$AND_LOGCAT"
+    e2e_expect "host: PyroWave at $AND_FPS FPS" grep -E "PyroWave pacing: .* at $AND_FPS fps," "$E2E_ART/$h.log"
     e2e_expect "host: PyroWave encoder ready on Vulkan (lavapipe)" grep -F "PyroWave encoder ready (Linux Vulkan)" "$E2E_ART/$h.log"
     e2e_expect "host: no PyroWave errors" sh -c "! grep -E 'Error: PyroWave' '$E2E_ART/$h.log'"
     e2e_done

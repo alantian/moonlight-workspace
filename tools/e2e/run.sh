@@ -165,6 +165,8 @@ for t in "$E2E_DIR"/tests/*.sh; do
     name="$(basename "$t" .sh)"
     if [ -n "$TESTS" ]; then
         case " $TESTS " in *" $name "*) ;; *) continue ;; esac
+    elif [ "$(hdr "$t" tags)" = explicit ]; then
+        continue  # external desktop sessions require an explicit --test
     elif [ $SLOW -eq 0 ]; then
         case " $(hdr "$t" tags) " in *" slow "*) continue ;; esac
     fi

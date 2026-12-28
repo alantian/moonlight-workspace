@@ -224,7 +224,16 @@ and_main() {
     e2e_expect "stop: app process still alive (no crash on disconnect)" and_sh pidof "$AND_PKG"
 
     # --- assertions from logcat -------------------------------------------------------------------
-    e2e_expect "launch: 1280x720x$AND_FPS requested" grep -q "launch?.*mode=1280x720x$AND_FPS" "$AND_LOGCAT"
+    # Request logs redact query parameters. Verify the negotiated mode at
+    # decoder setup instead, without depending on MediaFormat key order.
+    e2e_expect "launch: Desktop launched" grep -q '/launch' "$AND_LOGCAT"
+    if [ "$AND_VIDEO_FORMAT" = neverh265 ]; then
+        # shellcheck disable=SC2016  # $0 is the format line in awk.
+        e2e_expect "stream: decoder configured at 1280x720x$AND_FPS" awk -v fps="$AND_FPS" '
+            /Configuring with format:/ && /[ {,]width=1280[,}]/ && /[ {,]height=720[,}]/ &&
+                $0 ~ ("[ {,]frame-rate=" fps "[,}]") { ok = 1 }
+            END { exit !ok }' "$AND_LOGCAT"
+    fi
     e2e_expect "stream: RTSP handshake + control/video/audio/input streams started" grep -q 'Starting input stream' "$AND_LOGCAT"
     e2e_expect "stream: $AND_CODEC_DESC" grep -q "$AND_CODEC_RE" "$AND_LOGCAT"
     e2e_expect "stream: first video packet" grep -q 'Received first video packet' "$AND_LOGCAT"
