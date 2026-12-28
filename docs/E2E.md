@@ -41,15 +41,71 @@ machine should work but is untested. The packages are x86_64 only.
 - Several runs can go at once. Each run uses its own network and its own container names.
 - Parallel runs and proven-skip (2026-12-03): see "Speed" below.
 
+## Remote regression tests
+
+Run `tools/e2e/vm-regression.sh` from the workspace to test both clients against
+both pinned hosts. This is a separate regression suite. It leaves the regular
+merge gates and their local SDK checks unchanged. The wrapper takes the
+`e2e-gate` lock and runs both suites even if the first fails. Its exit status is
+zero only when all four streams pass. Missing results and skips count as failures.
+
+Set `DESKTOP_VM_SSH` and `ANDROID_VM_SSH` in the environment or as one
+`KEY=value` per line in the ignored `.env.local`. Use SSH destinations that
+already support noninteractive key authentication and host verification.
+Keep account names, addresses, SSH configuration, scheduler units and VM
+inventory outside Git. The controller needs the usual local E2E tools plus
+OpenSSH, Git, tar, curl, jq and sha256sum or shasum.
+
+By default the wrapper finds the latest published vibe release for each client
+through the public GitHub API. It checks the AppImage and nonRoot debug APK
+against their release SHA-256 digests on each run. Downloads are cached in
+`build/e2e/releases/`. An unavailable release or digest fails that suite.
+To test local builds, set `QT_VM_APPIMAGE` or `E2E_ANDROID_APK` to trusted files.
+These overrides bypass release lookup for that client.
+
+- **Linux desktop** runs `qt-desktop` in the graphical user's active X11 session.
+  The guest needs systemd user session display variables, xdpyinfo, flock, timeout,
+  a writable and executable temporary directory and a compatible x86_64 desktop.
+  The controller must be directly reachable from the guest over IPv4. The harness
+  binds the same streaming ports as `qt-windows` on the controller's guest-facing
+  address, leaving the web API inside the container. Use a trusted test network.
+  The extracted AppImage gets a temporary profile. The test pairs, lists Desktop,
+  streams 720p60 H.264 with software decoding, checks audio and two frame-flow
+  heartbeats using the Qt assertions, stops the stream and verifies host cancellation.
+  It opens visible windows. Only an explicit `--test qt-desktop` selects it, even
+  with `--slow`. It does not switch sessions or test native Wayland.
+- **Android** runs `android-headless` and both host containers on a Linux x86_64
+  Docker guest with KVM, flock and the SDK described below. The runner reads
+  `~/Android/env.sh` if present. It transfers the tracked harness, common-c with
+  submodules and the APK over SSH, and returns artifacts without pairing state.
+  The emulator is disposable. Leave it to the harness while the UI tests run.
+  The H.264 check reads the configured decoder dimensions and frame rate because
+  the app redacts launch query parameters.
+
+For a single client, export the relevant SSH variable and run
+`QT_VM_APPIMAGE=/path/to/Moonlight.AppImage tools/e2e/run.sh --test qt-desktop`
+or `E2E_ANDROID_APK=/path/to/debug.apk tools/e2e/android-remote.sh`.
+The single-client commands do not perform release lookup. The standard
+`run.sh` skip semantics still apply to the direct desktop command.
+
+For unattended runs, schedule the wrapper under the devbox user with the
+workspace as the working directory. Allow time for the merge lock and a cold
+emulator boot. Check the scheduler exit status and `build/e2e/regression.*/summary`.
+Per-suite logs point to the desktop run under `build/e2e/runs/` and the returned
+Android logs and screenshots under `build/e2e/android-remote.*/`. These directories
+can contain private test data. Keep them local. Run `tools/tests/vm-regression.sh`
+for offline checks of the wrapper's exit status and configuration handling.
+
 ## What is covered
 | test | hosts | checks |
 |---|---|---|
 | `smoke-h264` | sunshine, vibeshine | 10 s H.264 session at 1280x720@60: at least 200 video frames (about 600 arrive), at least 100 Opus packets, an IDR, negotiated format 0x1, decoder set up at 1280x720, no early termination |
 | `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
 | `input-roundtrip` | sunshine, vibeshine | A dedicated host with `min_log_level = verbose`. The client sends key A, Shift+Z, a relative and an absolute mouse move, left and right button, vertical and horizontal scroll, UTF-8 text, and a controller arrival plus one state packet through common-c (`e2e-stream --input`). Each must show up in the host's input log with the same values. This proves the path client → common-c → encrypted control stream → host decode. It does **not** prove injection into the OS: both hosts need `/dev/uinput` for that (there is no XTest fallback), and the containers have none on purpose |
+| `qt-desktop` (explicit) | sunshine, vibeshine | Real Linux AppImage on an X11 desktop over SSH. See [remote regression tests](#remote-regression-tests). |
 | `qt-headless` | sunshine, vibeshine | The **real moonlight-qt binary** (a `tools/build-qt.sh` container build), headless in its own container. `moonlight pair <host> --pin` (the harness enters the PIN in the host's web API) must save the host with its server certificate; `moonlight list` must show Desktop; `moonlight --debug stream <host> Desktop` (720p60 H.264, software decode) must run for two 5 s debug heartbeats that each decode and render frames, with at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), audio, a chosen renderer, received frames and `status: ok` in every heartbeat, and no `Qt Critical` line; after SIGTERM it must leave the stream as requested, stop the connection and exit 0 within 20 s; `moonlight quit <host>` must end the app on the host and exit by itself. If pairing saved no server certificate (a rare flake), `qt-pair-diag.log` gets Moonlight.conf without the client identity, per-thread state/wchan and a gdb backtrace of every thread of the still-running moonlight (the container has `SYS_PTRACE` for that). **SKIP** when there is no Qt build |
 | `qt-windows` (tag `winvm`) | sunshine, vibeshine | **The real moonlight-qt Windows x64 app** (the portable package of `tools/build-qt-winvm.sh`, built natively with CI's steps) on a Windows VM over ssh, against a dedicated host whose ports are published on this machine. The same flow and stream assertions as `qt-headless` (shared `qt_stream_checks`): `pair <addr>:<port> --pin` saves the host with its server certificate, `list` shows Desktop, `--debug stream … Desktop` 720p60 H.264 with software decode runs two heartbeats that each receive, decode and render frames with `status: ok` (about 890 decoded and 620 rendered in 15 s on WARP), at least 300 / 200 in total, audio, no `Qt Critical`; then the stream window is closed (WM_CLOSE, no SIGTERM on Windows): it must leave the stream without an unexpected termination (`exit app afterwards: no`), stop the connection and exit 0 within 20 s (about 0.43 s measured); `quit` must cancel the app on the host and exit by itself. About 135 s per host. **SKIP** without `WINVM_SSH`, an answering VM, the package, or with `E2E_WINVM=0` |
-| `android-headless` | sunshine, vibeshine | The **real moonlight-android debug APK** (a `tools/build-android.sh` build) in a headless x86_64 Android emulator (API 35, KVM) in its own container. Fresh install with Debug logging on, H.264 only, 1280x720 at 60 FPS and 8 Mbps. **Add PC Manually** with the host's address must list the host; tapping it must show the PIN dialog, and after the harness enters that PIN in the host's web API the app list must open. A `moonlight://stream?host=<address>&app=Desktop` deep link must ask for confirmation; after **Yes** the stream must run for two 5 s debug heartbeats, each with received, decoded and rendered frames and `status: ok`, and at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), a 1280x720x60 launch, an H.264 decoder, video and audio. Back (on Vibeshine: Back, then **Disconnect** in the stream menu) must stop and clean up the connection with no unexpected termination, crash or ANR, and the app must stay alive. **SKIP** without Linux + KVM, an SDK with the emulator, the system image and adb, or the APK, and for an APK without the Debug logging heartbeat |
+| `android-headless` | sunshine, vibeshine | The **real moonlight-android debug APK** (a `tools/build-android.sh` build) in a headless x86_64 Android emulator (API 35, KVM) in its own container. Fresh install with Debug logging on, H.264 only, 1280x720 at 60 FPS and 8 Mbps. **Add PC Manually** with the host's address must list the host; tapping it must show the PIN dialog, and after the harness enters that PIN in the host's web API the app list must open. A `moonlight://stream?host=<address>&app=Desktop` deep link must ask for confirmation; after **Yes** the stream must run for two 5 s debug heartbeats, each with received, decoded and rendered frames and `status: ok`, and at least 300 decoded and 200 rendered frames in total (about 630 on the devbox), a launch and an H.264 decoder configured for 1280x720x60, video and audio. Back (on Vibeshine: Back, then **Disconnect** in the stream menu) must stop and clean up the connection with no unexpected termination, crash or ANR, and the app must stay alive. **SKIP** without Linux + KVM, an SDK with the emulator, the system image and adb, or the APK, and for an APK without the Debug logging heartbeat |
 | `reconnect` | sunshine, vibeshine | A dedicated host is taken off the network for 4 s in the middle of a 13 s stream (Docker toggles the host interface inside its container network namespace to reserve the address during parallel tests. Podman uses `network disconnect` / `connect`.). No frames may arrive during the outage, at least 100 must arrive after it, the session must not terminate, and the host must have seen one session only. Recovery happens inside the session (a second IDR is logged) |
 | `reconnect-resume` (slow) | sunshine, vibeshine | The same, but the network stays away. The client must report termination (common-c does after about 10 s, error -1), the host must log `CLIENT DISCONNECTED`, and the app must still be running (`currentgame` ≠ 0). After the network returns, `/resume` must give a stream with at least 100 frames in 5 s. About 25 s |
 | `qt-game-exit` | sunshine, vibeshine | **The real moonlight-qt** streams the apps.json app `E2E Pattern` (e2e-xapp) from a dedicated host; after two heartbeats the app is killed on the host (SIGKILL: Vibeshine's children inherit its blocked SIGTERM), like quitting a game from inside it. Qt (with `--auto-reconnect`) must leave the stream and exit 0 by itself within 30 s, with no `Reconnect attempt` and no `Error code:` (a CLI stream with an error keeps its dialog open), and the host must report `currentgame` 0. Logs which way the host ended it: Sunshine sends its termination (graceful 0); Vibeshine's termination was lost in the ENet disconnect (-1) in every run so far, and Qt must have resolved it via /serverinfo (`the game ended on the host`). The vibe build before backlog vibeshine-game-exit-disconnect fails it (auto-reconnect against the ended game). About 20 s per host. **SKIP** without a Qt build |
