@@ -4,6 +4,8 @@ tools/jdk/
 tools/jdk*
 tools/qt/
 *.apk
+*.AppImage
+.nfs*
 *.zip
 *.tar.gz
 

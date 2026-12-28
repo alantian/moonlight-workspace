@@ -68,6 +68,29 @@ age() { # <commit-ish in repo> <repo>
     echo "$(( (now - t) / 3600 ))h"
 }
 
+# Only fixed labels go to the session report. Never echo guest settings or raw logs.
+vm_results() {
+    local latest suite result
+    # shellcheck disable=SC2012  # newest run, including incomplete runs
+    latest="$(ls -td build/e2e/regression.???????? 2>/dev/null | sed -n '1p' || true)"
+    if [ -z "$latest" ]; then
+        if [ -f .env.local ] && grep -E '^(DESKTOP|ANDROID)_VM_SSH=.' .env.local >/dev/null; then
+            echo "== VM regression: no local results yet (tools/e2e/vm-regression.sh)"
+        fi
+        return 0
+    fi
+    echo "== latest local VM regression (tools/e2e/vm-regression.sh)"
+    for suite in desktop android; do
+        result=incomplete
+        if [ -f "$latest/summary" ]; then
+            if grep -Fx "FAIL $suite" "$latest/summary" >/dev/null; then result=FAIL
+            elif grep -Fx "PASS $suite" "$latest/summary" >/dev/null; then result=PASS
+            fi
+        fi
+        echo "  $suite $result"
+    done
+}
+
 status() {
     echo "== workspace ($(os_name), $(hostname -s 2>/dev/null || echo ?))"
     if [ -z "$(git status --porcelain)" ]; then
@@ -101,6 +124,7 @@ status() {
         done
         check_unpushed_branches "$r"; check_dirty "$r" "$r"
     done
+    vm_results
     echo "== backlog in-progress"
     grep -E '^\|.*\| *in-progress *\|' docs/backlog.md | cut -c1-160 || echo "  (none)"
     echo "== next: see docs/STATUS.md \"In flight / next\" and \"Needs the owner\""

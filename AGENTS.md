@@ -167,6 +167,12 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   Keep machine-specific configuration and inventory out of Git, including placement, guest IDs,
   SSH targets and account details. Before working on infrastructure, read the ignored
   `.env.local.md` if present. Use the ignored `.env.local` for local configuration.
+  Never commit guest names, addresses, local paths, scheduler units, raw logs or screenshots,
+  including in commit messages. Check the staged diff even when local Git hooks are installed.
+- **Remote regression** — check the latest local VM results at session start. On configured
+  devboxes, run `tools/e2e/vm-regression.sh` after publishing Qt or Android releases and after
+  changing this suite. Check the tested versions and all four results before reporting success.
+  Keep branch build gates separate from published release checks. See docs/E2E.md.
 - **e2e means local** (owner, 2026-11-30): `tools/e2e/run.sh` on the devbox is the real test; the nightly
   GitHub run is only a safety net. Don't add cross-repo CI triggers/tokens for it.
 - **Subagent model** (owner, 2026-12-07, cost): every subagent and every workflow `agent()` runs on **Opus**

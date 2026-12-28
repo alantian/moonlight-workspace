@@ -166,6 +166,11 @@ research, reviews and long waits run in background subagents (AGENTS.md "Keep th
    `v<upstream>-vibe.<n+1>` (common-c `vibe.<n+1>`) with a one-paragraph "Adds over …" message and push the tag. Tags
    trigger the releases: Qt (Windows/macOS/AppImage/Steam Link + the signed, notarized `Moonlight-Vibe-<tag>.dmg`),
    Android APKs, iOS (unsigned AltStore IPAs + a signed TestFlight upload). Check the release assets afterwards.
+   On devboxes configured for [remote regression tests](E2E.md#remote-regression-tests),
+   run `tools/e2e/vm-regression.sh` once the Qt or Android assets are published. Check that
+   the release versions in the logs match the new tags. A previous nightly result or an older
+   release cannot establish coverage for a new tag. Report failures or unavailable coverage
+   explicitly. Keep local inventory, logs and scheduling details outside Git.
 6. **Bookkeeping + handoff:** update `docs/STATUS.md` "In flight / next" after every merge or tag; delete worktrees
    whose commits are in `vibe`; `tools/devbox.sh handoff` must print OK before ending a turn.
 
