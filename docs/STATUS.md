@@ -17,12 +17,17 @@ All four forks include the 262 upstream commits reviewed on December 27. The 20 
 
 - All tag workflows passed. Verified 11 published assets, including the signed and notarized
   macOS DMG. Both TestFlight upload jobs succeeded. All 19 rebased standalone fixes passed CI.
-- December 31 review only. No active claims. The next [backlog](backlog.md) starts with
-  `cc-upstream-1231` and `qt-upstream-1231`. Android and Apple have no new official master commits.
-  Prioritize `ios-pan-video`, `and-recovery-handoff` and the [host compatibility tests](vibeshine-client-features.md#2513-host-review-2026-12-31).
-- Seven new client sources are tracked. Start with the small toolbar, display-mode and controller
-  fixes before route selection and PCM catch-up. Keep the Sony MediaTek draft #1671, Qt background
-  decoder suspension #2160 and common-c packet pooling #185 under review. Check upstream before porting.
+- December 31 integration in progress. All 13 client and library rows are claimed. The common-c
+  merge retains our existing wait logic and passes 13 debug tests. Qt now targets f84445e54
+  (67 commits, 22 conflict paths). Apply the v28 dependency pin on Windows.
+- Stacks in merge order, each branch containing its predecessors
+  - Qt `qt-upstream-1231`, `qt-toolbar-keys`, `qt-hosts-cli`, `qt-dualsense-usb`,
+    `qt-steam-ble-followup`, `pcm-catchup-parity`.
+  - Android `and-recovery-handoff`, `and-tv-mode-release`, `and-dolby-partial-write`,
+    `and-8bitdo-receiver`, `route-packet-size`.
+  - Apple `ios-pan-video`, `route-packet-size`, `pcm-catchup-parity`.
+- Prioritize recovery, input and audio stability. Keep the larger UI changes, tablet gestures
+  and overlapping changes to session startup and audio focus for separate review.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 
 ## Needs the owner
