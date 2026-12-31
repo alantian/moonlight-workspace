@@ -21,7 +21,7 @@ All four forks include the 262 upstream commits reviewed on December 27. The 20 
   - common-c `d86447f` (vibe.9)
   - qt `26fc8cda4` (v6.2.0-vibe.17)
   - android `41668bdd9` (v12.2-vibe.14)
-  - ios `502a343`
+  - ios `502a343` (v9.0.2-vibe.19)
 - Verify CI before tagging each head, then check assets, TestFlight, signing and the remote VM regression.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 
