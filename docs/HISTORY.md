@@ -1,5 +1,38 @@
 # Integration history
 
+## December 31, 2026
+
+The four forks merged 15 reviewed branches covering 13 backlog items. A fourteenth item
+added Sunshine compact port tests in this workspace. See [client parity](PARITY.md#december-31-integration)
+and [standalone fixes](upstreamable.md). Ten rebased fixes and three new Android fixes passed CI.
+Qt upstream superseded the mute fix. No upstream PRs were opened.
+
+| Repo | Upstream | Merged | Tag |
+|---|---|---|---|
+| common-c | 44e770a | d86447f | vibe.9 |
+| Qt | f84445e54 | 26fc8cda4 | v6.2.0-vibe.17 |
+| Android | ac389578 | 41668bdd9 | v12.2-vibe.14 |
+| iOS and tvOS | adb8372c | 502a343 | v9.0.2-vibe.19 |
+
+All three clients pin common-c d86447f. The one upstream audio timing change matches
+our existing microsecond calculation. The library's source tree is identical to vibe.8.
+PyroWave pins are unchanged. Qt and iPad audio catch-up defaults to off.
+
+- common-c passed 13 C tests in debug and release and 20 local stream checks.
+  Sunshine v2026.1230.190632 passed compact port testing with IPv4 and IPv6 in common-c
+  and with the Qt client. Native mobile compact port coverage remains open.
+- Qt brought in 67 official commits. The first macOS build caught a missing SDL window
+  reference used by VRR. The corrected branches passed CI. The merge passed 980 unit
+  checks, QML tests and native Windows and Linux stream tests. Wine skipped without Podman.
+- Android passed the full Gradle build with lint and connectedCheck in an SDK container.
+  The local emulator skipped because the host lacks the Android SDK.
+- Apple builds, IPA packaging, simulator tests and PyroWave passed in GitHub Actions.
+  All four merged heads passed CI before tagging. The releases produced 11 verified assets
+  including the signed macOS DMG. Both TestFlight uploads succeeded. The remote VM
+  regression passed with the published AppImage and non-root APK against both hosts.
+  The Android VM uses classic Docker, so the test images now set permissions with RUN chmod.
+  Portability and multi-devbox tests passed.
+
 ## December 27, 2026
 
 All 20 selected backlog items landed after independent review. Official upstream changes brought

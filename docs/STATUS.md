@@ -2,27 +2,25 @@
 
 ## Latest release
 
-All four forks include the 262 upstream commits reviewed on December 27. The 20 selected
-[backlog](backlog.md) items are complete. See [history and test results](HISTORY.md),
-[client parity](PARITY.md#december-27-integration) and the [inventory](INTEGRATED.md).
+December 31 brought 67 official Qt commits and one common-c commit. All 14 selected
+[backlog](backlog.md) items are complete, including the compact port tests.
+See [history and test results](HISTORY.md), [client parity](PARITY.md#december-31-integration)
+and the [inventory](INTEGRATED.md).
 
 | Repo | Tag | Commit |
 |---|---|---|
-| common-c | [vibe.8](https://github.com/alantian/moonlight-common-c/tree/vibe.8) | 0995116 |
-| Qt | [v6.2.0-vibe.16](https://github.com/alantian/moonlight-qt/releases/tag/v6.2.0-vibe.16) | 4ef3cb21d |
-| Android | [v12.2-vibe.13](https://github.com/alantian/moonlight-android/releases/tag/v12.2-vibe.13) | e67cb9955 |
-| iOS and tvOS | [v9.0.2-vibe.18](https://github.com/alantian/moonlight-ios/releases/tag/v9.0.2-vibe.18) | c5ea748 |
+| common-c | [vibe.9](https://github.com/alantian/moonlight-common-c/tree/vibe.9) | d86447f |
+| Qt | [v6.2.0-vibe.17](https://github.com/alantian/moonlight-qt/releases/tag/v6.2.0-vibe.17) | 26fc8cda4 |
+| Android | [v12.2-vibe.14](https://github.com/alantian/moonlight-android/releases/tag/v12.2-vibe.14) | 41668bdd9 |
+| iOS and tvOS | [v9.0.2-vibe.19](https://github.com/alantian/moonlight-ios/releases/tag/v9.0.2-vibe.19) | 502a343 |
 
 ## In flight / next
 
-- All tag workflows passed. Verified 11 published assets, including the signed and notarized
-  macOS DMG. Both TestFlight upload jobs succeeded. All 19 rebased standalone fixes passed CI.
-- December 31 integration. Reviewed and merged on `vibe`
-  - common-c `d86447f` (vibe.9)
-  - qt `26fc8cda4` (v6.2.0-vibe.17)
-  - android `41668bdd9` (v12.2-vibe.14)
-  - ios `502a343` (v9.0.2-vibe.19)
-- Verify CI before tagging each head, then check assets, TestFlight, signing and the remote VM regression.
+- All four tagged commits passed CI. Verified 11 published assets, both TestFlight uploads
+  and the released AppImage and non-root APK on the remote VMs.
+- The remaining December 31 candidates include Android 17 trackpad handling, audio focus,
+  two Bluetooth DualSense controllers and Qt launch cancellation. The larger Apple library
+  navigation and desktop host routing proposals still need owner triage.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 
 ## Needs the owner
