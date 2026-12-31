@@ -12,9 +12,9 @@ the branches rebased, minimal and PR-ready; they never open PRs or issues upstre
 
 | repo | topic | branch | upstream base | merged into vibe | status | notes |
 |---|---|---|---|---|---|---|
-| moonlight-android | Initialize supported 8BitDo USB receivers in Xbox One mode | `upstream-fix/8bitdo-receiver` (0f5814e57) | ac389578 | pending | review before submission | pabragin 6d254ff099 |
-| moonlight-android | Release the requested TV display mode when finishing | `upstream-fix/finish-display-mode` (7c4f627c5) | ac389578 | pending | review before submission | trexx 5b286b27b6 |
-| moonlight-android | Avoid stranding threads across consecutive MediaCodec recoveries | `upstream-fix/codec-recovery-handoff` (960eadd12) | ac389578 | pending | review before submission | trexx 97f3d69935 |
+| moonlight-android | Initialize supported 8BitDo USB receivers in Xbox One mode | `upstream-fix/8bitdo-receiver` (0f5814e57) | ac389578 | yes, by `41668bdd9` | review before submission | pabragin 6d254ff099 |
+| moonlight-android | Release the requested TV display mode when finishing | `upstream-fix/finish-display-mode` (7c4f627c5) | ac389578 | yes, by `41668bdd9` | review before submission | trexx 5b286b27b6 |
+| moonlight-android | Avoid stranding threads across consecutive MediaCodec recoveries | `upstream-fix/codec-recovery-handoff` (960eadd12) | ac389578 | yes, by `41668bdd9` | review before submission | trexx 97f3d69935 |
 | moonlight-qt | Avoid logging request secrets and generated client IDs | `upstream-fix/qt-http-logs` (a64477c1a) | master f84445e54 | yes, by `4ef3cb21d` | review before submission | Dec 27 integration |
 | moonlight-android | Register controller on first touch and clean up on capture loss | `upstream-fix/controller-touch-capture` (c94c84b36) | ac389578 | yes, by `e67cb9955` | review before submission | Dec 27 integration |
 | moonlight-android | Compare screen modes independent of orientation | `upstream-fix/display-mode-fit` (7abdaae4e) | ac389578 | yes, by `e67cb9955` | review before submission | Dec 27 integration |
