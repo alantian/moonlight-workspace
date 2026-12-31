@@ -224,7 +224,11 @@ skippable() { [ -z "$(hdr "$(tfile "$1")" client)" ] && [ "$(hdr "$(tfile "$1")"
 if [ "$SKIP_PROVEN" = 1 ] && [ -z "$PROVEN_KEY" ]; then say "--skip-proven: off for this run ($PROVEN_WHY); nothing will be recorded"; fi
 
 # --- client container + common-c build --------------------------------------------------------
-"$E2E_ENGINE" network create "$E2E_NET" >/dev/null
+if [ "${E2E_IPV6:-0}" = 1 ]; then
+    "$E2E_ENGINE" network create --ipv6 "$E2E_NET" >/dev/null
+else
+    "$E2E_ENGINE" network create "$E2E_NET" >/dev/null
+fi
 # shellcheck disable=SC2086  # E2E_LOG_ARGS (lib/e2e.sh): a word list
 "$E2E_ENGINE" run -d --name "$E2E_CLIENT" --label "e2e.run=$E2E_RUN_ID" --network "$E2E_NET" $E2E_LOG_ARGS \
     -v "$COMMONC:/src/commonc:ro,z" -v "$E2E_RUN_DIR:/out:z" "$CLIENT_IMG" sleep infinity >/dev/null

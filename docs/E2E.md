@@ -100,6 +100,8 @@ for offline checks of the wrapper's exit status and configuration handling.
 | test | hosts | checks |
 |---|---|---|
 | `smoke-h264` | sunshine, vibeshine | 10 s H.264 session at 1280x720@60: at least 200 video frames (about 600 arrive), at least 100 Opus packets, an IDR, negotiated format 0x1, decoder set up at 1280x720, no early termination |
+| `compact-ports` | sunshine | Pairs via HTTP 50005 and advertised HTTPS 50004. Launch and resume use RTSP 50003, video, audio and control on negotiated UDP ports. Cancels the app. Set `E2E_IPV6=1` to create a dual-stack test network and use the host IPv6 literal for this case (requires an engine supporting `network create --ipv6`). |
+| `qt-compact-ports` | sunshine | Real Qt pairing, list, streaming and quit with the compact profile on the default HTTP port. |
 | `capture-content` | sunshine, vibeshine | The host screen shows a known picture (`e2e-xapp`: 8 colour bars and a marker moving at 3/16 of the width per second). The 6 s H.264 dump is decoded with FFmpeg in software. Every bar must be within 16/255 per channel of its colour (about 2 is measured), the marker must be visible in at least 90 % of the frames and move forward, and its travel must be within 20 % of the expected distance. PNGs (1 per second) and the dump are kept on failure |
 | `input-roundtrip` | sunshine, vibeshine | A dedicated host with `min_log_level = verbose`. The client sends key A, Shift+Z, a relative and an absolute mouse move, left and right button, vertical and horizontal scroll, UTF-8 text, and a controller arrival plus one state packet through common-c (`e2e-stream --input`). Each must show up in the host's input log with the same values. This proves the path client → common-c → encrypted control stream → host decode. It does **not** prove injection into the OS: both hosts need `/dev/uinput` for that (there is no XTest fallback), and the containers have none on purpose |
 | `qt-desktop` (explicit) | sunshine, vibeshine | Real Linux AppImage on an X11 desktop over SSH. See [remote regression tests](#remote-regression-tests). |
@@ -284,7 +286,7 @@ gets the host's ingress. The kernel loads `sch_netem`, `ifb`, `act_mirred` and `
     depot_tools, …). That costs tens of minutes and GBs, and it would run ref-repo scripts. The
     release packages are the same upstream builds, checked by hash. A source build would only be
     worth it for unreleased host commits, for example a Vibeshine canary (`e2e-capture-timing`).
-  - Pinned versions: Sunshine `v2026.914.233613`, Vibeshine `2.23.0` (nightly). To bump one, edit
+  - Pinned versions: Sunshine `v2026.1230.190632`, Vibeshine `2.23.0` (nightly). To bump one, edit
     `hosts.conf` (tag, asset, sha256) and re-run. The image tag changes, so it rebuilds.
   - `e2e-xapp` (`tools/e2e/host/e2e-xapp.c`, built in a first image stage) is a tiny X client. It
     covers the screen with the test picture: 8 colour bars on the top 3/4 and a white marker

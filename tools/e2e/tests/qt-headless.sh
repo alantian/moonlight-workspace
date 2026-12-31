@@ -145,7 +145,9 @@ qt_stream_checks() {
     e2e_expect_int "stream: heartbeat intervals not reporting status ok" "$(grep '\[debug\] heartbeat t=' "$log" | grep -vc 'status: ok$')" -eq 0
 }
 
-e2e_test() {
+e2e_test() { qt_headless_session; }
+
+qt_headless_session() {
     local pid rc n log t0 gone
     qt_container_start
 

@@ -32,10 +32,10 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.x509.oid import NameOID
 
 UNIQUE_ID = "0123456789ABCDEF"  # same constant moonlight-qt sends
-# The host's base (HTTP) port; HTTPS and the web UI are derived like the hosts do (-5, +1).
+# The host's base (HTTP) port; use the advertised HTTPS port when present.
 # E2E_HTTP_PORT: hosts started with `port = N` (tests/qt-windows.sh).
 HTTP_PORT = int(os.environ.get("E2E_HTTP_PORT", "47989"))
-HTTPS_PORT, WEB_PORT = HTTP_PORT - 5, HTTP_PORT + 1
+LEGACY_HTTPS_PORT, WEB_PORT = HTTP_PORT - 5, HTTP_PORT + 1
 
 
 def log(*a):
@@ -71,7 +71,8 @@ class Identity:
 
 class Host:
     def __init__(self, address, ident, timeout=10):
-        self.address = address
+        self.address = "[" + address + "]" if ":" in address and not address.startswith("[") else address
+        self.https_port = None
         self.ident = ident
         self.timeout = timeout
         self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -80,7 +81,9 @@ class Host:
         self.ctx.load_cert_chain(ident.cert_path, ident.key_path)
 
     def _get(self, https, path, query="", timeout=None):
-        base = "https://%s:%d" % (self.address, HTTPS_PORT) if https else "http://%s:%d" % (self.address, HTTP_PORT)
+        if https and self.https_port is None:
+            self.serverinfo()
+        base = "https://%s:%d" % (self.address, self.https_port) if https else "http://%s:%d" % (self.address, HTTP_PORT)
         url = "%s/%s?uniqueid=%s&uuid=%s%s" % (base, path, UNIQUE_ID, uuid.uuid4().hex, ("&" + query) if query else "")
         with urllib.request.urlopen(url, timeout=timeout or self.timeout, context=self.ctx if https else None) as r:
             body = r.read().decode()
@@ -91,6 +94,11 @@ class Host:
 
     def serverinfo(self, https=False):
         root = self._get(https, "serverinfo")
+        if not https:
+            advertised = root.findtext("HttpsPort")
+            self.https_port = int(advertised) if advertised else LEGACY_HTTPS_PORT
+            if not 0 < self.https_port <= 65535:
+                raise ValueError("Invalid advertised HttpsPort")
         return {c.tag: (c.text or "") for c in root}
 
     # ---- pairing -------------------------------------------------------
@@ -271,7 +279,7 @@ def main():
                "--rtsp-url", sess["rtsp_url"], "--scm", info.get("ServerCodecModeSupport", "0"),
                "--rikey", sess["rikey"], "--rikeyid", str(sess["rikeyid"]),
                "--width", str(a.width), "--height", str(a.height), "--fps", str(a.fps)] + extra
-        log("exec", " ".join(cmd))
+        log("exec", a.bin, "mode", "%dx%d@%d" % (a.width, a.height, a.fps))
         # e2e-stream output is echoed line by line as it arrives, so a test can watch a running stream
         pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=sys.stderr, text=True)
         stats = {"lines": []}
