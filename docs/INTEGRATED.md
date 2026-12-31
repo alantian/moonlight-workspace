@@ -180,9 +180,14 @@ Origins: 358 cherry-picks (-x, original authors kept), 65 Adapt, 24 Port, 68 Vib
 
 Top authors: Yingtao Tian (388), Chase Payne (205), Chase (105), bobbe3636 (3), qiin2333 (2), MoreOrLessSoftware (2)
 
-## moonlight-android — `e67cb9955`
-492 commits ahead of upstream, 0 behind.
+## moonlight-android — `41668bdd9`
+513 commits ahead of upstream, 0 behind.
 
+- Merge feat/route-packet-size
+- Merge feat/and-8bitdo-receiver
+- Merge feat/and-dolby-partial-write
+- Merge feat/and-tv-mode-release
+- Merge feat/and-recovery-handoff
 - Merge feat/open-last-pc
 - Merge feat/and-xring-low-latency
 - Merge feat/and-stick-zero
@@ -293,9 +298,9 @@ Top authors: Yingtao Tian (388), Chase Payne (205), Chase (105), bobbe3636 (3), 
 - Vibeshine launch params (virtual display, scaleFactor, clientName, VRR request, clientWarning, psmap, ArtVersion)
 - Use alantian/moonlight-common-c (integration @ e8068da: Nonary base + PyroWave wire fix)
 
-Origins: 116 cherry-picks (-x, original authors kept), 47 Adapt, 40 Port, 64 Vibeshine/Feat, 30 Fix.
+Origins: 121 cherry-picks (-x, original authors kept), 51 Adapt, 41 Port, 64 Vibeshine/Feat, 31 Fix.
 
-Top authors: Yingtao Tian (377), Jonathan LoBue (58), MoreOrLessSoftware (26), jlobue10 (20), Yukino Song (4), Claude (2)
+Top authors: Yingtao Tian (393), Jonathan LoBue (58), MoreOrLessSoftware (26), jlobue10 (20), Yukino Song (4), iFortunateSon (2)
 
 ## moonlight-ios — `c5ea748`
 294 commits ahead of upstream, 0 behind.
