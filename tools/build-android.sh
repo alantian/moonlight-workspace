@@ -137,6 +137,8 @@ echo "log    : $LOG_DIR/build.log"
 echo "time   : ${ELAPSED}s"
 if [[ $RC -ne 0 ]]; then echo "RESULT : FAILED (exit $RC)"; exit "$RC"; fi
 echo "RESULT : OK"
+# Standalone test and help tasks may finish without producing an APK directory.
+[[ -d "$SRC/app/build/outputs/apk" ]] || exit 0
 APKS="$(find "$SRC/app/build/outputs/apk" -name '*.apk' -newer "$LOG_DIR/.build-start" 2>/dev/null | sort)"
 [[ -n "$APKS" ]] || APKS="$(find "$SRC/app/build/outputs/apk" -name '*.apk' 2>/dev/null | sort)"
 while IFS= read -r a; do
