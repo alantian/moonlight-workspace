@@ -20,10 +20,13 @@ COPY ${PKG} /tmp/
 # none of which apply in an unprivileged test container.
 RUN pacman -U --noconfirm --noscriptlet /tmp/${PKG} && rm /tmp/${PKG} && pacman -Scc --noconfirm
 RUN useradd -m -u 1000 host
-COPY --chmod=0755 entrypoint.sh /entrypoint.sh
-COPY --from=xapp --chmod=0755 /e2e-xapp /usr/local/bin/e2e-xapp
-COPY --from=xapp --chmod=0755 /libe2e-lavapipe-layer.so /usr/local/lib/libe2e-lavapipe-layer.so
-COPY --chmod=0644 e2e-lavapipe-layer.json /usr/share/vulkan/implicit_layer.d/e2e-lavapipe-layer.json
+COPY entrypoint.sh /entrypoint.sh
+COPY --from=xapp /e2e-xapp /usr/local/bin/e2e-xapp
+COPY --from=xapp /libe2e-lavapipe-layer.so /usr/local/lib/libe2e-lavapipe-layer.so
+COPY e2e-lavapipe-layer.json /usr/share/vulkan/implicit_layer.d/e2e-lavapipe-layer.json
+# The remote Android runner also builds with classic Docker.
+RUN chmod 0755 /entrypoint.sh /usr/local/bin/e2e-xapp /usr/local/lib/libe2e-lavapipe-layer.so \
+ && chmod 0644 /usr/share/vulkan/implicit_layer.d/e2e-lavapipe-layer.json
 USER host
 WORKDIR /home/host
 EXPOSE 47984-47990/tcp 48010/tcp 47998-48010/udp
