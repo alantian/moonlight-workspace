@@ -49,9 +49,9 @@ wait for overtaken blocks. The merged common-c source tree is unchanged from vib
 | DualSense USB detection and Steam Controller BLE / rumble | ✅ `26fc8cda4` | n/a | n/a | n/a | Desktop HID backends. |
 | Decoder recovery and TV display mode release | n/a | ✅ `41668bdd9` | n/a | n/a | Android MediaCodec and activity lifecycle. |
 | Partial Dolby writes and 8BitDo USB receivers | n/a | ✅ `41668bdd9` | n/a | n/a | Android AudioTrack and USB driver. |
-| Video during touch pan or zoom | n/a | n/a | Pending | n/a | iOS scroll view tracking. tvOS has no touchscreen. |
-| Route-aware packet sizing | n/a | ✅ `41668bdd9` | Pending | Pending | Mobile VPN route selection and calibration. Qt has separate automatic and manual packet size handling. |
-| PCM catch-up | ✅ `26fc8cda4` | ✅ `e67cb9955` | Pending (iPad) | n/a | Preserve existing defaults. Apple adaptive buffering is iPad-only. |
+| Video during touch pan or zoom | n/a | n/a | ✅ `502a343` | n/a | iOS scroll view tracking. tvOS has no touchscreen. |
+| Route-aware packet sizing | n/a | ✅ `41668bdd9` | ✅ `502a343` | ✅ `502a343` | Mobile VPN route selection and calibration. Qt has separate automatic and manual packet size handling. |
+| PCM catch-up | ✅ `26fc8cda4` | ✅ `e67cb9955` | ✅ `502a343` (iPad) | n/a | Preserve existing defaults. Apple adaptive buffering is iPad-only. |
 
 ## December 27 integration
 
