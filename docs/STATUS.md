@@ -19,8 +19,8 @@ All four forks include the 262 upstream commits reviewed on December 27. The 20 
   macOS DMG. Both TestFlight upload jobs succeeded. All 19 rebased standalone fixes passed CI.
 - December 31 integration. Reviewed and merged on `vibe`
   - common-c `d86447f` (vibe.9)
+  - qt `26fc8cda4`
   - android `41668bdd9` (v12.2-vibe.14)
-- Pending qt stack in order: `qt-upstream-1231`, `qt-toolbar-keys`, `qt-hosts-cli`, `qt-dualsense-usb`, `qt-steam-ble-followup`, `pcm-catchup-parity`.
 - Pending ios stack in order: `ios-pan-video`, `route-packet-size`, `pcm-catchup-parity`.
 - Verify CI before tagging each head, then check assets, TestFlight, signing and the remote VM regression.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.

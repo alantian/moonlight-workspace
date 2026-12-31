@@ -44,14 +44,14 @@ wait for overtaken blocks. The merged common-c source tree is unchanged from vib
 
 | Change | Qt | Android | iOS | tvOS | Scope |
 |---|---|---|---|---|---|
-| Upstream renderer, input and network fixes | Pending | n/a | n/a | n/a | Qt backends, 67 upstream commits through f84445e54. |
-| Toolbar navigation and offline hosts command | Pending | n/a | n/a | n/a | Qt StackView and desktop CLI. |
-| DualSense USB detection and Steam Controller BLE / rumble | Pending | n/a | n/a | n/a | Desktop HID backends. |
+| Upstream renderer, input and network fixes | ✅ `26fc8cda4` | n/a | n/a | n/a | Qt backends, 67 upstream commits through f84445e54. |
+| Toolbar navigation and offline hosts command | ✅ `26fc8cda4` | n/a | n/a | n/a | Qt StackView and desktop CLI. |
+| DualSense USB detection and Steam Controller BLE / rumble | ✅ `26fc8cda4` | n/a | n/a | n/a | Desktop HID backends. |
 | Decoder recovery and TV display mode release | n/a | ✅ `41668bdd9` | n/a | n/a | Android MediaCodec and activity lifecycle. |
 | Partial Dolby writes and 8BitDo USB receivers | n/a | ✅ `41668bdd9` | n/a | n/a | Android AudioTrack and USB driver. |
 | Video during touch pan or zoom | n/a | n/a | Pending | n/a | iOS scroll view tracking. tvOS has no touchscreen. |
 | Route-aware packet sizing | n/a | ✅ `41668bdd9` | Pending | Pending | Mobile VPN route selection and calibration. Qt has separate automatic and manual packet size handling. |
-| PCM catch-up | Pending | ✅ `e67cb9955` | Pending (iPad) | n/a | Preserve existing defaults. Apple adaptive buffering is iPad-only. |
+| PCM catch-up | ✅ `26fc8cda4` | ✅ `e67cb9955` | Pending (iPad) | n/a | Preserve existing defaults. Apple adaptive buffering is iPad-only. |
 
 ## December 27 integration
 

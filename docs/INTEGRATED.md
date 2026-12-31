@@ -64,9 +64,15 @@ Origins: 0 cherry-picks (-x, original authors kept), 1 Adapt, 5 Port, 8 Vibeshin
 
 Top authors: Yingtao Tian (48)
 
-## moonlight-qt — `4ef3cb21d`
-715 commits ahead of upstream, 67 behind.
+## moonlight-qt — `26fc8cda4`
+760 commits ahead of upstream, 0 behind.
 
+- Merge feat/pcm-catchup-parity
+- Merge feat/qt-steam-ble-followup
+- Merge feat/qt-dualsense-usb
+- Merge feat/qt-hosts-cli
+- Merge feat/qt-toolbar-keys
+- Merge feat/qt-upstream-1231
 - Merge feat/open-last-pc
 - Merge feat/qt-pad-mouse-motion
 - Merge feat/qt-packet-size-ui
@@ -176,9 +182,9 @@ Top authors: Yingtao Tian (48)
 - Vibeshine launch params (clientName, VRR request, virtual display, psmap, clientWarning, ArtVersion)
 - Use alantian/moonlight-common-c (integration @ e8068da: Nonary base + PyroWave wire fix)
 
-Origins: 358 cherry-picks (-x, original authors kept), 65 Adapt, 24 Port, 68 Vibeshine/Feat, 45 Fix.
+Origins: 367 cherry-picks (-x, original authors kept), 69 Adapt, 25 Port, 68 Vibeshine/Feat, 46 Fix.
 
-Top authors: Yingtao Tian (388), Chase Payne (205), Chase (105), bobbe3636 (3), qiin2333 (2), MoreOrLessSoftware (2)
+Top authors: Yingtao Tian (427), Chase Payne (205), Chase (105), bobbe3636 (3), qiin2333 (2), MoreOrLessSoftware (2)
 
 ## moonlight-android — `41668bdd9`
 513 commits ahead of upstream, 0 behind.
