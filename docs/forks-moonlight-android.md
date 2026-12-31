@@ -217,15 +217,18 @@ Licence: every fork below is GPL-3.0, the same as upstream. PyroWave itself is M
 5. **Artemis and Artemide: vendor low-latency decoder flags** (`c5f203b6`, `431ffebf`, `bb54ded9`, `56d5de76`) and the AAudio renderer (`cfea5985`).
 6. **Moonlight V+: HDR10+/Dolby Vision routing** (`1e4149c5`, `202c7338`) and the perf HUD. The mic and clipboard are worth porting only if Vibeshine's protocol matches Foundation Sunshine's (unverified).
 
-## Last-reviewed shas (catch-up triage 2026-12-27)
+## Last-reviewed shas (catch-up triage 2026-12-31)
 
-Tips reviewed in this pass (next triage starts here). Previous pass: 2026-12-26.
+Tips reviewed in this pass (next triage starts here). Previous pass: 2026-12-27.
 
 | Fork | Branch | Last-reviewed | New since previous pass (what matters) |
 |---|---|---|---|
-| MoreOrLessSoftware (Moonlight X) | mlsoft-x | `20345e87` | 2026-12-26 from `d0a9cd38`. Take orientation-aware mode selection (276bce6a), true zero stick dead zone (df9a22ba, 20345e87) and optional last PC (751ce7f0). Keep our Auto trigger policy. |
-| DELOS-STREAM (Delos) | main | `4dce81a2` | 2026-12-27 from `d5a6fee8`. Review Wi-Fi 7 lock, joystick dispatch and sustained PCM backlog. d8578efe overlaps stream-even-dimensions. Skip blanket decoder hints and Remote Input watchdog bypass. Vibeshine sends black frames. |
-| qiin2333 (V+) | master | `ea5c87ef` | 2026-12-27 from `0fea06ee`. Skip V+ floating gear styling. |
+| trexx/moonlight-android | main | `5b286b27b6` | Initial watchlist review. Decoder recovery and TV display mode teardown. |
+| sherwingm/moonlight-android | surround | `47861b5cd1` | Initial watchlist review. Dolby passthrough write handling. |
+| pabragin/moonlight-tcl | main | `441c630fee` | Initial watchlist review. Android TV and 8BitDo USB receivers. |
+| MoreOrLessSoftware (Moonlight X) | mlsoft-x | `81ad25e4` | 2026-12-31 from `20345e87`. Compare audio diagnostics with our existing catch-up and USB input with and-joystick-dispatch. Skip self-update. |
+| DELOS-STREAM (Delos) | main | `48b404c6` | 2026-12-31 from `4dce81a2`. Take route-aware packet sizing and evaluate device mode filtering. Skip Xbox, theme and layout work. |
+| qiin2333 (V+) | master | `7d2cd543` | 2026-12-31 from `ea5c87ef`. Review Android 17 trackpads, audio focus and dual DualSense identification. Skip V+ invites, EasyTier and UI changes. |
 | derflacco (Artemide) | Artemide_Experimental_Async | `bfdadbb8` | none |
 | ClassicOldSong (Artemis) | moonlight-noir | `c5cf27f4` | none |
 | joemossjr16 | pyrowave | `387d3a5c` | none |

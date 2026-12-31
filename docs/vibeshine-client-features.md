@@ -1,6 +1,6 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
-Last reviewed: master 9a05afeb9, canary cc6c2ca05 (2026-12-27, see §25.12)
+Last reviewed: master 2512c9ca1, canary 99be0082c (2026-12-31, see §25.13)
 
 Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
 client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)
@@ -926,3 +926,15 @@ Sunshine `1e72aee6b..c3b0557a2` exposes client certificate fingerprints in the a
 Allow for its 10-second display wake retry budget in launch tests. Qt allows 120 seconds,
 iOS 60 seconds and Android uses its no-read-timeout launch path. Retain cancellation and avoid
 sending a second launch during the wait. RTSP accept retries are host-side.
+
+### 25.13 Host review, 2026-12-31
+
+Vibeshine master changed CI only. Canary includes hybrid GPU and virtual display fixes.
+During adapter validation a launch can return 503. Preserve the reason and avoid duplicate launches.
+A Windows input-only handoff can restrict DESCRIBE to SDR H.264. Do not force a cached codec
+from serverinfo into that session. The PyroWave pin check passes.
+
+Sunshine `2154659d5` includes [compact ports](https://github.com/SunshineStream/Sunshine/commit/2db60ea3f).
+The user supplies the HTTP port. Read HttpsPort from serverinfo, RTSP from launch and resume URLs
+and the UDP ports from SETUP. Common-c already parses all three returned UDP ports. Exercise
+custom ports end to end before changing any fallback or diagnostic logic.
