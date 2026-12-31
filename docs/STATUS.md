@@ -18,7 +18,7 @@ All four forks include the 262 upstream commits reviewed on December 27. The 20 
 - All tag workflows passed. Verified 11 published assets, including the signed and notarized
   macOS DMG. Both TestFlight upload jobs succeeded. All 19 rebased standalone fixes passed CI.
 - December 31 integration. Reviewed and merged on `vibe`
-  - common-c `d86447f`
+  - common-c `d86447f` (vibe.9)
   - android `41668bdd9`
 - Pending qt stack in order: `qt-upstream-1231`, `qt-toolbar-keys`, `qt-hosts-cli`, `qt-dualsense-usb`, `qt-steam-ble-followup`, `pcm-catchup-parity`.
 - Pending ios stack in order: `ios-pan-video`, `route-packet-size`, `pcm-catchup-parity`.
