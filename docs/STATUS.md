@@ -17,17 +17,12 @@ All four forks include the 262 upstream commits reviewed on December 27. The 20 
 
 - All tag workflows passed. Verified 11 published assets, including the signed and notarized
   macOS DMG. Both TestFlight upload jobs succeeded. All 19 rebased standalone fixes passed CI.
-- December 31 integration in progress. All 13 client and library rows are claimed. The common-c
-  merge retains our existing wait logic and passes 13 debug tests. Qt now targets f84445e54
-  (67 commits, 22 conflict paths). Apply the v28 dependency pin on Windows.
-- Stacks in merge order, each branch containing its predecessors
-  - Qt `qt-upstream-1231`, `qt-toolbar-keys`, `qt-hosts-cli`, `qt-dualsense-usb`,
-    `qt-steam-ble-followup`, `pcm-catchup-parity`.
-  - Android `and-recovery-handoff`, `and-tv-mode-release`, `and-dolby-partial-write`,
-    `and-8bitdo-receiver`, `route-packet-size`.
-  - Apple `ios-pan-video`, `route-packet-size`, `pcm-catchup-parity`.
-- Prioritize recovery, input and audio stability. Keep the larger UI changes, tablet gestures
-  and overlapping changes to session startup and audio focus for separate review.
+- December 31 integration. Reviewed and merged on `vibe`
+  - common-c `d86447f`
+- Pending qt stack in order: `qt-upstream-1231`, `qt-toolbar-keys`, `qt-hosts-cli`, `qt-dualsense-usb`, `qt-steam-ble-followup`, `pcm-catchup-parity`.
+- Pending android stack in order: `and-recovery-handoff`, `and-tv-mode-release`, `and-dolby-partial-write`, `and-8bitdo-receiver`, `route-packet-size`.
+- Pending ios stack in order: `ios-pan-video`, `route-packet-size`, `pcm-catchup-parity`.
+- Verify CI before tagging each head, then check assets, TestFlight, signing and the remote VM regression.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 
 ## Needs the owner

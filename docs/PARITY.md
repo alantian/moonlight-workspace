@@ -37,6 +37,22 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 
 ---
 
+## December 31 integration
+
+Shared audio queue merge `d86447f` preserves the microsecond calculation and the longer
+wait for overtaken blocks. The merged common-c source tree is unchanged from vibe.8.
+
+| Change | Qt | Android | iOS | tvOS | Scope |
+|---|---|---|---|---|---|
+| Upstream renderer, input and network fixes | Pending | n/a | n/a | n/a | Qt backends, 67 upstream commits through f84445e54. |
+| Toolbar navigation and offline hosts command | Pending | n/a | n/a | n/a | Qt StackView and desktop CLI. |
+| DualSense USB detection and Steam Controller BLE / rumble | Pending | n/a | n/a | n/a | Desktop HID backends. |
+| Decoder recovery and TV display mode release | n/a | Pending | n/a | n/a | Android MediaCodec and activity lifecycle. |
+| Partial Dolby writes and 8BitDo USB receivers | n/a | Pending | n/a | n/a | Android AudioTrack and USB driver. |
+| Video during touch pan or zoom | n/a | n/a | Pending | n/a | iOS scroll view tracking. tvOS has no touchscreen. |
+| Route-aware packet sizing | n/a | Pending | Pending | Pending | Mobile VPN route selection and calibration. Qt has separate automatic and manual packet size handling. |
+| PCM catch-up | Pending | ✅ `e67cb9955` | Pending (iPad) | n/a | Preserve existing defaults. Apple adaptive buffering is iPad-only. |
+
 ## December 27 integration
 
 The rows below supersede earlier snapshots for these changes. Shared library updates are consumed
