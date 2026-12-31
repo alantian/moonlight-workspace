@@ -1,4 +1,4 @@
-# Status (updated 2026-12-27)
+# Status (updated 2026-12-31)
 
 ## Latest release
 
@@ -17,8 +17,12 @@ All four forks include the 262 upstream commits reviewed on December 27. The 20 
 
 - All tag workflows passed. Verified 11 published assets, including the signed and notarized
   macOS DMG. Both TestFlight upload jobs succeeded. All 19 rebased standalone fixes passed CI.
-- No active feature claims. Follow up on `pcm-catchup-parity` for Qt and Apple. Larger features
-  such as `qt-performance-bar` remain subject to owner triage.
+- December 31 review only. No active claims. The next [backlog](backlog.md) starts with
+  `cc-upstream-1231` and `qt-upstream-1231`. Android and Apple have no new official master commits.
+  Prioritize `ios-pan-video`, `and-recovery-handoff` and the [host compatibility tests](vibeshine-client-features.md#2513-host-review-2026-12-31).
+- Seven new client sources are tracked. Start with the small toolbar, display-mode and controller
+  fixes before route selection and PCM catch-up. Keep the Sony MediaTek draft #1671, Qt background
+  decoder suspension #2160 and common-c packet pooling #185 under review. Check upstream before porting.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 
 ## Needs the owner
