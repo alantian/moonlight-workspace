@@ -1,5 +1,30 @@
 # Integration history
 
+## January 2, 2027
+
+Four independently reviewed branches merged. All four official client and common-c
+upstreams were already included. The host and SDK changes required no protocol updates.
+[Nonary’s surveys](nonary-rust.md) led us to Pyrolight and an iOS NE monitor shortcut.
+The latter remains in the backlog. See [parity](PARITY.md#january-2-2027).
+
+- Qt `51df3bf9a` (`v6.2.0-vibe.18`) includes Pyrolight JSON app listing, PR 2166
+  for captured Linux media keys and MarkJabo’s Bluetooth DualSense queue changes.
+  Review caught a stale speaker generation during deferred HID setup. The corrected
+  haptics tests passed three times. The Qt gate passed 989 unit checks, QML tests
+  and 22 local stream checks. The offline CLI test and paired JSON listing passed.
+  Native Windows and Wine skipped locally because the VM was unavailable and Podman
+  was absent. Windows x64 and ARM64 builds passed on GitHub.
+- Android `bc966d0fb` (`v12.2-vibe.15`) adapts V+ tablet trackpad support. Android
+  17 shares the capture mode across devices. A controller touchpad gets raw contacts
+  in preference to tablet gestures. The standalone branch is in [upstreamable](upstreamable.md).
+  The Gradle build and lint passed in the SDK container, including four capture tests
+  on both debug variants. The custom build command disabled automatic stream checks.
+  The separate run on the merged tree passed 15 protocol tests. Local emulator tests
+  skipped because the host lacks the SDK. Both published APK digests and signatures verified.
+- Both merged commits and release tags passed CI. Six Qt and two Android files published.
+  The AppImage passed on both hosts. The Android VM was unreachable before APK launch.
+  Re-run `tools/e2e/vm-regression.sh` when its SSH target is reachable.
+
 ## December 31, 2026
 
 The four forks merged 15 reviewed branches covering 13 backlog items. A fourteenth item

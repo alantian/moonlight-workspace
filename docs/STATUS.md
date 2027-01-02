@@ -2,26 +2,23 @@
 
 ## Latest release
 
-December 31 brought 67 official Qt commits and one common-c commit. All 14 selected
-[backlog](backlog.md) items are complete, including the compact port tests.
-See [history and test results](HISTORY.md), [client parity](PARITY.md#december-31-integration)
-and the [inventory](INTEGRATED.md).
+January 2 added three Qt features and an Android 17 input fix.
+See [history and test results](HISTORY.md), [parity](PARITY.md#january-2-2027)
+and [Nonary survey leads](nonary-rust.md). The common-c and Apple releases are unchanged.
 
 | Repo | Tag | Commit |
 |---|---|---|
 | common-c | [vibe.9](https://github.com/alantian/moonlight-common-c/tree/vibe.9) | d86447f |
-| Qt | [v6.2.0-vibe.17](https://github.com/alantian/moonlight-qt/releases/tag/v6.2.0-vibe.17) | 26fc8cda4 |
-| Android | [v12.2-vibe.14](https://github.com/alantian/moonlight-android/releases/tag/v12.2-vibe.14) | 41668bdd9 |
+| Qt | [v6.2.0-vibe.18](https://github.com/alantian/moonlight-qt/releases/tag/v6.2.0-vibe.18) | 51df3bf9a |
+| Android | [v12.2-vibe.15](https://github.com/alantian/moonlight-android/releases/tag/v12.2-vibe.15) | bc966d0fb |
 | iOS and tvOS | [v9.0.2-vibe.19](https://github.com/alantian/moonlight-ios/releases/tag/v9.0.2-vibe.19) | 502a343 |
 
 ## In flight / next
 
-- All four tagged commits passed CI. Verified 11 published assets, both TestFlight uploads
-  and the released AppImage and non-root APK on the remote VMs.
-- January 2 pickup. All four official upstream tips are already included. No codec change.
-  - Qt merged at `51df3bf9a` (v6.2.0-vibe.18).
-  - Android merged at `bc966d0fb` (v12.2-vibe.15).
-  - Check merged CI, release assets and remote regression. Android VM was unreachable at startup.
+- Both new releases passed CI. Eight assets published, including the signed macOS DMG.
+- The AppImage passed on both hosts. The Android VM was unreachable before APK launch.
+  Re-run `tools/e2e/vm-regression.sh` when its SSH target is reachable.
+- See the [backlog](backlog.md) for the iOS monitor shortcut and larger Qt proposals.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 
 ## Needs the owner
