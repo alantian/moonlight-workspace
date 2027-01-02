@@ -57,7 +57,9 @@ inventory outside Git. The controller needs the usual local E2E tools plus
 OpenSSH, Git, tar, curl, jq and sha256sum or shasum.
 
 By default the wrapper finds the latest published vibe release for each client
-through the public GitHub API. It checks the AppImage and nonRoot debug APK
+through the public GitHub API. If that lookup fails and the GitHub CLI is installed,
+the wrapper retries the same endpoint with `gh api` using the configured account.
+It checks the AppImage and nonRoot debug APK
 against their release SHA-256 digests on each run. Downloads are cached in
 `build/e2e/releases/`. An unavailable release or digest fails that suite.
 To test local builds, set `QT_VM_APPIMAGE` or `E2E_ANDROID_APK` to trusted files.

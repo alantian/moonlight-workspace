@@ -24,9 +24,22 @@ trap 'machine_unlock e2e-gate' EXIT
 checksum() {
     if have sha256sum; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }
+# Shared devboxes can exhaust the anonymous GitHub API quota. Keep the same
+# release endpoint and digest checks when an authenticated CLI is available.
+release_metadata() {
+    local endpoint="repos/alantian/$1/releases/latest" metadata
+    if metadata="$(curl -fsSL --retry 2 --max-time 45 "https://api.github.com/$endpoint")"; then
+        printf '%s\n' "$metadata"
+    elif have gh; then
+        echo "Public release lookup failed, retrying with gh" >&2
+        gh api --hostname github.com "$endpoint"
+    else
+        return 1
+    fi
+}
 release_asset() {
     local repo="$1" suffix="$2" row tag name digest file
-    row="$(curl -fsSL --retry 2 --max-time 45 "https://api.github.com/repos/alantian/$repo/releases/latest" |
+    row="$(release_metadata "$repo" |
         jq -er --arg suffix "$suffix" '.tag_name as $tag |
             [.assets[] | select(.name | endswith($suffix))] |
             if length == 1 then [$tag, .[0].name, .[0].digest] | @tsv else error("expected one asset") end')" || return 1
