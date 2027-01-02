@@ -12,6 +12,7 @@ the branches rebased, minimal and PR-ready; they never open PRs or issues upstre
 
 | repo | topic | branch | upstream base | merged into vibe | status | notes |
 |---|---|---|---|---|---|---|
+| moonlight-android | Handle Android 17 keyboard trackpads and shared capture mode | `upstream-fix/android-17-trackpad` (816e50d0b) | ac389578 | yes, by `bc966d0fb` | review before submission | Java port of V+ f7bb3d95f and 10efaffcc. Verify controller coexistence. |
 | moonlight-android | Initialize supported 8BitDo USB receivers in Xbox One mode | `upstream-fix/8bitdo-receiver` (0f5814e57) | ac389578 | yes, by `41668bdd9` | review before submission | pabragin 6d254ff099 |
 | moonlight-android | Release the requested TV display mode when finishing | `upstream-fix/finish-display-mode` (7c4f627c5) | ac389578 | yes, by `41668bdd9` | review before submission | trexx 5b286b27b6 |
 | moonlight-android | Avoid stranding threads across consecutive MediaCodec recoveries | `upstream-fix/codec-recovery-handoff` (960eadd12) | ac389578 | yes, by `41668bdd9` | review before submission | trexx 97f3d69935 |

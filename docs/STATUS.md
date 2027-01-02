@@ -21,7 +21,7 @@ and the [inventory](INTEGRATED.md).
 - January 2 pickup. All four official upstream tips are already included. No codec change.
   - Qt pending review and merge: `qt-list-apps-json` (Pyrolight via Tsuki), `qt-media-keys`,
     `qt-dualsense-burst`. Merge reviewed tips together after checking the combined tree.
-  - Android pending review and merge: `and-trackpad-17`. Verify the full SDK build and lint.
+  - Android merged at `bc966d0fb`.
   - Check merged CI, release assets and remote regression. Android VM was unreachable at startup.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 

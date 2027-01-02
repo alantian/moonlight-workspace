@@ -37,6 +37,12 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 
 ---
 
+## January 2, 2027
+
+| Change | Qt | Android | iOS | tvOS | Scope |
+|---|---|---|---|---|---|
+| Android 17 trackpad capture | n/a | ✅ `bc966d0fb` | n/a | n/a | Android View capture modes and controller touchpad routing. |
+
 ## December 31 integration
 
 Shared audio queue merge `d86447f` preserves the microsecond calculation and the longer
