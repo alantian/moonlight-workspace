@@ -20,7 +20,7 @@ and the [inventory](INTEGRATED.md).
   and the released AppImage and non-root APK on the remote VMs.
 - January 2 pickup. All four official upstream tips are already included. No codec change.
   - Qt merged at `51df3bf9a`.
-  - Android merged at `bc966d0fb`.
+  - Android merged at `bc966d0fb` (v12.2-vibe.15).
   - Check merged CI, release assets and remote regression. Android VM was unreachable at startup.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 
