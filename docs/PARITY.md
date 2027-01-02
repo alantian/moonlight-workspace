@@ -42,6 +42,9 @@ canary-client-items, `03b502a` pyrowave-udp-probe, `066baca` release-install.
 | Change | Qt | Android | iOS | tvOS | Scope |
 |---|---|---|---|---|---|
 | Android 17 trackpad capture | n/a | ✅ `bc966d0fb` | n/a | n/a | Android View capture modes and controller touchpad routing. |
+| JSON app list | ✅ `51df3bf9a` | n/a | n/a | n/a | Desktop command-line interface. |
+| Captured media keys | ✅ `51df3bf9a` | n/a | n/a | n/a | SDL desktop system shortcut capture. Windows and macOS retain local handling. |
+| DualSense Bluetooth playback | ✅ `51df3bf9a` | n/a | n/a | n/a | Qt Bluetooth HID worker. Other clients use different audio and controller paths. |
 
 ## December 31 integration
 
