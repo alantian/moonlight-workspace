@@ -161,6 +161,21 @@ qt_headless_session() {
     e2e_expect_int "list: exit code" "$rc" -eq 0
     e2e_expect "list: Desktop is in the app list" grep -qx 'Desktop' "$E2E_ART/qt-list.log"
 
+    # Keep stdout machine-readable even when progress messages are requested.
+    rc=0
+    qt_exec timeout 30 /opt/moonlight list --verbose --json "$E2E_HOST_NAME" \
+        >"$E2E_ART/qt-list.json" 2>"$E2E_ART/qt-list-json.stderr" || rc=$?
+    e2e_expect_int "list --json: exit code" "$rc" -eq 0
+    e2e_expect "list --json: one host and Desktop in a single JSON line" python3 -c '
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    line, = f
+data = json.loads(line)
+host = data["host"]
+desktop = any(a["name"] == "Desktop" and type(a["id"]) is int for a in data["apps"])
+sys.exit(0 if data["schema"] == 1 and host["uuid"] and host["name"] and desktop else 1)
+' "$E2E_ART/qt-list.json"
+
     # --- stream ---------------------------------------------------------------------------
     log="$E2E_ART/qt-stream.log"
     set -- /opt/moonlight --debug stream "$E2E_HOST_NAME" Desktop --720 --fps 60 --bitrate 8000 \
