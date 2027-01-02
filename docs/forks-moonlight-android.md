@@ -217,7 +217,7 @@ Licence: every fork below is GPL-3.0, the same as upstream. PyroWave itself is M
 5. **Artemis and Artemide: vendor low-latency decoder flags** (`c5f203b6`, `431ffebf`, `bb54ded9`, `56d5de76`) and the AAudio renderer (`cfea5985`).
 6. **Moonlight V+: HDR10+/Dolby Vision routing** (`1e4149c5`, `202c7338`) and the perf HUD. The mic and clipboard are worth porting only if Vibeshine's protocol matches Foundation Sunshine's (unverified).
 
-## Last-reviewed shas (catch-up triage 2026-12-31)
+## Last-reviewed shas (catch-up triage 2027-01-02)
 
 Tips reviewed in this pass (next triage starts here). Previous pass: 2026-12-27.
 
@@ -228,7 +228,7 @@ Tips reviewed in this pass (next triage starts here). Previous pass: 2026-12-27.
 | pabragin/moonlight-tcl | main | `441c630fee` | Initial watchlist review. Android TV and 8BitDo USB receivers. |
 | MoreOrLessSoftware (Moonlight X) | mlsoft-x | `81ad25e4` | 2026-12-31 from `20345e87`. Compare audio diagnostics with our existing catch-up and USB input with and-joystick-dispatch. Skip self-update. |
 | DELOS-STREAM (Delos) | main | `48b404c6` | 2026-12-31 from `4dce81a2`. Take route-aware packet sizing and evaluate device mode filtering. Skip Xbox, theme and layout work. |
-| qiin2333 (V+) | master | `7d2cd543` | 2026-12-31 from `ea5c87ef`. Review Android 17 trackpads, audio focus and dual DualSense identification. Skip V+ invites, EasyTier and UI changes. |
+| qiin2333 (V+) | master | `b018297e` | 2027-01-02 from `7d2cd543`. Skip custom action sheet and quick menu fixes, EasyTier, route history, Crown, translations and release work. Mouse speed and capture mode (f4bd2a8d) overlap our absolute mouse setting but depend on the V+ desktop menu. Audio pin 3cd33105 duplicates upstream. Review earlier and-trackpad-17 separately. |
 | derflacco (Artemide) | Artemide_Experimental_Async | `bfdadbb8` | none |
 | ClassicOldSong (Artemis) | moonlight-noir | `c5cf27f4` | none |
 | joemossjr16 | pyrowave | `387d3a5c` | none |

@@ -187,7 +187,7 @@ dropped or rewritten upstream in Nonary. All other regression checks and all 7 c
 > **Update (882dea7):** the 3 obsolete `input_motion` checks were replaced by wrap-around checks
 > (mod 4 for GFE, mod 16 for Sunshine-family hosts); `run-regressions.sh` is now fully green.
 
-## Last-reviewed shas (catch-up triage 2026-12-27)
+## Last-reviewed shas (catch-up triage 2027-01-02)
 
 Tips reviewed in this pass (compare against `origin/<branch>`; several local clones have a different checked-out HEAD). Previous pass: 2026-12-26.
 
@@ -197,7 +197,7 @@ Tips reviewed in this pass (compare against `origin/<branch>`; several local clo
 | ClassicOldSong | master | `c9994368` | none |
 | jlobue10 | pyrowave | `a943c9e2` | 2026-12-27 from `1035adbb`. Take 362c6f54 via cc-controller-touch-order before the client changes. Test both touchpads. |
 | karsyboy | master | `cc80b4f1` | 2026-12-17: upstream PyroWave reservation adopted (`cc80b4f`, `13755e1`), nanors bump. Nothing to port (pyrowave-upstream-wire-values). |
-| qiin2333 | mic | `e789d27a` | 2026-12-26 from `39e442e1`. Skip Foundation requestSdr10. Neither target host confirms X-SS-Video-Bit-Depth. |
+| qiin2333 | mic | `89808d5b` | 2027-01-02 from `e789d27a`. RTP audio queue wait conversion already landed via upstream 44e770af. We also test reordered audio in tests/test_rtp_audio_queue.c. |
 | MoonCastDev | mooncast-android | `f71557ec` | none |
 | andygrundman | andyg.xbox-oct-2026 | `e927e1d2` | 2026-12-26 from `c68523c8`. Skip SPTP frame timing (f1e29cc8, e927e1d2). Neither target host provides x-ml-video.enableFrameTiming / 0x0319. |
 

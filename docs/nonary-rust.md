@@ -10,7 +10,7 @@ Only propose features useful in our Moonlight clients with Vibeshine or stock ho
 |---|---|---|
 | Nonary__Amaterasu | 93b4c6c364af | [Fork inventory](https://github.com/Nonary/Amaterasu/blob/93b4c6c364af/docs/client-fork-revisions.md), [caller analysis](https://github.com/Nonary/Amaterasu/blob/93b4c6c364af/docs/client-fork-gaps.md) and docs/client-forks.md |
 | Nonary__Tsuki | 1c40baa7648d | [Feature catalog with source links](https://github.com/Nonary/Tsuki/blob/1c40baa7648d/docs/client-forks.md) and docs/client-protocol.md |
-| Nonary__Streaming-SDK | 79e63e23386b | [Runtime](https://github.com/Nonary/Streaming-SDK/tree/79e63e23386b/runtime) and plugin references that help trace a feature to its source |
+| Nonary__Streaming-SDK | 226c54c6018a | [Runtime](https://github.com/Nonary/Streaming-SDK/tree/79e63e23386b/runtime) and plugin references that help trace a feature to its source |
 
 These are discovery baselines. The initial review sampled the catalog. Many older entries
 still merit investigation. The three full clones live under `ref-repos/research/`.
@@ -46,3 +46,7 @@ still merit investigation. The three full clones live under `ref-repos/research/
   Reconsider if a target host provides compatible codes. Keep explicit confirmation and PIN pairing.
 - **Already ours** — Tsuki cites our Qt cover invalidation and display fallback, Android live
   bitrate and launch warnings, and common-c audio negotiation. Avoid duplicate ports.
+
+The next sync added SDK `226c54c6` (Linux ABI inventory, constants and sandbox checks).
+No new client citations. Both product surveys were unchanged. The JSON listing lead
+advanced to implementation. None of these products is a required compatibility target.

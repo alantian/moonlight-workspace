@@ -320,19 +320,19 @@ How each fork's common-c `Limelight.h` compares:
 8. **andygrundman — Metal pacer, CoreAudio and EDR** only if macOS is a target. Choose either it or Nonary's Metal PyroWave, not both.
 9. For ideas only: StreamLight (mid-stream settings, Vibeshine Remote Input/Monitor UI), LuzLunar (per-app profiles, Apollo clipboard client), Pyrolight (CLI/IPC settings).
 
-## Last-reviewed shas (catch-up triage 2026-12-31)
+## Last-reviewed shas (catch-up triage 2027-01-02)
 
-Next triage starts from these. Previous pass: 2026-12-27.
+Next triage starts from these. Previous pass: 2026-12-31.
 
 | Fork | Branch | Last-reviewed | New since previous pass |
 |---|---|---|---|
 | jlobue10/moonlight-qt-arm | integrate/sc26-fixes | `d2a0ee39bb` | Initial watchlist review. Steam Controller BLE discovery on macOS and rumble lifetime. |
-| MarkJabo/moonlight-qt | dualsense-bluetooth-smoothing | `2e2a1bdfb3` | Initial watchlist review. DualSense USB detection on Linux and Bluetooth haptics. |
+| MarkJabo/moonlight-qt | dualsense-bluetooth-smoothing | `9e7609af12` | 2027-01-02 from `2e2a1bdfb3`. Take 679b71c3 (second parent), 208ff5f7, 94995218 and 9e7609af for qt-dualsense-burst. Preserve macOS USB and voice-coil output. Exclude unrelated Nonary changes. |
 | Nonary | master | `4970984f` | 2026-12-31 from `064249bf`. PC menu sizing and controller navigation tests. Compare against our menus before porting. Omit the unrelated lock file. |
-| qiin2333 | master | `7427aa37` | 2026-12-31 from `57b79789`. Consider resolution presets and per-PC addresses. Skip AWDL changes, V+ styling and the foreign-window Vulkan workaround specific to its SDL bridge. |
-| FoggyBytes/StreamLight | main | `297bca45` | 2026-12-31 from `2a5cc25f`. Eleven download badge changes. |
+| qiin2333 | master | `210c9d2c` | 2027-01-02 from `7427aa37`. 13 commits. Our D3D11 VSR stream already uses a zero output frame index and checks VideoProcessorBlt. Our pointer lock has a setting and shortcut. Defer the large shortcut editor and local password lock for owner triage. The mDNS cleanup needs their route database. Skip Foundation invitations, update UI and CI. |
+| FoggyBytes/StreamLight | main | `5d3a0f2e` | 2027-01-02 from `297bca45`. Six download badge changes only. |
 | andygrundman | andyg.macos-metal-frame-pacing-pyrowave2 | `0d5e3b54` | none |
-| MoreOrLessSoftware | mlsoft-custom2 | `f5fe7cec` | 2026-12-31 from `dc8ada02`. Use bc33264f and follow-ups for pcm-catchup-parity. Inspect rumble lock lifetime. Skip split screen, self-update and host plugin FPS limits. |
+| MoreOrLessSoftware | mlsoft-custom2 | `e94f7f6b` | 2027-01-02 from `f5fe7cec`. c0428b9a distinguishes unpaired PCs by an orange dot and label. We already show an unpaired lock. Consider a clearer accessible status label. Skip their PyroWave CI. |
 | karsyboy/Pyrolight | master | `90383311` | 2026-12-26 from `77ef09df`. Archive notice pointing to Nightjar, assessed in the Android survey. |
 | MrOz59/Hestia | master | `9d50e3b9` | none |
 | Koloses/aurora-qt | master | `2c574a9e` | none (stale) |

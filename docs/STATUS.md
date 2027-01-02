@@ -1,4 +1,4 @@
-# Status (updated 2026-12-31)
+# Status (updated 2027-01-02)
 
 ## Latest release
 
@@ -18,9 +18,11 @@ and the [inventory](INTEGRATED.md).
 
 - All four tagged commits passed CI. Verified 11 published assets, both TestFlight uploads
   and the released AppImage and non-root APK on the remote VMs.
-- The remaining December 31 candidates include Android 17 trackpad handling, audio focus,
-  two Bluetooth DualSense controllers and Qt launch cancellation. The larger Apple library
-  navigation and desktop host routing proposals still need owner triage.
+- January 2 pickup. All four official upstream tips are already included. No codec change.
+  - Qt pending review and merge: `qt-list-apps-json` (Pyrolight via Tsuki), `qt-media-keys`,
+    `qt-dualsense-burst`. Merge reviewed tips together after checking the combined tree.
+  - Android pending review and merge: `and-trackpad-17`. Verify the full SDK build and lint.
+  - Check merged CI, release assets and remote regression. Android VM was unreachable at startup.
 - GitHub returned 404 for the bobbe3636 reference. Keep its previous review checkpoint.
 
 ## Needs the owner

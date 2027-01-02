@@ -1,6 +1,6 @@
 # Vibeshine features a Moonlight client can use: a client-side spec
 
-Last reviewed: master 2512c9ca1, canary 99be0082c (2026-12-31, see §25.13)
+Last reviewed: master 2512c9ca1, canary 4e450f258 (2027-01-02, see §25.14)
 
 See also the [Amaterasu and Tsuki fork surveys](nonary-rust.md) for original client features and cherry-pick leads.
 
@@ -940,3 +940,10 @@ Sunshine `2154659d5` includes [compact ports](https://github.com/SunshineStream/
 The user supplies the HTTP port. Read HttpsPort from serverinfo, RTSP from launch and resume URLs
 and the UDP ports from SETUP. Common-c already parses all three returned UDP ports. Exercise
 custom ports end to end before changing any fallback or diagnostic logic.
+
+### 25.14 Host review, 2027-01-02
+
+Vibeshine master is unchanged. Canary only adjusted Windows CI dependencies. Sunshine
+`ae1f07048` added translations and dependency updates. None changes client negotiation.
+The zxm2013 Qt and Android forks read a Hidden field in app lists (`1b303096` and
+`5a24bcce`). Neither tracked host emits it, so leave visibility under local control.
