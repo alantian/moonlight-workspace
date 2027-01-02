@@ -50,3 +50,7 @@ still merit investigation. The three full clones live under `ref-repos/research/
 The next sync added SDK `226c54c6` (Linux ABI inventory, constants and sandbox checks).
 No new client citations. Both product surveys were unchanged. The JSON listing lead
 advanced to implementation. None of these products is a required compatibility target.
+
+Tsuki’s monitor shortcut citation led to the [original iOS NE gesture](https://github.com/TimmyOVO/moonlight-ios-NE/commit/6c1fcb559521ead8b7c7d0a5579c61e5de462f1a).
+Both hosts recognize the underlying keyboard shortcut in `src/input.cpp`. See
+`ios-monitor-shortcut` for a possible explicit menu action.
