@@ -19,6 +19,9 @@ Phases:
 2. **Triage** — parallel agents per source:
    - *vibeshine*: new host↔client surface changes since the last-reviewed sha in
      `docs/vibeshine-client-features.md` (updated to the reviewed tip afterwards).
+   - *research*: follow changed fork surveys and SDK references in `role=research` clones.
+     Use the [Nonary research checklist](nonary-rust.md) to trace features to original
+     commits, check for duplicates and update the three discovery checkpoints.
    - *forks*: new commits in every `role=fork` repo in `repos.tsv` + scan GitHub for newly
      important forks (adds them to `repos.tsv` + clones); updates the last-reviewed shas in
      `docs/forks-*.md`.
@@ -81,7 +84,7 @@ copies running at the same time in the same checkout; don't do that.
 | `scripts/install-macos.sh` (in the qt fork) | re-install of the same build is a no-op swap | stages the new app beside the old one and swaps; an app set aside by an interrupted run is restored first |
 
 ## Bookkeeping that makes the loop incremental
-- `docs/vibeshine-client-features.md` and each `docs/forks-*.md` record a
+- `docs/vibeshine-client-features.md`, `docs/nonary-rust.md` and each `docs/forks-*.md` record a
   **last-reviewed sha** per repo — triage starts from there and moves it to the reviewed tip
   (the only persisted review state; `tools/sync-refs.sh` itself is stateless).
 - `docs/backlog.md` is the single source of truth for item status
@@ -195,7 +198,7 @@ owner sets or rotates them.
 
 ## Adding a new reference repo
 Append a line to `repos.tsv` (`path<TAB>url<TAB>role<TAB>notes`, role ∈
-mine/official/server/fork/lib) and run `tools/sync-refs.sh` — it clones missing ones.
+mine/official/server/fork/lib/research) and run `tools/sync-refs.sh` — it clones missing ones.
 
 ## Releases
 Tag a tested `vibe` commit `v<upstream>-vibe.<n>` (common-c: `vibe.<n>`) and push the tag. The

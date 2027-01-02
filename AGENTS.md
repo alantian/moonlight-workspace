@@ -33,6 +33,7 @@ Commit and push changes to notes/docs/tools here like any repo (branch `master`)
 | `ref-repos/servers/vibeshine` | Nonary/vibeshine — the host in use (fork of Sunshine) | no |
 | `ref-repos/servers/sunshine` | SunshineStream/Sunshine — vibeshine's upstream | no |
 | `ref-repos/forks/<owner>__<repo>` | important third-party forks (feature sources) | no |
+| `ref-repos/research/*` | Nonary’s fork surveys and SDK, used to discover original client commits | no |
 | `ref-repos/libs/*` | libraries (pyrowave) | no |
 | `repos.tsv` | **manifest of every repo** (path, url, role, notes). Add new refs here. | yes |
 | `tools/bootstrap.sh` | recreate `mine/` + `ref-repos/` on a fresh machine | yes |
@@ -151,6 +152,10 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
 - Wants long autonomous multi-agent runs; don't block on questions with sensible defaults.
 - **Keep the coordinator free** (owner, 2026-12-02): do implementation, research, reviews and long waits in
   subagents (background), so the main conversation stays responsive; the main thread coordinates and merges.
+- **Nonary research** (owner, 2027-01-02): keep Amaterasu, Tsuki and Streaming-SDK synced.
+  Use their surveys to find original forks and cherry-pick candidates. Follow citations to the
+  introducing commits and check our own branches before proposing a port. No compatibility
+  or migration requirement. See `docs/nonary-rust.md` for research checkpoints.
 - **Catch-up triage rule** (owner, 2026-11-30): small and medium changes that are useful with a
   Vibeshine/Sunshine host → port without asking. Bigger features (multi-day, cross-client designs, UI
   reworks) → backlog row with status `todo` and "needs owner triage" in the notes; don't implement until
@@ -209,7 +214,7 @@ common-c itself has submodules `enet` (cgutman/enet) and `nanors` — left on up
   commit > 72 h old, not merged): `--force-takeover`. `release` deletes the branch only if it has
   no commits beyond `origin/vibe`.
 - "What was reviewed" is persisted only as the last-reviewed shas in
-  `docs/vibeshine-client-features.md` / `docs/forks-*.md`; triage must update them.
+  `docs/vibeshine-client-features.md` / `docs/forks-*.md` / `docs/nonary-rust.md`; triage must update them.
 - Workspace commits: `tools/ws-commit.sh "<msg>" <paths...>` (only those paths; pull --rebase + push, retried).
 - **Re-run, don't repair by hand**: every `tools/*.sh` is safe to re-run after success or an
   interruption (`merge-feature.sh` resumes / says "already merged"; `claim.sh <id> --token <tok>`

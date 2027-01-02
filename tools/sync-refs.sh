@@ -3,14 +3,14 @@
 # is remembered between runs and nothing is committed; "new" is derived from git state only:
 #   - every repo: what the fetch in *this run* brought in (tracked ref before -> after);
 #   - mine/ repos: upstream/master commits not yet in origin/vibe (merge-base based);
-#   - server/fork/lib repos: commits since the last-reviewed sha recorded in the shared docs
+#   - server/fork/lib/research repos: commits since the last-reviewed sha recorded in the shared docs
 #     (docs/vibeshine-client-features.md "Last reviewed: master <sha>", the "## Last-reviewed"
-#     section of docs/forks-<repo>.md), when one is recorded. Triage updates those shas after
+#     section of docs/forks-<repo>.md, docs/nonary-rust.md), when one is recorded. Triage updates those shas after
 #     reviewing — they are the only persisted "what was reviewed" state.
 # The report goes to stdout and to build/sync-report.md (gitignored, overwritten every run).
 #   tools/sync-refs.sh            # fetch everything, then report
 #   tools/sync-refs.sh --no-fetch # report only (no fetch, so nothing "new in this run")
-# Reference clones (official/server/fork/lib) are fast-forwarded to their remote default branch
+# Reference clones (official/server/fork/lib/research) are fast-forwarded to their remote default branch
 # (they must never carry local edits); mine/ clones are only fetched (origin + upstream).
 # Re-run safe: fetches are idempotent, clones are atomic (temp dir + rename), an invalid clone dir
 # left by an older interrupted run is re-cloned (ref repos) or moved aside (mine/), and repos with
@@ -34,6 +34,9 @@ last_reviewed() {
     ref-repos/servers/vibeshine)
       doc=docs/vibeshine-client-features.md; [[ -f "$doc" ]] || return 0
       awk '/^Last reviewed:/ { if (match($0, /master [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+/)) print substr($0, RSTART + 7, RLENGTH - 7); exit }' "$doc" ;;
+    ref-repos/research/*)
+      doc=docs/nonary-rust.md; [[ -f "$doc" ]] || return 0
+      awk -v repo="$base" '$2 == repo && $3 == "|" && $4 ~ /^[0-9a-f]+$/ && length($4) >= 7 { print $4; exit }' "$doc" ;;
     ref-repos/forks/*__*)
       owner="${base%%__*}"; doc="docs/forks-${base#*__}.md"; [[ -f "$doc" ]] || return 0
       # first `sha` after the owner's name inside the "## Last-reviewed ..." section
@@ -125,7 +128,7 @@ sync_one() {
     n="$(git -C "$path" rev-list --count "$pre..$post" 2>/dev/null || echo '?')"
     log_section "$path" "($role, ${ref#refs/remotes/}) $n new commit(s) this run (${pre:0:9}..${post:0:9})" "$pre..$post" 60
   fi
-  case "$role" in server|fork|lib) ;; *) return ;; esac
+  case "$role" in server|fork|lib|research) ;; *) return ;; esac
   lr="$(last_reviewed "$path")"; [[ -n "$lr" ]] || return
   if ! git -C "$path" cat-file -e "$lr^{commit}" 2>/dev/null; then
     echo "## $path — last-reviewed sha $lr (docs) not found in the clone"; echo; return

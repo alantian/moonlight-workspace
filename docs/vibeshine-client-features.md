@@ -2,7 +2,7 @@
 
 Last reviewed: master 2512c9ca1, canary 99be0082c (2026-12-31, see §25.13)
 
-See also the [Amaterasu and Tsuki compatibility assessment](nonary-rust.md) for the Rust successors.
+See also the [Amaterasu and Tsuki fork surveys](nonary-rust.md) for original client features and cherry-pick leads.
 
 Scope: everything Vibeshine (Nonary/vibeshine) exposes **on the wire** that a Moonlight
 client (alantian/moonlight-qt, alantian/moonlight-android, and their moonlight-common-c)

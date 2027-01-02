@@ -4,6 +4,7 @@
 #       server = streaming host (read-only reference)
 #       fork = third-party client fork (read-only reference; feature source)
 #       lib = library/codec reference
+#       research = read-only feature discovery, no compatibility target
 mine/moonlight-qt	git@github.com:alantian/moonlight-qt.git	mine	upstream=moonlight-stream/moonlight-qt
 mine/moonlight-android	git@github.com:alantian/moonlight-android.git	mine	upstream=moonlight-stream/moonlight-android
 mine/moonlight-common-c	git@github.com:alantian/moonlight-common-c.git	mine	upstream=moonlight-stream/moonlight-common-c; submodule of both clients
@@ -60,3 +61,6 @@ ref-repos/forks/sherwingm__moonlight-android	https://github.com/sherwingm/moonli
 ref-repos/forks/pabragin__moonlight-android	https://github.com/pabragin/moonlight-tcl	fork	branch=main; Android TV and 8BitDo USB receivers
 ref-repos/forks/DELOS-STREAM__moonlight-ios	https://github.com/DELOS-STREAM/DELOS-apple	fork	branch=main; Swift route selection and MTU tests
 ref-repos/forks/pavellunev__moonlight-ios	https://github.com/pavellunev/moonlight-ios	fork	branch=master; Gamepad navigation in the iOS library
+ref-repos/research/Nonary__Amaterasu	https://github.com/Nonary/Amaterasu	research	client fork inventory, gaps and caller references
+ref-repos/research/Nonary__Tsuki	https://github.com/Nonary/Tsuki	research	client fork feature survey and source links
+ref-repos/research/Nonary__Streaming-SDK	https://github.com/Nonary/Streaming-SDK	research	implementation references for surveyed features

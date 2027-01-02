@@ -181,7 +181,7 @@ pushing to the same GitHub repos. Rules (also in `AGENTS.md`):
   `origin/vibe` (no rebase), rebuilds and retries (max 3). **Never force-push `vibe`/`master`.**
 - `tools/sync-refs.sh` keeps no state: it reports what this run's fetch brought in, upstream
   commits not yet in `vibe`, and commits since the last-reviewed shas in
-  `docs/vibeshine-client-features.md` / `docs/forks-*.md` (stdout + `build/sync-report.md`,
+  `docs/vibeshine-client-features.md` / `docs/forks-*.md` / `docs/nonary-rust.md` (stdout + `build/sync-report.md`,
   ignored). Triage updates those shas — the only persisted "what was reviewed" state.
 - Self-test (temporary bare remotes under `$TMPDIR`, never GitHub): `tools/tests/multi-devbox.sh`.
 

@@ -1,49 +1,48 @@
-# Nonary’s Rust stack and our Moonlight clients
+# Nonary’s fork surveys as a source of cherry-pick candidates
 
-Initial assessment, 2027-01-02. This is a release snapshot and source review. We have
-no live Amaterasu stream results yet. Keep Vibeshine 2.x as the primary compatibility
-target pending a decision about host migration. Keep stock Sunshine and GFE fallbacks.
+Owner direction, 2027-01-02. Use these repositories to discover what other forks offer.
+Amaterasu compatibility, host migration and SDK adoption are outside this work.
+Only propose features useful in our Moonlight clients with Vibeshine or stock hosts.
 
-## What to follow
+## Last-reviewed discovery checkpoints
 
-| Project | Version examined | Relevance |
+| Clone | SHA | Where to look |
 |---|---|---|
-| [Amaterasu](https://github.com/Nonary/Amaterasu/releases/tag/v1.0.8) | 9064aba9, [SDK b76328d2](https://github.com/Nonary/Streaming-SDK/tree/b76328d29afe86457dd19f374778adf6eeed7702) | Successor host. Check encoder preflight, advertised capabilities and the wire protocol. |
-| [Tsuki](https://github.com/Nonary/Tsuki/releases/tag/v1.0.8) | 5ec98507, [SDK cb1d07a1](https://github.com/Nonary/Streaming-SDK/tree/cb1d07a101e549a0c3ba4538fbdb41a8a07a7f3a) | Desktop client. Follow the SDK’s [extended session implementation](https://github.com/Nonary/Streaming-SDK/blob/cb1d07a101e549a0c3ba4538fbdb41a8a07a7f3a/runtime/src/session/extended.rs) as well as Nonary’s C and Qt forks. |
+| Nonary__Amaterasu | 93b4c6c364af | [Fork inventory](https://github.com/Nonary/Amaterasu/blob/93b4c6c364af/docs/client-fork-revisions.md), [caller analysis](https://github.com/Nonary/Amaterasu/blob/93b4c6c364af/docs/client-fork-gaps.md) and docs/client-forks.md |
+| Nonary__Tsuki | 1c40baa7648d | [Feature catalog with source links](https://github.com/Nonary/Tsuki/blob/1c40baa7648d/docs/client-forks.md) and docs/client-protocol.md |
+| Nonary__Streaming-SDK | 79e63e23386b | [Runtime](https://github.com/Nonary/Streaming-SDK/tree/79e63e23386b/runtime) and plugin references that help trace a feature to its source |
 
-The two v1.0.8 releases pin different SDK revisions. Compare each product with its own
-gitlink before drawing conclusions from SDK HEAD. New extensions may require independent
-ports to common-c. Tsuki’s [fork survey](https://github.com/Nonary/Tsuki/blob/v1.0.8/docs/client-forks.md)
-uses our cover invalidation, display fallback, live bitrate, launch warning and audio codec
-code as examples. Those entries describe design options and do not establish support.
+These are discovery baselines. The initial review sampled the catalog. Many older entries
+still merit investigation. The three full clones live under `ref-repos/research/`.
 
-## Initial comparison with common-c vibe.9
+## At each catch-up
 
-The [host compatibility guide](https://github.com/Nonary/Amaterasu/blob/v1.0.8/docs/stream-compatibility.md)
-describes ordinary GameStream clients and PyroWave payload 99, bitstream 186f0393.
-Check the actual launch’s DESCRIBE as well as the HTTP codec mask. The original mask
-overlaps Sunshine MPEG-2. Follow the [capability rules](capability-spec.md) on all clients.
+1. Run `tools/sync-refs.sh`. Compare each checkpoint with `origin/HEAD`. Start with
+   `git diff <sha>..origin/HEAD -- docs` in the host and client clones. Check for new
+   survey files, citations, implementation references and interesting forks outside
+   the current manifest. Skip packaging, SDK plumbing and product-specific changes.
+2. Treat survey claims as leads. Follow a cited file at the pinned revision and use
+   `git log -S`, `git blame` and `git show` in the original fork to find the introducing
+   commit and follow-up fixes. Never run reference code. A snapshot can be a version bump.
+3. Check our current code, [backlog](backlog.md), parity and fork surveys. Exclude our own
+   work cited back to us. Verify which host features are actually needed and distinguish
+   proposed designs from working code. Record verified leads with original commit links,
+   affected clients, dependencies and a decision. Apply the [usual port policy](../AGENTS.md).
+4. Add actionable items to the backlog once. Keep the original author's commit with
+   `git cherry-pick -x` where possible and adapt separately. Update only the discovery
+   SHAs reviewed above. Direct fork checkpoints remain independent.
 
-- [SdpGenerator.c](https://github.com/alantian/moonlight-common-c/blob/d86447f/src/SdpGenerator.c#L352-L368)
-  requests record framing and sends pyrowaveAdaptiveFec=0. The host treats presence of
-  this field as a framing signal even at zero. Dropping it and the feature bit risks
-  getting legacy packet lists for format 3.
-- [RtspConnection.c](https://github.com/alantian/moonlight-common-c/blob/d86447f/src/RtspConnection.c)
-  already handles a launch-scoped codec fallback and checks the capture timing offer.
-  Verify the client response and actual frame timing before marking parity.
-- Speaker PCM (0x5602), microphone (0x5603), extended DualSense (0x5506) and E-AC-3
-  remain unverified. Search results alone cannot establish that the host lacks support.
-  Preserve existing negotiation and defaults. No client patch follows from this review.
+## Leads checked on 2027-01-02
 
-## Proposed validation
-
-1. Track Amaterasu, Tsuki and Streaming-SDK together if the owner adopts ongoing tracking.
-   Record product versions, SDK pins and active module versions for reproducible tests.
-2. Add an isolated Amaterasu host lane alongside the existing [stream tests](E2E.md).
-   Start with pairing, launch, H.264 decode, input, resume and quit. Keep the existing
-   Sunshine and Vibeshine lanes. Separate Windows secure desktop failures from client
-   negotiation failures ([host issue 7](https://github.com/Nonary/Amaterasu/issues/7)).
-3. Exercise PyroWave preflight success and rejection, record decoding, capture timing
-   enabled and disabled, then the audio and controller cases above. Check advertised
-   support, negotiated state and actual media or input separately. Log unsupported
-   hardware as a skip. Use these results to decide whether any client work is needed.
+- **Candidate for Qt** — [Pyrolight JSON app listing](https://github.com/karsyboy/Pyrolight/commit/6d15e4c182909698e215bbf2ee9e4c2191da24ce).
+  Found while tracing Tsuki’s Pyrolight citation. Our CLI offers text and CSV for apps.
+  The separate offline `hosts` command lists computers. See `qt-list-apps-json` in the backlog.
+- **Skip conditional quit** — Tsuki links to a Pyrolight snapshot at `d705bc1d`.
+  The [implementation](https://github.com/karsyboy/Pyrolight/commit/9b84c3ebabba368ff6860c22f7a4468fde56ea9d)
+  and [follow-up](https://github.com/karsyboy/Pyrolight/commit/e7256b0cce731f9defb824bcfacf77c09a4bcad1)
+  require a host that checks the expected app ID. Neither target host implements this safeguard.
+- **Defer Android QR entry** — [Nightjar’s scanner](https://github.com/RamazanKara/nightjar/commit/c0be6daf288d09dc29d1958da9a50be827f8a6f4)
+  expects RubyLight pairing credentials. Tsuki describes a simpler address-only design.
+  Reconsider if a target host provides compatible codes. Keep explicit confirmation and PIN pairing.
+- **Already ours** — Tsuki cites our Qt cover invalidation and display fallback, Android live
+  bitrate and launch warnings, and common-c audio negotiation. Avoid duplicate ports.

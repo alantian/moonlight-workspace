@@ -562,7 +562,10 @@ printf '# spec\n\nLast reviewed: master %s (test)\n' "$(git -C "$T/vsseed" rev-p
 bt='`'
 printf '# forks\n\n## Last-reviewed shas\n\n| Fork | Branch | Last-reviewed | New |\n|---|---|---|---|\n| Foo | master | %s%s%s | none |\n' \
   "$bt" "$(git -C "$T/forkseed" rev-parse --short=8 HEAD)" "$bt" > "$A/docs/forks-moonlight-qt.md"
+printf 'ref-repos/research/Nonary__Tsuki\t%s\tresearch\tfeature discovery\n' "$T/fork.git" >> "$A/repos.tsv"
+printf '| Nonary__Tsuki | %s | survey |\n' "$(git -C "$T/forkseed" rev-parse --short=12 HEAD~1)" > "$A/docs/nonary-rust.md"
 inA tools/sync-refs.sh > "$T/s1" 2>&1
+chk "sync: research checkpoint uses its own survey" grep -q 'Nonary__Tsuki — (research, origin/HEAD) 1 commit(s) since last reviewed' "$T/s1"
 chk "sync: first run clones" grep -q '^\[clone\] ref-repos/servers/vibeshine' "$T/s1"
 chk "sync: commits since last-reviewed (server)" grep -q 'vibeshine — (server, origin/HEAD) 2 commit(s) since last reviewed' "$T/s1"
 chk "sync: upstream not in vibe (mine)" grep -q 'moonlight-qt — 3 upstream commit(s) not yet merged into origin/vibe' "$T/s1"
